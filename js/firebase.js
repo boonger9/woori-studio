@@ -73,3 +73,8 @@ export function requireLogin(gateEl, onReady) {
     if (out) out.onclick = () => logout();
   });
 }
+
+// 인터넷이 끊겨도 화면이 열리도록 서비스 워커 등록 (sw.js)
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  navigator.serviceWorker.register("sw.js").catch((e) => console.warn("서비스 워커 등록 실패", e));
+}

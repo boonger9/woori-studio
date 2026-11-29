@@ -15,7 +15,10 @@ export function createLive({ canWrite = false, who = "unknown" } = {}) {
   const liveRef = ref(rtdb, LIVE_PATH);
   const stateListeners = new Set();
   const connListeners = new Set();
+  // 마지막 송출 상태를 이 기기에 저장 → 인터넷이 끊긴 채 창을 다시 열어도 같은 화면부터
+  const SAVE = "woori-studio:live-state";
   let state = { deckId: null, index: 0, mode: "slide" };
+  try { const saved = JSON.parse(localStorage.getItem(SAVE) || "null"); if (saved && saved.deckId) state = { ...state, ...saved }; } catch (e) {}
   let online = false;
   let offset = 0;   // 서버 시계와의 차이(ms) — 여러 기기가 같은 시각 기준을 쓰도록 (영상 재생 위치 맞춤)
   const lastAtBy = {}; // 같은 기기가 보낸 신호는 시간 순서대로만 받음 (늦게 온 옛 신호 무시)
@@ -27,13 +30,22 @@ export function createLive({ canWrite = false, who = "unknown" } = {}) {
       lastAtBy[s.by] = s.at;
     }
     state = { ...state, ...s };
+    try { localStorage.setItem(SAVE, JSON.stringify(state)); } catch (e) {}
     stateListeners.forEach((fn) => fn(state, source));
   };
 
   let markReady;
   const ready = new Promise((res) => { markReady = res; setTimeout(res, 2500); }); // 오프라인이면 2.5초 뒤 그냥 진행
 
-  if (bc) bc.onmessage = (e) => emit(e.data, "local");
+  if (bc) {
+    bc.onmessage = (e) => {
+      const d = e.data;
+      // 같은 PC에서 새로 연 창이 "지금 상태?"를 물으면 발표자 창이 대답 (인터넷 없이도 바로 맞춰짐)
+      if (d && d.hello) { if (canWrite && state.deckId) bc.postMessage({ ...state }); return; }
+      emit(d, "local");
+    };
+    bc.postMessage({ hello: true });
+  }
   onValue(liveRef, (snap) => { emit(snap.val(), "cloud"); markReady(); }, (err) => { console.warn("live read error", err); markReady(); });
   onValue(ref(rtdb, ".info/serverTimeOffset"), (snap) => { offset = +snap.val() || 0; });
   onValue(ref(rtdb, ".info/connected"), (snap) => {
