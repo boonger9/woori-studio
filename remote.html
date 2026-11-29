@@ -108,7 +108,7 @@ requireLogin($("gate"), () => {
       const ser = slides.map((s, i) => ({ s, i })).filter((x) => x.s.sermon);
       $("sermon-box").hidden = !ser.length;
       $("sermon-n").textContent = ser.length ? `(${ser.length})` : "";
-      $("sermon").innerHTML = ser.map(({ s, i }) => `<button data-i="${i}">${(s.type === "image" ? "🖼 " : s.type === "video" ? "🎬 " : "") + String(s.title || "").replace(/</g, "&lt;")}${s.page ? " " + s.page : ""}</button>`).join("");
+      $("sermon").innerHTML = ser.map(({ s, i }) => `<button data-i="${i}">${(s.type === "image" ? "🖼 " : s.type === "video" ? "🎬 " : s.type === "external" ? "🖥 " : "") + String(s.title || "").replace(/</g, "&lt;")}${s.page ? " " + s.page : ""}</button>`).join("");
       render();
     });
   }

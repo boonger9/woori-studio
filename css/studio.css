@@ -242,3 +242,8 @@ body.remote { background: #0f1523; color: #e8ecf5; min-height: 100vh; overscroll
 .rm-stage summary { cursor: pointer; font-size: 15px; padding: 4px 0; }
 .rm-stage-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .rm-stage-btns .btn { flex: 1 1 45%; font-size: 14px; padding: 10px 8px; }
+/* 파워포인트로 직접 띄우는 차례 */
+.sl-external { position: relative; }
+.sl-external .ext-note { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); width: 80%; text-align: center;
+  font-size: 52px; line-height: 1.45; color: #2b1a00; background: #ffd28a; padding: 28px 40px; border-radius: 28px; }
+body.display .sl-external .ext-note { display: none; }

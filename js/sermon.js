@@ -156,6 +156,8 @@ export async function fillVerseText(items) {
 export function sermonItems(list, section) {
   return (list || []).filter((s) => s.on).map((s) => s.kind === "art"
     ? { section, type: "art", id: s.id, title: s.label || "설교 그림", sermon: true }
+    : s.kind === "external"
+    ? { section, type: "external", title: s.label || "강의 PPT", sermon: true }
     : s.kind === "video"
     ? { section, type: "video", title: s.label || "영상", sermon: true,
         ...(s.yt ? { yt: s.yt, start: s.start || 0 } : { fileId: s.fileId || s.id }) }

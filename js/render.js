@@ -46,6 +46,10 @@ function slideHTML(s) {
         <div class="t-note">⚠ ${esc(s.message)}</div></div>`;
     case "image":
       return `<div class="sl sl-image"><img src="${esc(s.image)}" alt=""></div>`;
+    case "external":
+      // 강의·발표 PPT를 파워포인트로 직접 띄우는 차례: 프로젝터에는 교회 로고, 발표자·리모컨에는 안내
+      return `<div class="sl sl-logo sl-external"><img src="${CHURCH.logo}" alt="">
+        <div class="ext-note">🖥 <b>${esc(s.title || "강의 PPT")}</b><br>파워포인트에서 <b>F5</b>로 시작 → 끝나면 <b>Esc</b> → 여기서 [다음]</div></div>`;
     case "video": {
       // 발표자·리모컨 미리보기는 대표 그림만, 송출 화면은 .v-host 안에 실제 재생기를 붙임
       const poster = s.yt ? `https://i.ytimg.com/vi/${encodeURIComponent(s.yt)}/hqdefault.jpg`
@@ -118,6 +122,7 @@ export function slideLabel(s) {
   if (s.type === "responsive") return `교독문 ${s.no}번 ${s.title || ""}${s.page ? " (" + s.page + ")" : ""}`;
   if (s.type === "missing") return `⚠ ${s.message}`;
   if (s.type === "video") return `🎬 영상 ${s.title || ""}`;
+  if (s.type === "external") return `🖥 파워포인트 ${s.title || ""}`;
   if (s.type === "logo") return "교회 로고";
   if (s.type === "black") return "검은 화면";
   return `${s.title || s.section || ""}${s.page ? " (" + s.page + ")" : ""}`;
