@@ -56,6 +56,7 @@
   .ss-mv { display: grid; gap: 4px; }
   .ss-mv button { width: 34px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; font-size: 13px; }
   .ss-mv button:disabled { opacity: .3; cursor: default; }
+  .ss-mv button.del { color: var(--danger); border-color: #f3c4c6; }
   .progress { height: 8px; background: #eef0f4; border-radius: 99px; overflow: hidden; }
   .progress > div { height: 100%; width: 0; background: var(--blue); transition: width .5s; }
 </style>
@@ -577,8 +578,19 @@ requireLogin($("gate"), async () => {
   }
   // 순서 옮기기 버튼 (▲ 위로 · ▼ 아래로)
   const mv = (i) => `<span class="ss-mv"><button type="button" data-mv="-1" data-i="${i}" title="위로" ${i === 0 ? "disabled" : ""}>▲</button>
-    <button type="button" data-mv="1" data-i="${i}" title="아래로" ${i === sermonSlides.length - 1 ? "disabled" : ""}>▼</button></span>`;
+    <button type="button" data-mv="1" data-i="${i}" title="아래로" ${i === sermonSlides.length - 1 ? "disabled" : ""}>▼</button>
+    <button type="button" class="del" data-del="${i}" title="목록에서 지우기">✕</button></span>`;
   $("ss-list").addEventListener("click", (e) => {
+    const d = e.target.closest("button[data-del]");
+    if (d) {   // 지우기: 내가 넣은 것은 바로, 스튜디오가 만든 구절은 한 번 묻고 (원고를 다시 불러오면 되살아남)
+      e.preventDefault(); e.stopPropagation();
+      const i = +d.dataset.del, x = sermonSlides[i];
+      if (!x) return;
+      if (!x.mine && !confirm(`'${x.ref || x.label || "이 화면"}'을 목록에서 지울까요?\n(체크만 끄면 지우지 않고 숨길 수 있습니다)`)) return;
+      sermonSlides.splice(i, 1); renderSermonSlides();
+      $("ss-msg").textContent = `'${x.label || x.ref || "화면"}'을 지웠습니다.`;
+      return;
+    }
     const b = e.target.closest("button[data-mv]"); if (!b) return;
     e.preventDefault(); e.stopPropagation();
     const i = +b.dataset.i, j = i + +b.dataset.mv;
