@@ -952,7 +952,11 @@ requireLogin($("gate"), async () => {
         }
       } else if (b && !b.ok) $("b-msg").textContent = "주보 PDF를 만들지 못했습니다: " + b.error;
       const mediaDone = dated && ready === total;
-      if (mediaDone) $("media-msg").textContent = "찬송·찬양 PPT 화면 준비 완료! 발표자 화면을 새로 고치면 바로 보입니다.";
+      if (mediaDone) {
+        const nv = need.hymns.filter((n) => (m.noVerse || []).includes(+n));
+        $("media-msg").textContent = "찬송·찬양 PPT 화면 준비 완료! 발표자 화면을 새로 고치면 바로 보입니다."
+          + (nv.length ? ` ⚠ 절 표시를 읽지 못한 찬송: ${nv.map((n) => n + "장").join(", ")} — 이 곡은 '1절·2절' 대신 쪽 번호(1/12…)로 나옵니다.` : "");
+      }
       if (mediaDone && b) return;
       if (Date.now() - started > 12 * 60e3) { $("media-msg").textContent = "12분이 지나도 끝나지 않았습니다. GitHub Actions 화면에서 '예배 스튜디오 배포' 결과를 확인해 주세요."; return; }
       if (!mediaDone) $("media-msg").textContent = `찬송·찬양 PPT 화면 만드는 중… (${Math.round((Date.now() - started) / 1000)}초 지남)`;

@@ -83,17 +83,35 @@ def ppt_to_webps(ppt_path, out_dir, prefix, info=None):
 
 
 # ---------- 찬송가: 장마다 몇 절인지, 후렴인지 ----------
-# 새찬송가 악보 PPT 오른쪽 아래 ①②③④ 중 '지금 절' 숫자만 빨간색 → 빨간 숫자 위치로 절 번호를 읽음.
+# 새찬송가 악보 PPT 오른쪽 아래 ①②③④ 중 '지금 절' 숫자만 빨간색 → 빨간 숫자의 가로 위치로 절 번호를 읽음.
 # 후렴은 절마다 똑같은 그림(가사·악보 동일)이 같은 자리에 다시 나옴 → 같은 그림이면 후렴.
+# 주의: 노을·바다·단풍처럼 바탕이 붉은 PPT가 있음 (예: 249장, 500장).
+#   바탕은 모든 장에서 똑같이 붉고, 절 숫자는 절마다 자리가 바뀜
+#   → 거의 모든 장에서 붉은 점(바탕)은 빼고, 장마다 달라지는 붉은 점(절 숫자)만 봄.
 
-def _red_x(im):
+def _bottom_right(im):
     w, h = im.size
-    c = np.asarray(im.crop((int(w * 0.72), int(h * 0.88), w, h)).convert("RGB")).astype(int)
+    return np.asarray(im.crop((int(w * 0.55), int(h * 0.84), w, h)).convert("RGB")).astype(int)
+
+
+def _red_mask(c):
     r, g, b = c[..., 0], c[..., 1], c[..., 2]
-    m = (r > 170) & (g < 110) & (b < 90) & (r - g > 90)
-    if m.sum() < 4:
-        return None
-    return float(np.nonzero(m)[1].mean()) / c.shape[1]
+    return (r > 150) & (g < 110) & (b < 100) & (r - g > 90)
+
+
+def _red_xs(ims):
+    """장마다 '절 숫자' 빨강의 가로 위치(0~1) 또는 None"""
+    crops = [_bottom_right(im) for im in ims]
+    shape = crops[0].shape
+    if any(c.shape != shape for c in crops):
+        return [None] * len(ims)
+    masks = np.stack([_red_mask(c) for c in crops])
+    moving = masks.sum(axis=0) < len(masks)   # 모든 장에서 붉은 곳(바탕)은 뺌
+    xs = []
+    for m in masks:
+        mm = m & moving
+        xs.append(float(np.nonzero(mm)[1].mean()) / shape[1] if mm.sum() >= 4 else None)
+    return xs
 
 
 def _sig(im):
@@ -102,11 +120,13 @@ def _sig(im):
 
 
 def hymn_pages_meta(pngs):
-    """['1','1','1R','2',…] — 숫자는 절, R은 후렴. 절 표시를 못 읽으면 None"""
+    """['1','1','1R','2',…] — 숫자는 절, R은 후렴. 절 표시를 확실히 못 읽으면 None (틀린 절 번호보다 쪽 번호만 보이는 게 낫기 때문)"""
     ims = [Image.open(p) for p in pngs]
-    xs = [_red_x(im) for im in ims]
+    if len(ims) < 2:
+        return None
+    xs = _red_xs(ims)
     known = sorted(x for x in xs if x is not None)
-    if not known:
+    if len(known) < max(2, int(len(ims) * 0.6)):
         return None
     clusters = []
     for x in known:
@@ -114,6 +134,8 @@ def hymn_pages_meta(pngs):
             clusters.append([x])
         else:
             clusters[-1].append(x)
+    if len(clusters) > 8:
+        return None
     centers = [sum(c) / len(c) for c in clusters]
     verse, last = [], 1
     for x in xs:
@@ -122,6 +144,8 @@ def hymn_pages_meta(pngs):
         verse.append(last)
     if any(b < a for a, b in zip(verse, verse[1:])):
         return None  # 절 번호가 거꾸로 가면 믿지 않음
+    if len(ims) >= 4 and len(set(verse)) == 1:
+        return None  # 여러 장인데 모두 같은 절 → 잘못 읽었을 가능성이 큼
     starts = {}
     for i, v in enumerate(verse):
         starts.setdefault(v, i)
@@ -137,21 +161,31 @@ def hymn_pages_meta(pngs):
 
 
 def page_first_lines(pdf, pages):
-    """복음송가: 장마다 첫 줄 가사 (PPT에 글자로 들어 있을 때만)"""
-    out = []
+    """복음송가: 장마다 첫 줄 가사 (PPT에 글자로 들어 있을 때만).
+    모든 장에 똑같이 들어 있는 글(곡 순서표·제목 줄 등)은 가사가 아니므로 빼고,
+    그 장에만 있는 첫 줄을 씀. 그런 줄이 없으면 비워 둠 (같은 글이 모든 장에 반복되지 않게)"""
+    per = []
     for p in range(1, pages + 1):
         try:
             t = subprocess.run(["pdftotext", "-f", str(p), "-l", str(p), "-layout", pdf, "-"],
                                capture_output=True, text=True, timeout=30).stdout
         except Exception:
             t = ""
-        line = ""
+        lines = []
         for ln in t.splitlines():
             ln = re.sub(r"\s+", " ", ln).strip()
             if len(re.findall(r"[가-힣A-Za-z]", ln)) >= 2:
-                line = ln[:30]
-                break
-        out.append(line)
+                lines.append(ln)
+        per.append(lines)
+    count = {}
+    for lines in per:
+        for ln in set(lines):
+            count[ln] = count.get(ln, 0) + 1
+    limit = max(1, pages // 2)          # 절반 넘는 장에 나오는 줄은 '반복 글'로 봄
+    out = []
+    for lines in per:
+        own = [ln for ln in lines if count[ln] <= limit or pages <= 2]
+        out.append(own[0][:30] if own else "")
     return out if any(out) else None
 
 
@@ -219,7 +253,7 @@ def main():
     os.makedirs(media, exist_ok=True)
 
     manifest = {"builtAt": datetime.now(timezone.utc).isoformat(), "dates": weekly.get("dates", []),
-                "hymns": {}, "responsive": {}, "gospel": {}, "hymnMeta": {}, "lyrics": {}, "missing": []}
+                "hymns": {}, "responsive": {}, "gospel": {}, "hymnMeta": {}, "lyrics": {}, "missing": [], "noVerse": []}
     jobs = [("hymns", "h", n) for n in dict.fromkeys(weekly.get("hymns", []))] + \
            [("responsive", "r", n) for n in dict.fromkeys(weekly.get("responsive", []))]
     for kind, letter, num in jobs:
@@ -240,6 +274,9 @@ def main():
                     if meta:
                         manifest["hymnMeta"][str(int(num))] = meta
                         note = " · " + " ".join(meta)
+                    elif pages >= 3:   # 절을 확실히 못 읽음 → 화면에는 쪽 번호만, 주간 준비에 알림
+                        manifest["noVerse"].append(int(num))
+                        note = " · 절 표시를 읽지 못함(쪽 번호로 표시)"
                 except Exception as e:
                     print(f"::warning::{label} 절·후렴 분석 실패: {e}")
             print(f"  [완료] {label} → {pages}장{note}")
