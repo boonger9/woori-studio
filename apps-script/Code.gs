@@ -164,6 +164,11 @@ function listSermonArt_({ date }) {
     const f = files.next(), t = f.getMimeType();
     if (/presentation|powerpoint|pdf|image\//.test(t))
       out.push({ id: f.getId(), title: f.getName().replace(/\.(pptx?|pdf|jpe?g|png|webp|gif)$/i, ''), name: f.getName(), mimeType: t });
+    else if (/^video\//.test(t)) {
+      // 영상 파일: 송출 화면(로그인 없음)이 바로 재생하도록 '링크가 있는 사용자 보기'로 공유 (검색에는 안 나옴)
+      try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+      out.push({ id: f.getId(), title: f.getName().replace(/\.(mp4|m4v|mov|webm)$/i, ''), name: f.getName(), mimeType: t, size: f.getSize() });
+    }
   }
   out.sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }));
   return { ok: true, folderUrl: folder.getUrl(), files: out };

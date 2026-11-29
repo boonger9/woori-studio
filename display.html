@@ -16,12 +16,15 @@
   <div><b>화면을 한 번 클릭하세요</b><br>전체 화면으로 바뀝니다.<br>이 창은 프로젝터(예배당 화면) 쪽에 두세요.</div>
 </div>
 <div class="display-status"><span class="pill" id="conn">연결 확인 중</span></div>
+<button class="v-sound" id="v-sound" hidden>🔇 영상 소리가 막혔습니다 — 여기를 한 번 누르세요</button>
+<div class="v-err" id="v-err" hidden></div>
 
 <script type="module">
 import { mountStage, preloadSlides } from "./js/render.js";
 import { watchDeck, expandItems } from "./js/deck.js";
 import { createLive, announceDisplay, keepAwake } from "./js/live.js";
 import { loadManifest } from "./js/media.js";
+import { createVideoPlayer } from "./js/video.js";
 
 const manifest = await loadManifest(); // 이번 주 악보 PPT 그림 목록
 
@@ -34,12 +37,32 @@ let deckId = params.get("deck");
 let slides = [];
 let unwatch = null;
 
+// 영상 재생기 (영상 화면일 때만 붙음)
+const vSound = document.getElementById("v-sound"), vErr = document.getElementById("v-err");
+const player = createVideoPlayer({
+  now: () => live.now(),
+  onSound: (blocked) => { vSound.hidden = !blocked; },
+  onError: (msg) => { vErr.textContent = "⚠ " + msg; vErr.hidden = false; setTimeout(() => { vErr.hidden = true; }, 10000); },
+});
+vSound.onclick = () => player.unmute();
+document.addEventListener("click", () => { if (!vSound.hidden) player.unmute(); });
+
 function render() {
   const s = live.state;
-  if (s.mode === "black") return draw({ type: "black" });
-  if (s.mode === "logo") return draw({ type: "logo" });
-  draw(slides[s.index] || (slides.length ? slides[slides.length - 1] : { type: "logo" }));
-  preloadSlides(slides.slice(s.index, s.index + 4));
+  const slide = s.mode === "black" ? { type: "black" } : s.mode === "logo" ? { type: "logo" }
+    : (slides[s.index] || (slides.length ? slides[slides.length - 1] : { type: "logo" }));
+  if (slide.type === "video") {
+    const key = `${s.deckId}:${s.index || 0}`;
+    if (player.key !== key) {         // 새 영상 화면일 때만 다시 그림 (재생 중 깜빡임 방지)
+      draw(slide);
+      player.mount(document.querySelector("#screen .v-host"), slide, key);
+    }
+    player.apply(s.video && s.video.key === key ? s.video : null);
+  } else {
+    if (player.key) player.destroy();
+    draw(slide);
+  }
+  if (s.mode === "slide") preloadSlides(slides.slice(s.index, s.index + 4));
 }
 
 function useDeck(id) {
@@ -90,6 +113,7 @@ document.addEventListener("keydown", (e) => {
   const d = e.code.match(/^(?:Digit|Numpad)([1-9])$/);
   if (d) c = "verse" + d[1];        // 숫자키: 찬송 n절로
   if (e.code === "KeyR") c = "refrain"; // R: 후렴으로
+  if (e.code === "KeyK") c = "vtoggle"; // K: 영상 재생/멈춤
   if (c && cmd) { e.preventDefault(); cmd.postMessage({ cmd: c }); }
 });
 </script>

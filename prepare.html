@@ -135,11 +135,14 @@
       <div class="row">
         <button class="btn" id="ss-all">모두 켜기</button><button class="btn" id="ss-none">모두 끄기</button>
         <button class="btn" id="ss-folder">＋ 내 PPT·그림 섞기</button>
-        <button class="btn" id="ss-replace">내 PPT로 통째로 바꾸기</button><span id="ss-msg" class="hint"></span>
+        <button class="btn" id="ss-replace">내 PPT로 통째로 바꾸기</button>
+        <button class="btn" id="ss-yt">＋ 유튜브 영상</button><span id="ss-msg" class="hint"></span>
       </div>
       <p class="hint" style="margin:0">내 PPT 쓰는 법: 드라이브 <b>설교/설교그림/날짜</b> 폴더(예: 2026-11-29)에 <b>.pptx 파일</b>이나 그림을 넣고 → 위 버튼.
         <b>섞기</b>는 스튜디오가 만든 화면 뒤에 붙이고(▲▼로 원하는 자리로 옮김), <b>통째로 바꾸기</b>는 스튜디오 화면을 모두 끄고 내 PPT만 씁니다.
-        PPT는 [확정하기] 때 장마다 그림으로 바뀌어 순서대로 나옵니다.</p>
+        PPT는 [확정하기] 때 장마다 그림으로 바뀌어 순서대로 나옵니다.<br>
+        <b>영상</b>: 유튜브는 <b>[＋ 유튜브 영상]</b>에 주소를 붙여 넣고, 영상 파일(.mp4)은 같은 날짜 폴더에 넣은 뒤 [섞기]를 누르면 🎬로 들어옵니다.
+        파일이 크면(100MB 이상) 교회 유튜브에 <b>'일부 공개'</b>로 올려 주소로 넣는 것이 가장 확실합니다.</p>
       <div class="ss-list" id="ss-list"></div>
     </div>
   </div>
@@ -267,6 +270,7 @@
 </div>
 
 <script type="module">
+import { ytId, ytStart } from "./js/video.js";
 import { requireLogin, db, doc, getDoc, setDoc, collection, query, orderBy, limit, getDocs, where } from "./js/firebase.js";
 import { loadBackendConfig, saveBackendConfig, callGas, loadMemberNames } from "./js/backend.js";
 import { loadCatalog, hymnTitle, responsiveTitle, fixNumberByTitle, maskNames, unmask, parseAiJson, buildUserMessage,
@@ -559,7 +563,11 @@ requireLogin($("gate"), async () => {
     $("ss-wrap").hidden = false;
     const on = sermonSlides.filter((x) => x.on).length;
     $("ss-count").textContent = `${on} / ${sermonSlides.length}`;
-    $("ss-list").innerHTML = sermonSlides.map((x, i) => x.kind === "art"
+    $("ss-list").innerHTML = sermonSlides.map((x, i) => x.kind === "video"
+      ? `<label class="${x.on ? "" : "off"}"><input type="checkbox" data-i="${i}" ${x.on ? "checked" : ""}>
+          <span><b>🎬 ${esc(x.label)}</b> <span class="tag">${x.yt ? "유튜브" : "영상 파일"}</span><div class="pv">${esc(x.yt ? "youtu.be/" + x.yt + (x.start ? ` (${x.start}초부터)` : "") : x.name || "")}</div>${x.big ? `<div class="warn">⚠ 100MB가 넘는 큰 파일입니다. 끊길 수 있으니 유튜브 '일부 공개'로 올려 주소로 넣는 것을 권합니다.</div>` : ""}</span>
+          <img src="${x.yt ? `https://i.ytimg.com/vi/${encodeURIComponent(x.yt)}/default.jpg` : `https://drive.google.com/thumbnail?id=${encodeURIComponent(x.id)}&sz=w200`}" referrerpolicy="no-referrer" alt="" onerror="this.style.visibility='hidden'">${mv(i)}</label>`
+      : x.kind === "art"
       ? `<label class="${x.on ? "" : "off"}"><input type="checkbox" data-i="${i}" ${x.on ? "checked" : ""}>
           <span><b>🖼 ${esc(x.label)}</b><div class="pv">${esc(x.name || "")}</div></span>
           <img src="https://drive.google.com/thumbnail?id=${encodeURIComponent(x.id)}&sz=w200" referrerpolicy="no-referrer" alt="" onerror="this.style.visibility='hidden'">${mv(i)}</label>`
@@ -582,11 +590,13 @@ requireLogin($("gate"), async () => {
     const i = e.target.dataset.i; if (i == null) return;
     sermonSlides[+i].on = e.target.checked; renderSermonSlides();
   };
-  $("ss-all").onclick = () => { sermonSlides.forEach((x) => { if (x.kind === "art" || x.text) x.on = true; }); renderSermonSlides(); };
+  $("ss-all").onclick = () => { sermonSlides.forEach((x) => { if (x.kind === "art" || x.kind === "video" || x.text) x.on = true; }); renderSermonSlides(); };
   $("ss-none").onclick = () => { sermonSlides.forEach((x) => { x.on = false; }); renderSermonSlides(); };
   async function folderArt() {
     const r = await callGas("listSermonArt", { date: $("date").value });
-    const files = r.files.map((f) => ({ kind: "art", id: f.id, name: f.name, label: f.title, on: true, mine: true }));
+    const files = r.files.map((f) => /^video\//.test(f.mimeType || "")
+      ? { kind: "video", id: f.id, fileId: f.id, name: f.name, label: f.title, on: true, mine: true, big: (f.size || 0) > 100 * 1024 * 1024 }
+      : { kind: "art", id: f.id, name: f.name, label: f.title, on: true, mine: true });
     const link = ` <a href="${esc(r.folderUrl)}" target="_blank" rel="noopener">폴더 열기</a>`;
     return { files, link };
   }
@@ -598,12 +608,29 @@ requireLogin($("gate"), async () => {
       $("ss-msg").innerHTML = (add.length ? `폴더에서 ${add.length}개를 맨 뒤에 붙였습니다. ▲▼로 원하는 자리로 옮기세요.` : "폴더에 새로 넣은 PPT·그림이 없습니다.") + link;
     } catch (e) { $("ss-msg").textContent = e.message; }
   });
+  $("ss-yt").onclick = async () => {
+    const url = prompt("유튜브 영상 주소를 붙여 넣으세요\n(예: https://youtu.be/... — '일부 공개' 영상도 됩니다. 주소 끝에 ?t=90 을 붙이면 1분 30초부터)");
+    if (url == null) return;
+    const id = ytId(url);
+    if (!id) { $("ss-msg").textContent = "유튜브 주소가 아닙니다. 주소 전체를 다시 붙여 넣어 주세요."; return; }
+    let title = "";
+    try {   // 영상 제목 자동으로 (실패하면 직접 적기)
+      const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent("https://www.youtube.com/watch?v=" + id)}`);
+      if (r.ok) title = (await r.json()).title || "";
+    } catch (e) {}
+    title = prompt("화면 목록에 보일 영상 이름", title || "영상");
+    if (title == null) return;
+    sermonSlides = [...sermonSlides, { kind: "video", id: "yt-" + id + "-" + Date.now().toString(36), yt: id, start: ytStart(url), label: title.trim() || "영상", on: true, mine: true }];
+    renderSermonSlides();
+    $("ss-msg").textContent = "영상을 맨 뒤에 붙였습니다. ▲▼로 원하는 자리로 옮기세요.";
+  };
   $("ss-replace").onclick = () => busy($("ss-replace"), async () => {
     try {
       const { files, link } = await folderArt();
       if (!files.length) { $("ss-msg").innerHTML = "폴더가 비어 있습니다. 먼저 PPT를 넣어 주세요." + link; return; }
       const ids = new Set(files.map((f) => f.id));
-      sermonSlides = [...files, ...sermonSlides.filter((x) => !ids.has(x.id)).map((x) => ({ ...x, on: false }))];
+      // 내가 넣은 유튜브 영상은 그대로 두고, 스튜디오가 만든 화면만 끔
+      sermonSlides = [...files, ...sermonSlides.filter((x) => !ids.has(x.id)).map((x) => ({ ...x, on: x.kind === "video" && x.yt ? x.on : false }))];
       renderSermonSlides();
       $("ss-msg").innerHTML = `내 PPT·그림 ${files.length}개만 켰습니다. 스튜디오가 만든 화면은 꺼 두었습니다(필요하면 다시 체크).` + link;
     } catch (e) { $("ss-msg").textContent = e.message; }

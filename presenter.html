@@ -40,6 +40,12 @@
         <div id="next" class="pr-next"></div>
       </div>
       <div class="pr-timer" id="timer" title="누르면 0으로">00:00</div>
+      <div class="v-ctl" id="vctl" hidden>
+        <button class="btn next" id="v-play">▶ 재생 (K)</button>
+        <button class="btn" id="v-back">⏪ 10초</button>
+        <button class="btn" id="v-restart">⏮ 처음부터</button>
+        <span class="v-time" id="v-time">0:00</span>
+      </div>
       <div class="pr-modes">
         <button class="btn" id="m-black">검은 화면 (B)</button>
         <button class="btn" id="m-logo">교회 로고 (L)</button>
@@ -61,6 +67,7 @@ import { watchDeck, expandItems, sectionsOf, saveDeck, nextSunday, sampleDeck, s
          songRange, verseTarget, refrainTarget, pageCaption } from "./js/deck.js";
 import { createLive, clamp, keepAwake } from "./js/live.js";
 import { loadManifest } from "./js/media.js";
+import { videoControls, fmtTime } from "./js/video.js";
 
 const manifest = await loadManifest(); // 이번 주 악보 PPT 그림 목록
 
@@ -159,6 +166,21 @@ requireLogin($("gate"), (user) => {
   const step = (d) => go({ index: clamp((live.state.index || 0) + d, 0, Math.max(0, slides.length - 1)), mode: "slide" });
   const toggle = (m) => go({ mode: live.state.mode === m ? "slide" : m });
 
+  // 영상 화면: 재생·멈춤·10초 뒤로·처음부터
+  const vc = videoControls(live, () => slides[live.state.index || 0], go);
+  function renderVideo() {
+    const on = vc.isVideo();
+    $("vctl").hidden = !on;
+    if (!on) return;
+    $("v-play").textContent = vc.playing() ? "⏸ 멈춤 (K)" : "▶ 재생 (K)";
+    $("v-time").textContent = (vc.playing() ? "재생 " : "멈춤 ") + fmtTime(vc.pos());
+  }
+  $("v-play").onclick = () => vc.toggle();
+  $("v-back").onclick = () => vc.back10();
+  $("v-restart").onclick = () => vc.restart();
+  setInterval(renderVideo, 500);
+  live.onState(() => renderVideo());
+
   live.onState((s, src) => {
     if (deckId && s.deckId && s.deckId !== deckId && src !== "self" && src !== "init") openDeck(s.deckId); // 다른 기기에서 예배를 바꾸면 따라감
     render();
@@ -213,6 +235,7 @@ requireLogin($("gate"), (user) => {
     else if (e.code === "KeyL") toggle("logo");
     else if (/^(Digit|Numpad)[1-9]$/.test(e.code)) goVerse(+e.code.slice(-1));   // 인도자가 "3절 부릅시다" → 3
     else if (e.code === "KeyR") goRefrain();                                       // 후렴으로
+    else if (e.code === "KeyK" && vc.isVideo()) vc.toggle();                       // 영상 재생/멈춤
     else if (e.key === "Home") go({ index: 0, mode: "slide" });
     else if (e.key === "End") go({ index: Math.max(0, slides.length - 1), mode: "slide" });
   });
@@ -223,6 +246,7 @@ requireLogin($("gate"), (user) => {
       if (c === "next") step(1); else if (c === "prev") step(-1);
       else if (c === "black") toggle("black"); else if (c === "logo") toggle("logo");
       else if (/^verse[1-9]$/.test(c)) goVerse(+c.slice(5)); else if (c === "refrain") goRefrain();
+      else if (c === "vtoggle" && vc.isVideo()) vc.toggle();
     };
   }
 

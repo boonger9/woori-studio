@@ -212,3 +212,20 @@ body.remote { background: #0f1523; color: #e8ecf5; min-height: 100vh; overscroll
 .rm-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .rm-modes .btn { background: #1c2540; color: #e8ecf5; border-color: #2b3755; padding: 14px; }
 .rm-modes .btn.on { background: #e8ecf5; color: #0f1523; }
+
+/* 영상 화면 */
+.sl-video { background: #000; position: relative; }
+.sl-video .v-poster, .sl-video .v-host { position: absolute; inset: 0; }
+.sl-video .v-poster img { width: 100%; height: 100%; object-fit: contain; }
+.sl-video .v-badge { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 64px; font-weight: 700; color: #fff;
+  background: rgba(0, 0, 0, 0.55); padding: 24px 48px; border-radius: 24px; max-width: 80%; text-align: center; }
+.sl-video .v-host { z-index: 2; }
+.sl-video .v-host:empty { display: none; }
+.sl-video .v-frame, .sl-video .v-host iframe { width: 100%; height: 100%; border: 0; display: block; background: #000; object-fit: contain; }
+.v-ctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.v-ctl .btn { flex: 1 1 auto; }
+.v-ctl .v-time { font-variant-numeric: tabular-nums; font-weight: 700; min-width: 92px; text-align: center; }
+.v-sound { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 50; font-size: 18px; padding: 12px 20px;
+  border-radius: 12px; border: 0; background: #ffd28a; color: #3a2400; font-weight: 700; cursor: pointer; }
+.v-err { position: fixed; left: 50%; top: 24px; transform: translateX(-50%); z-index: 50; font-size: 16px; padding: 10px 16px;
+  border-radius: 10px; background: rgba(160, 30, 30, 0.9); color: #fff; }

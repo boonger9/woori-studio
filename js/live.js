@@ -17,6 +17,7 @@ export function createLive({ canWrite = false, who = "unknown" } = {}) {
   const connListeners = new Set();
   let state = { deckId: null, index: 0, mode: "slide" };
   let online = false;
+  let offset = 0;   // 서버 시계와의 차이(ms) — 여러 기기가 같은 시각 기준을 쓰도록 (영상 재생 위치 맞춤)
   const lastAtBy = {}; // 같은 기기가 보낸 신호는 시간 순서대로만 받음 (늦게 온 옛 신호 무시)
 
   const emit = (s, source) => {
@@ -34,6 +35,7 @@ export function createLive({ canWrite = false, who = "unknown" } = {}) {
 
   if (bc) bc.onmessage = (e) => emit(e.data, "local");
   onValue(liveRef, (snap) => { emit(snap.val(), "cloud"); markReady(); }, (err) => { console.warn("live read error", err); markReady(); });
+  onValue(ref(rtdb, ".info/serverTimeOffset"), (snap) => { offset = +snap.val() || 0; });
   onValue(ref(rtdb, ".info/connected"), (snap) => {
     online = snap.val() === true;
     connListeners.forEach((fn) => fn(online));
@@ -41,7 +43,10 @@ export function createLive({ canWrite = false, who = "unknown" } = {}) {
 
   async function update(patch) {
     if (!canWrite) throw new Error("이 화면에서는 슬라이드를 바꿀 수 없습니다.");
-    const next = { deckId: state.deckId, index: state.index, mode: state.mode, ...patch, by: who, at: Date.now() };
+    // 영상 재생 상태는 같은 슬라이드에 머무는 동안만 유지 (다른 슬라이드로 가면 지움)
+    const same = (patch.index === undefined || patch.index === state.index) && (patch.deckId === undefined || patch.deckId === state.deckId);
+    const next = { deckId: state.deckId, index: state.index, mode: state.mode, video: same ? (state.video || null) : null,
+      ...patch, by: who, at: Date.now() };
     emit(next, "self");
     if (bc) bc.postMessage(next);
     try {
@@ -55,6 +60,7 @@ export function createLive({ canWrite = false, who = "unknown" } = {}) {
   return {
     get state() { return state; },
     get online() { return online; },
+    now: () => Date.now() + offset,
     ready,
     onState(fn) { stateListeners.add(fn); fn(state, "init"); return () => stateListeners.delete(fn); },
     onConnection(fn) { connListeners.add(fn); fn(online); return () => connListeners.delete(fn); },

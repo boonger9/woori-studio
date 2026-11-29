@@ -46,6 +46,15 @@ function slideHTML(s) {
         <div class="t-note">⚠ ${esc(s.message)}</div></div>`;
     case "image":
       return `<div class="sl sl-image"><img src="${esc(s.image)}" alt=""></div>`;
+    case "video": {
+      // 발표자·리모컨 미리보기는 대표 그림만, 송출 화면은 .v-host 안에 실제 재생기를 붙임
+      const poster = s.yt ? `https://i.ytimg.com/vi/${encodeURIComponent(s.yt)}/hqdefault.jpg`
+        : s.fileId ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(s.fileId)}&sz=w1280` : "";
+      return `<div class="sl sl-video">
+        <div class="v-poster">${poster ? `<img src="${esc(poster)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
+          <div class="v-badge">▶ ${esc(s.title || "영상")}</div></div>
+        <div class="v-host"></div></div>`;
+    }
     default:
       return `<div class="sl sl-title"><div class="t-main">${esc(s.title || "")}</div></div>`;
   }
@@ -108,6 +117,7 @@ export function slideLabel(s) {
   if (s.type === "gospel") return `찬양 ${s.title || ""}${s.lyric ? ` · “${s.lyric}”` : ""}${s.page ? " (" + s.page + ")" : ""}`;
   if (s.type === "responsive") return `교독문 ${s.no}번 ${s.title || ""}${s.page ? " (" + s.page + ")" : ""}`;
   if (s.type === "missing") return `⚠ ${s.message}`;
+  if (s.type === "video") return `🎬 영상 ${s.title || ""}`;
   if (s.type === "logo") return "교회 로고";
   if (s.type === "black") return "검은 화면";
   return `${s.title || s.section || ""}${s.page ? " (" + s.page + ")" : ""}`;
