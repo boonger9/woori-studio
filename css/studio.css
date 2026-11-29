@@ -58,7 +58,7 @@ button { font: inherit; }
 .sl { width: 100%; height: 100%; display: flex; flex-direction: column; color: #fff; background: var(--navy); }
 .sl-black { background: #000; }
 /* 예배 화면 공통 바탕: 깊은 밤하늘 남색 + 위에서 내려오는 은은한 빛 */
-.sl-logo, .sl-cover, .sl-title, .sl-text {
+.sl-logo, .sl-cover, .sl-title, .sl-text, .sl-lyric {
   background:
     radial-gradient(1300px 760px at 50% -18%, rgba(92, 140, 235, 0.34), transparent 70%),
     radial-gradient(1000px 520px at 50% 118%, rgba(214, 178, 106, 0.10), transparent 70%),
@@ -247,3 +247,8 @@ body.remote { background: #0f1523; color: #e8ecf5; min-height: 100vh; overscroll
 .sl-external .ext-note { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); width: 80%; text-align: center;
   font-size: 52px; line-height: 1.45; color: #2b1a00; background: #ffd28a; padding: 28px 40px; border-radius: 28px; }
 body.display .sl-external .ext-note { display: none; }
+/* 가사로 만든 찬양 */
+.sl-lyric { display: flex; flex-direction: column; padding: 60px 120px 80px; box-sizing: border-box; }
+.sl-lyric .ly-head { display: flex; justify-content: space-between; font-size: 34px; color: #d6b26a; letter-spacing: 0.06em; }
+.sl-lyric .ly-body { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
+  font-weight: 700; line-height: 1.5; word-break: keep-all; overflow: hidden; text-shadow: 0 4px 24px rgba(0, 0, 0, 0.4); }

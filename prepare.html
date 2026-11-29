@@ -36,6 +36,9 @@
   .sticky { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 10px; justify-content: center; z-index: 5; }
   .sticky .btn { min-width: 180px; }
   .gospel-list { display: grid; gap: 6px; max-height: 260px; overflow: auto; }
+  .lyr-list { display: grid; gap: 6px; }
+  .lyr-list div { display: flex; gap: 8px; align-items: center; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; }
+  .lyr-list span { flex: 1; }
   .gospel-list label { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
   .order { font-size: 13px; color: var(--blue); font-weight: 700; min-width: 22px; }
   body.praise .only-regular { display: none; }
@@ -210,6 +213,16 @@
         <label class="f">찬양 2 <select id="pm-s2"><option value="">— 목록을 불러온 뒤 고르세요 —</option></select></label>
       </div>
     </div>
+    <details class="lyr-box" id="lyr-box" style="border-top:1px solid var(--line);padding-top:12px">
+      <summary><b>✍ 가사로 만든 찬양</b> <span class="hint" style="font-weight:400">— 악보 PPT가 없는 곡은 가사만 넣으면 찬양 화면이 만들어집니다 (<span id="lyr-count">0</span>곡)</span></summary>
+      <div style="display:grid;gap:8px;margin-top:10px">
+        <label class="f">곡 제목 <input type="text" id="lyr-title" placeholder="예: 은혜 아니면"></label>
+        <label class="f">가사 <textarea id="lyr-text" rows="10" placeholder="한 화면에 나올 줄끼리 쓰고, 화면을 나눌 곳은 빈 줄을 한 줄 넣으세요.&#10;(한 화면은 4줄까지, 넘으면 저절로 나뉩니다)&#10;&#10;어둠 속 헤매이던 내 영혼&#10;갈 길 몰라 방황할 때에&#10;&#10;주의 십자가 영광의 빛이&#10;나를 향해 비추어 주셨네"></textarea></label>
+        <div class="row"><button class="btn primary" id="lyr-save">저장</button><button class="btn" id="lyr-new">새로 쓰기</button><span class="hint" id="lyr-msg"></span></div>
+        <div class="lyr-list" id="lyr-list"></div>
+        <p class="hint" style="margin:0">저장한 곡은 위 <b>오후 예배 찬양</b>, <b>경배와 찬양</b>, <b>설교 후 찬양</b> 목록에 <b>✍</b> 표시로 함께 나옵니다 (목록을 불러오지 않아도 보임).</p>
+      </div>
+    </details>
     <div style="display:grid;gap:10px;border-top:1px solid var(--line);padding-top:12px">
       <b>콘티 <span class="hint" style="font-weight:400">— 반주자·찬양팀용 악보 모음 PDF (찬양/콘티 폴더)</span></b>
       <p class="hint">이번 주일에 부르는 <b>모든 찬송가</b>(묵도기원·찬송·설교 전·기도송 631·봉헌·성찬·폐회)와 <b>찬양예배·오후 예배 복음송가</b> 악보를 예배 순서대로 모아
@@ -274,7 +287,8 @@
 
 <script type="module">
 import { ytId, ytStart } from "./js/video.js";
-import { requireLogin, db, doc, getDoc, setDoc, collection, query, orderBy, limit, getDocs, where } from "./js/firebase.js";
+import { requireLogin, db, doc, getDoc, setDoc, deleteDoc, collection, query, orderBy, limit, getDocs, where } from "./js/firebase.js";
+import { lyricPages } from "./js/deck.js";
 import { loadBackendConfig, saveBackendConfig, callGas, loadMemberNames } from "./js/backend.js";
 import { loadCatalog, hymnTitle, responsiveTitle, fixNumberByTitle, maskNames, unmask, parseAiJson, buildUserMessage,
          parseManuscriptTitle, isFirstSunday, isFourthSunday, isFifthSunday, PASTOR, ELDER, buildPassageMessage,
@@ -736,6 +750,43 @@ requireLogin($("gate"), async () => {
   };
   $("apply-result").onclick = () => { try { applyAi($("paste-result").value); } catch (e) { toast("결과를 읽지 못했습니다: " + e.message, true); } };
 
+  /* ----- 가사로 만든 찬양 (Firestore lyricSongs) ----- */
+  let lyricSongs = [], lyrEditing = null, driveSongs = [];
+  const lyrAsSong = (x) => ({ id: "lyr-" + x.id, title: x.title, folder: "✍ 가사", lyrics: x.text });
+  function setSongs(list) { if (list) driveSongs = list; gospelSongs = [...driveSongs, ...lyricSongs.map(lyrAsSong)]; renderGospel(); renderPm(); }
+  const pick = (s) => ({ id: s.id, title: s.title, ...(s.lyrics ? { lyrics: s.lyrics } : {}) });
+  /** 확정할 때 가사를 최신으로 (고친 가사가 이미 고른 곡에도 반영) */
+  const freshSong = (g) => { if (!g || !String(g.id).startsWith("lyr-")) return g; const x = lyricSongs.find((y) => "lyr-" + y.id === g.id); return x ? pick(lyrAsSong(x)) : g; };
+  async function loadLyrics() {
+    try { const snap = await getDocs(collection(db, "lyricSongs")); lyricSongs = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => a.title.localeCompare(b.title, "ko")); }
+    catch (e) { lyricSongs = []; }
+    $("lyr-count").textContent = lyricSongs.length;
+    $("lyr-list").innerHTML = lyricSongs.map((x) => `<div><span>✍ <b>${esc(x.title)}</b> <small class="hint">${lyricPages(x.text).length}화면</small></span>
+      <button class="btn" data-ed="${x.id}">고치기</button><button class="btn" data-del="${x.id}">지우기</button></div>`).join("") || '<p class="hint">아직 없습니다.</p>';
+    setSongs();
+  }
+  $("lyr-new").onclick = () => { lyrEditing = null; $("lyr-title").value = ""; $("lyr-text").value = ""; $("lyr-msg").textContent = "새 곡을 씁니다."; };
+  $("lyr-save").onclick = () => busy($("lyr-save"), async () => {
+    const title = $("lyr-title").value.trim(), text = $("lyr-text").value.trim();
+    if (!title || !text) { $("lyr-msg").textContent = "제목과 가사를 모두 적어 주세요."; return; }
+    const id = lyrEditing || ("s" + Date.now().toString(36));
+    try {
+      await setDoc(doc(db, "lyricSongs", id), { title, text, updatedAt: Date.now() });
+      lyrEditing = id; await loadLyrics();
+      $("lyr-msg").textContent = `저장했습니다 · ${lyricPages(text).length}화면. 위 찬양 목록에서 고르세요.`;
+    } catch (e) { $("lyr-msg").textContent = "저장 실패: " + e.message; }
+  });
+  $("lyr-list").onclick = async (e) => {
+    const ed = e.target.closest("button[data-ed]"), del = e.target.closest("button[data-del]");
+    if (ed) { const x = lyricSongs.find((y) => y.id === ed.dataset.ed); if (!x) return; lyrEditing = x.id; $("lyr-title").value = x.title; $("lyr-text").value = x.text; $("lyr-msg").textContent = `'${x.title}'을 고치는 중입니다.`; $("lyr-title").focus(); }
+    if (del) {
+      const x = lyricSongs.find((y) => y.id === del.dataset.del); if (!x || !confirm(`'${x.title}' 가사를 지울까요?\n(이미 확정한 예배 화면에는 남아 있습니다)`)) return;
+      try { await deleteDoc(doc(db, "lyricSongs", x.id)); await loadLyrics(); }
+      catch (er) { toast("지우지 못했습니다: " + er.message, true); }
+    }
+  };
+  loadLyrics();
+
   /* ----- 4. 복음송가 ----- */
   function renderGospel() {
     const all = [...gospelSongs];
@@ -747,21 +798,21 @@ requireLogin($("gate"), async () => {
     }).join("") || '<p class="hint">아직 목록이 없습니다.</p>';
     const opts = [...all]; if (gospelAfter && !opts.find((x) => x.id === gospelAfter.id)) opts.push(gospelAfter);
     $("gospel-after").innerHTML = '<option value="">— 고르세요 —</option>' +
-      opts.map((x) => `<option value="${x.id}" ${gospelAfter && gospelAfter.id === x.id ? "selected" : ""}>${x.title.replace(/</g, "&lt;")}</option>`).join("");
+      opts.map((x) => `<option value="${x.id}" ${gospelAfter && gospelAfter.id === x.id ? "selected" : ""}>${x.lyrics ? "✍ " : ""}${x.title.replace(/</g, "&lt;")}</option>`).join("");
   }
   $("gospel-after").onchange = (e) => {
     const id = e.target.value;
     const s = gospelSongs.find((x) => x.id === id) || gospelPicked.find((x) => x.id === id) || (gospelAfter && gospelAfter.id === id ? gospelAfter : null);
-    gospelAfter = id && s ? { id, title: s.title } : null;
+    gospelAfter = id && s ? pick(s) : null;
   };
   $("gospel-list").onchange = (e) => {
     const id = e.target.dataset.id; if (!id) return;
     const s = gospelSongs.find((x) => x.id === id) || gospelPicked.find((x) => x.id === id);
-    gospelPicked = e.target.checked ? [...gospelPicked, { id, title: s.title }] : gospelPicked.filter((g) => g.id !== id);
+    gospelPicked = e.target.checked ? [...gospelPicked, pick(s)] : gospelPicked.filter((g) => g.id !== id);
     renderGospel();
   };
   $("load-gospel").onclick = () => busy($("load-gospel"), async () => {
-    try { const r = await callGas("listGospel"); gospelSongs = r.songs; $("gospel-msg").textContent = `${r.songs.length}곡`; renderGospel(); renderPm(); }
+    try { const r = await callGas("listGospel"); setSongs(r.songs); $("gospel-msg").textContent = `${r.songs.length}곡`; }
     catch (e) { $("gospel-msg").textContent = e.message; }
   });
 
@@ -825,16 +876,16 @@ requireLogin($("gate"), async () => {
       const cur = pmSongs[k];
       const opts = [...gospelSongs]; if (cur && !opts.find((x) => x.id === cur.id)) opts.push(cur);
       $(id).innerHTML = `<option value="">${gospelSongs.length ? "— 고르세요 —" : "— 목록을 불러온 뒤 고르세요 —"}</option>` +
-        opts.map((x) => `<option value="${x.id}" ${cur && cur.id === x.id ? "selected" : ""}>${x.title.replace(/</g, "&lt;")}</option>`).join("");
+        opts.map((x) => `<option value="${x.id}" ${cur && cur.id === x.id ? "selected" : ""}>${x.lyrics ? "✍ " : ""}${x.title.replace(/</g, "&lt;")}</option>`).join("");
     });
   }
   ["pm-s1", "pm-s2"].forEach((id, k) => { $(id).onchange = (e) => {
     const v = e.target.value; const s = gospelSongs.find((x) => x.id === v) || (pmSongs[k] && pmSongs[k].id === v ? pmSongs[k] : null);
-    pmSongs[k] = v && s ? { id: v, title: s.title } : null;
+    pmSongs[k] = v && s ? pick(s) : null;
   }; });
   $("b-heid").addEventListener("input", renderPm);
   $("pm-load").onclick = () => busy($("pm-load"), async () => {
-    try { const r = await callGas("listGospel"); gospelSongs = r.songs; $("pm-msg").textContent = `${r.songs.length}곡`; renderPm(); renderGospel(); }
+    try { const r = await callGas("listGospel"); setSongs(r.songs); $("pm-msg").textContent = `${r.songs.length}곡`; }
     catch (e) { $("pm-msg").textContent = e.message; }
   });
 
@@ -854,12 +905,12 @@ requireLogin($("gate"), async () => {
       offertory: num("h-offer") ? { no: num("h-offer"), title: hymnTitle(num("h-offer")) } : null,
       responsive: num("resp") ? { no: num("resp"), title: responsiveTitle(num("resp")) } : null,
       prayer: $("prayer").value.trim(), notices: $("notices").value.trim(),
-      gospel: $("is-praise").checked ? gospelPicked : [],
-      gospelAfter: $("is-praise").checked ? gospelAfter : null,
+      gospel: $("is-praise").checked ? gospelPicked.map(freshSong) : [],
+      gospelAfter: $("is-praise").checked ? freshSong(gospelAfter) : null,
       sermonSlides, manuscript: manuscriptInfo, updatedAt: Date.now(),
       bulletinTheme: themeValue(), issueNo: num("b-issue"), heidelberg: num("b-heid"),
       pinned: [...pinned], contiDoc,
-      afternoon: { on: $("pm-on").checked, title: $("pm-title").value.trim(), songs: pmSongs.filter(Boolean) },
+      afternoon: { on: $("pm-on").checked, title: $("pm-title").value.trim(), songs: pmSongs.filter(Boolean).map(freshSong) },
     };
   }
   function problems(w) {

@@ -50,6 +50,14 @@ export function paginateBody(body) {
   return pages.map((p) => p.join("\n").trim()).filter(Boolean);
 }
 
+/** 가사 → 화면별 글 (빈 줄 = 화면 나눔, 한 화면 4줄까지) */
+export function lyricPages(text, max = 4) {
+  const blocks = String(text || "").replace(/\r/g, "").split(/\n\s*\n/).map((b) => b.split("\n").map((l) => l.trim()).filter(Boolean)).filter((b) => b.length);
+  const out = [];
+  for (const b of blocks) for (let i = 0; i < b.length; i += max) out.push(b.slice(i, i + max).join("\n"));
+  return out.length ? out : [""];
+}
+
 const isFirstVerseOnly = (it) => it.firstVerseOnly === true || /1절만/.test(it.note || "");
 
 /** items → slides (자동 분할 포함). manifest: 이번 주 악보 PPT 그림 목록 */
@@ -112,6 +120,12 @@ export function expandItems(items = [], manifest = { hymns: {}, responsive: {} }
       }
       pages.forEach((image, p) => slides.push({ ...base, type: "responsive", no: it.no, title: it.title || "",
         image, page: `${p + 1}/${pages.length}` }));
+      return;
+    }
+    if (it.type === "lyrics") {   // 가사로 만든 찬양: 빈 줄마다 한 화면, 한 화면은 4줄까지
+      const pages = lyricPages(it.body);
+      pages.forEach((body, p) => slides.push({ ...base, type: "lyric", id: it.id, title: it.title || "", body,
+        page: `${p + 1}/${pages.length}` }));
       return;
     }
     slides.push({ ...base, ...it });

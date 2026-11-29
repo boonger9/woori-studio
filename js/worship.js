@@ -126,12 +126,16 @@ export function afternoonItems(w) {
   return [
     { section: "오후 예배", type: "title", title: a.title || "오후 예배",
       subtitle: `오후 예배 · 하이델베르크 요리문답 제${heid}주일` },
-    ...songs.map((g, i) => ({ section: "오후 예배", type: "gospel", id: g.id, title: g.title || `찬양 ${i + 1}` })),
+    ...songs.map((g, i) => G("오후 예배", g, `찬양 ${i + 1}`)),
     { section: "오후 예배 후", type: "logo" },
   ];
 }
 
 const H = (section, no, extra = {}) => ({ section, type: "hymn", no: Number(no), title: hymnTitle(no), ...extra });
+/** 복음송가 한 곡: 악보 PPT(드라이브) 또는 가사로 만든 곡(lyrics) */
+export const G = (section, g, fallback = "") => g.lyrics
+  ? { section, type: "lyrics", id: g.id, title: g.title || fallback, body: g.lyrics }
+  : { section, type: "gospel", id: g.id, title: g.title || fallback };
 const CREED = [
   { section: "신앙고백", type: "title", title: "신앙고백", subtitle: "사도신경" },
   { section: "신앙고백", type: "text", title: "사도신경", body: APOSTLES_CREED, lines: true, align: "center" },
@@ -166,7 +170,7 @@ function buildSundayItems(w) {
 /** 온 세대 찬양예배 (넷째 주): 경배와 찬양(복음송가) → 신앙고백 → 광고 → 봉헌 → 대표기도 → 성경봉독 → 설교 → 설교 후 찬양 → 축도 */
 function buildPraiseItems(w) {
   const items = [{ section: "예배 전", type: "cover", title: "온 세대 찬양예배", subtitle: koreanDate(w.date) }];
-  (w.gospel || []).forEach((g) => items.push({ section: "경배와 찬양", type: "gospel", id: g.id, title: g.title }));
+  (w.gospel || []).forEach((g) => items.push(G("경배와 찬양", g)));
   items.push(...CREED);
   items.push({ section: "광고", type: "title", title: "교회 소식" });
   if (w.offertory && w.offertory.no) items.push(H("봉헌", w.offertory.no));
@@ -174,7 +178,7 @@ function buildPraiseItems(w) {
   if (w.passage) items.push({ section: "성경봉독", type: "title", title: "성경봉독", subtitle: w.passage });
   items.push({ section: "설교", type: "title", title: w.sermonTitle || "말씀", subtitle: [w.passage, w.preacher].filter(Boolean).join(" · ") });
   items.push(...sermonItems(w.sermonSlides, "설교"));
-  if (w.gospelAfter && w.gospelAfter.id) items.push({ section: "설교 후 찬양", type: "gospel", id: w.gospelAfter.id, title: w.gospelAfter.title });
+  if (w.gospelAfter && w.gospelAfter.id) items.push(G("설교 후 찬양", w.gospelAfter));
   items.push({ section: "축도", type: "title", title: "축도", subtitle: w.preacher || "" });
   items.push({ section: "예배 후", type: "logo" });
   return items;

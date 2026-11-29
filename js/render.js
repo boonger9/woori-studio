@@ -46,6 +46,10 @@ function slideHTML(s) {
         <div class="t-note">⚠ ${esc(s.message)}</div></div>`;
     case "image":
       return `<div class="sl sl-image"><img src="${esc(s.image)}" alt=""></div>`;
+    case "lyric":
+      return `<div class="sl sl-lyric">
+        <div class="ly-head"><span>${esc(s.title || "")}</span><span>${esc(s.page || "")}</span></div>
+        <div class="ly-body fit" data-max="96" data-min="48">${String(s.body || "").split("\n").map((l) => `<div>${esc(l)}</div>`).join("")}</div></div>`;
     case "external":
       // 강의·발표 PPT를 파워포인트로 직접 띄우는 차례: 프로젝터에는 교회 로고, 발표자·리모컨에는 안내
       return `<div class="sl sl-logo sl-external"><img src="${CHURCH.logo}" alt="">
@@ -122,6 +126,7 @@ export function slideLabel(s) {
   if (s.type === "responsive") return `교독문 ${s.no}번 ${s.title || ""}${s.page ? " (" + s.page + ")" : ""}`;
   if (s.type === "missing") return `⚠ ${s.message}`;
   if (s.type === "video") return `🎬 영상 ${s.title || ""}`;
+  if (s.type === "lyric") return `찬양 ${s.title || ""} · “${String(s.body || "").split("\n")[0].slice(0, 24)}”${s.page ? " (" + s.page + ")" : ""}`;
   if (s.type === "external") return `🖥 파워포인트 ${s.title || ""}`;
   if (s.type === "logo") return "교회 로고";
   if (s.type === "black") return "검은 화면";
