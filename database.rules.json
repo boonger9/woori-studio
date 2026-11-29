@@ -7,18 +7,79 @@
         ".read": true,
         ".write": "auth != null && auth.token.email_verified == true && auth.token.email == 'boonger235@gmail.com'",
         ".validate": "newData.hasChildren(['deckId', 'index', 'mode'])",
-        "index": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 10000" },
-        "mode": { ".validate": "newData.val() == 'slide' || newData.val() == 'black' || newData.val() == 'logo'" },
-        "deckId": { ".validate": "newData.isString() && newData.val().length <= 20" },
-        "by": { ".validate": "newData.isString() && newData.val().length <= 40" },
-        "at": { ".validate": "newData.isNumber()" },
-        "$other": { ".validate": false }
+        "index": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 10000"
+        },
+        "mode": {
+          ".validate": "newData.val() == 'slide' || newData.val() == 'black' || newData.val() == 'logo'"
+        },
+        "deckId": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "by": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "video": {
+          ".validate": "newData.hasChildren(['key','playing','pos','at'])",
+          "key": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "playing": {
+            ".validate": "newData.isBoolean()"
+          },
+          "pos": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 86400"
+          },
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
       },
       "presence": {
         "display": {
           ".read": true,
           ".write": true,
           ".validate": "newData.isNumber() || !newData.exists()"
+        }
+      },
+      "stage": {
+        ".read": true,
+        ".write": "auth != null && auth.token.email_verified == true && auth.token.email == 'boonger235@gmail.com'",
+        "timer": {
+          ".validate": "newData.hasChildren(['start','goal'])",
+          "start": {
+            ".validate": "newData.isNumber()"
+          },
+          "goal": {
+            ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 180"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "msg": {
+          ".validate": "newData.hasChildren(['text','at'])",
+          "text": {
+            ".validate": "newData.isString() && newData.val().length <= 80"
+          },
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "$other": {
+          ".validate": false
         }
       }
     }

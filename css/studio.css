@@ -138,11 +138,20 @@ body.presenter { background: #0f1523; color: #e8ecf5; height: 100vh; overflow: h
 .pr-main { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; padding: 14px; min-height: 0; }
 .pr-cur, .pr-side { display: grid; gap: 10px; min-height: 0; }
 .pr-cur { grid-template-rows: auto 1fr auto; }
-.pr-side { grid-template-rows: auto auto auto 1fr; }
+.pr-side { display: flex; flex-direction: column; }
+.pr-side > .pr-list { flex: 1 1 0; }
 .pr-label { font-size: 14px; color: #8f9bb8; display: flex; justify-content: space-between; }
 .pr-cur .stage-wrap { border-radius: 10px; outline: 3px solid #e0483e; }
 .pr-next { aspect-ratio: 16/9; border-radius: 10px; }
-.pr-timer { font-size: 44px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pr-timer { font-size: 44px; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; display: flex; align-items: baseline; gap: 12px; }
+.pr-timer small { font-size: 16px; font-weight: 600; color: #8f9bb8; }
+.pr-timer.soon small { color: #f0c36a; } .pr-timer.over small { color: #ff8a8a; }
+.pr-stage { background: #161e31; border-radius: 10px; padding: 6px 10px; }
+.pr-stage summary { cursor: pointer; font-size: 14px; color: #b9c3da; padding: 4px 0; }
+.pr-stage .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 6px 0; }
+.pr-stage .btn, .pr-stage select, .pr-stage input { background: #222c45; color: #e8ecf5; border: 1px solid #2b3755; border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+.pr-stage input { flex: 1; min-width: 120px; }
+.pr-stage .cur-msg { font-size: 13px; color: #f0c36a; }
 .pr-modes { display: flex; gap: 8px; flex-wrap: wrap; }
 .pr-modes .btn { background: #222c45; color: #e8ecf5; border-color: #2b3755; }
 .pr-modes .btn.on { background: #e8ecf5; color: #0f1523; }
@@ -229,3 +238,7 @@ body.remote { background: #0f1523; color: #e8ecf5; min-height: 100vh; overscroll
   border-radius: 12px; border: 0; background: #ffd28a; color: #3a2400; font-weight: 700; cursor: pointer; }
 .v-err { position: fixed; left: 50%; top: 24px; transform: translateX(-50%); z-index: 50; font-size: 16px; padding: 10px 16px;
   border-radius: 10px; background: rgba(160, 30, 30, 0.9); color: #fff; }
+.rm-stage { background: #161e31; border-radius: 12px; padding: 8px 12px; color: #e8ecf5; }
+.rm-stage summary { cursor: pointer; font-size: 15px; padding: 4px 0; }
+.rm-stage-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.rm-stage-btns .btn { flex: 1 1 45%; font-size: 14px; padding: 10px 8px; }

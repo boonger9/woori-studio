@@ -39,7 +39,7 @@
         <div class="pr-label"><span>다음 화면</span></div>
         <div id="next" class="pr-next"></div>
       </div>
-      <div class="pr-timer" id="timer" title="누르면 0으로">00:00</div>
+      <div class="pr-timer" id="timer" title="누르면 설교 타이머를 0부터 다시 시작 (설교자 화면에도 보임)">00:00 <small id="timer-sub">누르면 설교 타이머 시작</small></div>
       <div class="v-ctl" id="vctl" hidden>
         <button class="btn next" id="v-play">▶ 재생 (K)</button>
         <button class="btn" id="v-back">⏪ 10초</button>
@@ -50,6 +50,16 @@
         <button class="btn" id="m-black">검은 화면 (B)</button>
         <button class="btn" id="m-logo">교회 로고 (L)</button>
       </div>
+      <details class="pr-stage" id="stage-box">
+        <summary>📣 설교자 화면 (강단 태블릿) <span class="cur-msg" id="stage-cur"></span></summary>
+        <div class="row">
+          <label>목표 <select id="st-goal"></select></label>
+          <button class="btn" id="st-start">⏱ 타이머 0부터</button>
+          <a class="btn" href="stage.html" target="_blank" rel="noopener">설교자 화면 열기</a>
+        </div>
+        <div class="row" id="st-quick"></div>
+        <div class="row"><input id="st-text" maxlength="80" placeholder="설교자에게 보낼 말 (예: 3분 남았습니다)"><button class="btn" id="st-send">보내기</button><button class="btn" id="st-clear">메시지 지우기</button></div>
+      </details>
       <div class="pr-list" id="list" aria-label="슬라이드 목록"></div>
     </div>
   </div>
@@ -68,6 +78,7 @@ import { watchDeck, expandItems, sectionsOf, saveDeck, nextSunday, sampleDeck, s
 import { createLive, clamp, keepAwake } from "./js/live.js";
 import { loadManifest } from "./js/media.js";
 import { videoControls, fmtTime } from "./js/video.js";
+import { watchStage, startTimer, setGoal, sendMessage, timerView, QUICK_MESSAGES, GOALS } from "./js/stage.js";
 
 const manifest = await loadManifest(); // 이번 주 악보 PPT 그림 목록
 
@@ -250,13 +261,31 @@ requireLogin($("gate"), (user) => {
     };
   }
 
-  // 타이머 (누르면 초기화)
-  let t0 = Date.now();
-  $("timer").onclick = () => { t0 = Date.now(); };
+  // 설교 타이머 (설교자 화면과 함께 씀). 누르면 0부터 다시 시작
+  let stage = { timer: null, msg: null };
+  const stageErr = (e) => toast("설교자 화면에 보내지 못했습니다: " + (e && e.message || e), true);
+  $("st-goal").innerHTML = GOALS.map((g) => `<option value="${g}">${g}분</option>`).join("");
+  $("st-goal").value = "30";
+  $("st-quick").innerHTML = QUICK_MESSAGES.map((m) => `<button class="btn" data-m="${m}">${m}</button>`).join("");
+  const restart = () => startTimer(live.now(), $("st-goal").value).then(() => toast("설교 타이머를 0부터 시작했습니다.")).catch(stageErr);
+  $("timer").onclick = restart;
+  $("st-start").onclick = restart;
+  $("st-goal").onchange = () => { if (stage.timer) setGoal(stage.timer, $("st-goal").value, live.now()).catch(stageErr); };
+  $("st-quick").onclick = (e) => { const b = e.target.closest("button[data-m]"); if (b) sendMessage(b.dataset.m, live.now()).catch(stageErr); };
+  $("st-send").onclick = () => { sendMessage($("st-text").value, live.now()).then(() => { $("st-text").value = ""; }).catch(stageErr); };
+  $("st-text").onkeydown = (e) => { if (e.key === "Enter") $("st-send").click(); };
+  $("st-clear").onclick = () => sendMessage("", live.now()).catch(stageErr);
+  watchStage((st) => {
+    stage = st;
+    if (st.timer && st.timer.goal) $("st-goal").value = String(st.timer.goal);
+    $("stage-cur").textContent = st.msg && st.msg.text ? `· 보낸 말: "${st.msg.text}"` : "";
+  });
   setInterval(() => {
-    const s = Math.floor((Date.now() - t0) / 1000);
-    $("timer").textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
-  }, 1000);
+    const v = timerView(stage.timer, live.now());
+    $("timer").firstChild.nodeValue = v.elapsed + " ";
+    $("timer-sub").textContent = v.state === "idle" ? "누르면 설교 타이머 시작" : v.remain;
+    $("timer").className = "pr-timer " + v.state;
+  }, 500);
 
   keepAwake();
   // 예배 도중 이 화면을 새로 고쳐도 송출 위치가 처음으로 돌아가지 않도록, 현재 송출 상태를 먼저 확인

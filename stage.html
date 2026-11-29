@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>설교자 화면 · 예배 스튜디오</title>
+<link rel="icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="css/studio.css">
+<meta name="apple-mobile-web-app-title" content="예배 스튜디오">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #0b1020; color: #e8ecf5; overflow: hidden; }
+  .sg { height: 100%; display: grid; grid-template-rows: auto auto 1fr; gap: 12px; padding: 14px; box-sizing: border-box; }
+  .sg-top { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .sg-clock { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; color: #9fb0d0; }
+  .sg-timer { display: flex; align-items: baseline; gap: 14px; margin-left: auto; padding: 6px 18px; border-radius: 14px; background: #161e33; }
+  .sg-timer b { font-size: 56px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .sg-timer span { font-size: 24px; font-variant-numeric: tabular-nums; color: #9fb0d0; }
+  .sg-timer.soon { background: #4a3a0a; } .sg-timer.soon span { color: #ffd28a; }
+  .sg-timer.over { background: #5a1616; } .sg-timer.over span { color: #ffb3b3; }
+  .sg-timer.idle b { color: #5d6a88; }
+  .sg-msg { font-size: 44px; font-weight: 800; text-align: center; padding: 14px 20px; border-radius: 16px; background: #ffd28a; color: #2b1a00; }
+  .sg-msg.flash { animation: flash 0.6s ease-in-out 4; }
+  @keyframes flash { 50% { background: #fff3d6; } }
+  .sg-main { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; min-height: 0; }
+  .sg-col { display: grid; grid-template-rows: auto 1fr; gap: 6px; min-height: 0; }
+  .sg-col.side { grid-template-rows: auto auto auto 1fr; align-content: start; }
+  .sg-label { font-size: 18px; color: #9fb0d0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sg-now { font-size: 26px; font-weight: 700; line-height: 1.3; }
+  .sg-cur, .sg-next { background: #000; border-radius: 12px; overflow: hidden; min-height: 0; }
+  .sg-next { aspect-ratio: 16 / 9; }
+  .sg-conn { font-size: 14px; }
+  @media (orientation: portrait) {
+    .sg-main { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+    .sg-timer b { font-size: 44px; }
+  }
+</style>
+</head>
+<body>
+<div class="sg">
+  <div class="sg-top">
+    <div class="sg-clock" id="clock">--:--</div>
+    <span class="pill sg-conn" id="conn">연결 확인 중</span>
+    <div class="sg-timer idle" id="timer" title="설교 타이머 (발표자 화면·폰 리모컨에서 시작)"><b id="t-el">00:00</b><span id="t-rem">타이머 대기</span></div>
+  </div>
+  <div class="sg-msg" id="msg" hidden></div>
+  <div class="sg-main">
+    <div class="sg-col">
+      <div class="sg-label">지금 화면</div>
+      <div class="sg-cur" id="cur"></div>
+    </div>
+    <div class="sg-col side">
+      <div class="sg-now" id="now"></div>
+      <div class="sg-label">다음 화면</div>
+      <div class="sg-next" id="next"></div>
+      <div></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { mountStage, slideLabel, preloadSlides } from "./js/render.js";
+import { watchDeck, expandItems } from "./js/deck.js";
+import { createLive, keepAwake } from "./js/live.js";
+import { loadManifest } from "./js/media.js";
+import { watchStage, timerView } from "./js/stage.js";
+
+const $ = (id) => document.getElementById(id);
+const manifest = await loadManifest();
+const live = createLive({ canWrite: false, who: "stage" });
+const drawCur = mountStage($("cur")), drawNext = mountStage($("next"));
+let slides = [], deckId = null, unwatch = null, stage = { timer: null, msg: null }, lastMsgAt = 0;
+
+function render() {
+  const s = live.state, i = Math.max(0, Math.min(s.index || 0, slides.length - 1));
+  drawCur(s.mode === "black" ? { type: "black" } : s.mode === "logo" ? { type: "logo" } : slides[i] || { type: "logo" });
+  drawNext(slides[i + 1] || { type: "black" });
+  $("now").textContent = s.mode === "slide" ? (slideLabel(slides[i]) || "") : s.mode === "black" ? "검은 화면 송출 중" : "교회 로고 송출 중";
+  preloadSlides(slides.slice(i, i + 3));
+}
+function useDeck(id) {
+  if (!id || id === deckId) return;
+  deckId = id; if (unwatch) unwatch();
+  unwatch = watchDeck(id, (deck) => { slides = deck ? expandItems(deck.items, manifest) : []; render(); });
+}
+live.onState((s) => { if (s.deckId) useDeck(s.deckId); render(); });
+live.onConnection((on) => { $("conn").className = "pill sg-conn " + (on ? "ok" : "warn"); $("conn").textContent = on ? "연결됨" : "연결 끊김"; });
+
+watchStage((st) => {
+  stage = st;
+  const m = st.msg;
+  $("msg").hidden = !(m && m.text);
+  if (m && m.text) {
+    $("msg").textContent = m.text;
+    if (m.at !== lastMsgAt) { lastMsgAt = m.at; $("msg").classList.remove("flash"); void $("msg").offsetWidth; $("msg").classList.add("flash"); }
+  }
+  tick();
+});
+
+function tick() {
+  const d = new Date();
+  $("clock").textContent = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const v = timerView(stage.timer, live.now());
+  $("t-el").textContent = v.elapsed;
+  $("t-rem").textContent = v.state === "idle" ? "타이머 대기" : v.remain + ` · 목표 ${stage.timer.goal}분`;
+  $("timer").className = "sg-timer " + v.state;
+}
+setInterval(tick, 500); tick();
+keepAwake();
+// 화면을 한 번 누르면 전체 화면 (태블릿 주소창 숨김)
+document.addEventListener("click", () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); });
+</script>
+</body>
+</html>
