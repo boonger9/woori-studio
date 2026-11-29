@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>생중계 자막 · 예배 스튜디오</title>
+<link rel="icon" href="assets/icon-192.png">
+<style>
+  /* OBS '브라우저 소스'에 이 주소를 넣으면 바탕은 투명, 아래쪽에 자막 띠만 보임 (1920×1080 권장) */
+  @import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css");
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", sans-serif; }
+  .cap { position: fixed; left: 5%; right: 5%; bottom: 6%; display: flex; flex-direction: column; gap: 0.35em;
+    background: rgba(10, 20, 41, 0.86); color: #fff; border-radius: 0.6em; padding: 0.7em 1.1em 0.8em;
+    border-left: 0.3em solid #d6b26a; font-size: 3.4vh; box-shadow: 0 0.4em 1.6em rgba(0, 0, 0, 0.35);
+    transition: opacity 0.35s, transform 0.35s; }
+  .cap.off { opacity: 0; transform: translateY(1em); }
+  .cap .lab { font-size: 0.62em; color: #d6b26a; letter-spacing: 0.08em; font-weight: 700; }
+  .cap .txt { font-weight: 700; line-height: 1.45; white-space: pre-line; word-break: keep-all; max-height: 4.4em; overflow: hidden; }
+  .cap .txt.small { font-size: 0.82em; }
+  body.top .cap { top: 6%; bottom: auto; }
+  .hint { position: fixed; left: 12px; top: 12px; color: #fff; background: rgba(0, 0, 0, 0.6); font: 14px sans-serif; padding: 8px 12px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<div class="cap off" id="cap"><div class="lab" id="lab"></div><div class="txt" id="txt"></div></div>
+<div class="hint" id="hint" hidden>생중계 자막 화면입니다. OBS → 소스 추가 → 브라우저 → 이 주소, 너비 1920 · 높이 1080</div>
+
+<script type="module">
+import { watchDeck, expandItems } from "./js/deck.js";
+import { createLive } from "./js/live.js";
+import { loadManifest } from "./js/media.js";
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+if (params.get("pos") === "top") document.body.classList.add("top");
+if (params.has("size")) $("cap").style.fontSize = params.get("size");   // 예: ?size=4vh
+// OBS 밖(보통 브라우저)에서 열면 사용법 한 줄 보여 줌
+if (!/OBS/i.test(navigator.userAgent) && !params.has("clean")) $("hint").hidden = false;
+
+const manifest = await loadManifest();
+const live = createLive({ canWrite: false, who: "overlay" });
+let slides = [], deckId = null, unwatch = null;
+
+/** 슬라이드 → 자막 { label, text } 또는 null(자막 없음) */
+function caption(s) {
+  if (!s) return null;
+  switch (s.type) {
+    case "text":  return { label: s.title || s.section || "", text: s.body || "" };
+    case "lyric": return { label: `찬양 · ${s.title || ""}`, text: s.body || "" };
+    case "hymn":  return { label: s.section || "찬송", text: `${s.no}장 ${s.title || ""}${s.verse ? ` · ${s.verse}절${s.refrain ? " 후렴" : ""}` : ""}` };
+    case "gospel": return { label: s.section || "찬양", text: s.title || "" };
+    case "responsive": return { label: "성시교독", text: `${s.no}번 ${s.title || ""}` };
+    case "title": return s.title ? { label: s.section && s.section !== s.title ? s.section : "", text: [s.title, s.subtitle].filter(Boolean).join(" · ") } : null;
+    default: return null;   // 첫 화면·로고·검은 화면·영상·그림·파워포인트 차례는 자막 없음
+  }
+}
+
+let shownKey = "";
+function render() {
+  const s = live.state;
+  const cap = s.mode === "slide" ? caption(slides[s.index || 0]) : null;
+  const key = cap ? cap.label + "|" + cap.text : "";
+  if (key === shownKey) return;
+  shownKey = key;
+  if (!cap) { $("cap").classList.add("off"); return; }
+  $("lab").textContent = cap.label;
+  $("lab").hidden = !cap.label;
+  $("txt").textContent = cap.text;
+  $("txt").classList.toggle("small", cap.text.length > 70);
+  $("cap").classList.remove("off");
+}
+function useDeck(id) {
+  if (!id || id === deckId) return;
+  deckId = id; if (unwatch) unwatch();
+  unwatch = watchDeck(id, (deck) => { slides = deck ? expandItems(deck.items, manifest) : []; shownKey = "-"; render(); });
+}
+live.onState((s) => { if (s.deckId) useDeck(s.deckId); render(); });
+</script>
+</body>
+</html>
