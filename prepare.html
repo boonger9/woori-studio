@@ -578,19 +578,21 @@ requireLogin($("gate"), async () => {
   }
 
   /* ----- 2. 원고 ----- */
-  $("find").onclick = () => busy($("find"), async () => {
+  $("find").onclick = () => busy($("find"), () => findManuscripts().catch((e) => { $("find-msg").textContent = e.message; }));
+  async function findManuscripts() {
     $("find-msg").textContent = "";
-    try {
+    {
       const r = await callGas("findManuscripts", { date: $("date").value });
-      if (!r.candidates.length) { $("find-msg").textContent = "최근 3주 안에 고친 원고가 없습니다."; $("cands").innerHTML = ""; return; }
+      if (!r.candidates.length) { $("find-msg").textContent = "최근 3주 안에 고친 원고가 없습니다."; $("cands").innerHTML = ""; return false; }
       $("cands").innerHTML = r.candidates.map((c, i) => `<label><input type="radio" name="cand" value="${i}" ${i === 0 ? "checked" : ""}>
         <span>${c.dateMatch ? '<span class="tag ok">날짜 일치</span> ' : ""}${c.title.replace(/</g, "&lt;")}
         <small>${c.folder} · ${new Date(c.updated).toLocaleString("ko-KR")}</small></span></label>`).join("");
       $("cands").dataset.list = JSON.stringify(r.candidates);
       await pickCandidate();
       $("cands").onchange = pickCandidate;
-    } catch (e) { $("find-msg").textContent = e.message; }
-  });
+      return true;
+    }
+  }
   async function pickCandidate() {
     const list = JSON.parse($("cands").dataset.list || "[]");
     const c = list[+document.querySelector('input[name="cand"]:checked').value];
@@ -603,9 +605,10 @@ requireLogin($("gate"), async () => {
     if (p.title && !$("sermon-title").value) $("sermon-title").value = p.title;
     if (p.passage && !$("passage").value) $("passage").value = p.passage;
   }
-  $("load-tab").onclick = () => busy($("load-tab"), async () => {
+  $("load-tab").onclick = () => busy($("load-tab"), () => loadManuscriptTab().catch((e) => toast(e.message, true)));
+  async function loadManuscriptTab() {
     const c = JSON.parse($("tab-row").dataset.file);
-    try {
+    {
       $("ss-msg").textContent = "원고의 구절과 그림을 찾는 중…";
       const r = await callGas("getManuscript", { fileId: c.id, tabTitle: $("tab").value, date: $("date").value });
       $("manuscript").value = r.text; $("ms-box").hidden = false; $("ms-box").open = false;
@@ -625,8 +628,27 @@ requireLogin($("gate"), async () => {
         ? (pics ? `원고 그림 ${pics}장을 설교그림 폴더에 저장했습니다.` : "원고에 그림은 없습니다.")
         : "원고 그림까지 가져오려면 Apps Script를 새 버전으로 바꿔 주세요 (지금은 구절만).";
       toast("원고를 불러왔습니다. 설교 중 화면 목록을 확인하고, 3번 [AI 추천 받기]를 누르세요.");
-    } catch (e) { toast(e.message, true); }
-  });
+    }
+  }
+
+  /** AI 추천 전에 원고가 화면에 없으면 스스로 불러옴 (목사님이 따로 복사·불러오기 안 해도 됨) */
+  async function ensureManuscript() {
+    if ($("manuscript").value.trim().length >= 500) return;
+    $("ai-msg").textContent = "원고를 자동으로 불러오는 중…";
+    if (manuscriptInfo?.fileId && manuscriptInfo?.tab) {   // 저장해 둔 주: 지난번에 쓴 원고 탭의 글만 다시 가져옴 (설교 중 화면은 그대로)
+      try {
+        const r = await callGas("getManuscript", { fileId: manuscriptInfo.fileId, tabTitle: manuscriptInfo.tab });
+        if (r.text && r.text.trim().length >= 500) {
+          $("manuscript").value = r.text; $("ms-box").hidden = false; $("ms-box").open = false;
+          $("ms-sum").textContent = `원고 미리보기 (${r.text.length.toLocaleString()}자 · ${r.tab})`;
+          return;
+        }
+      } catch (e) { /* 아래에서 새로 찾음 */ }
+    }
+    if (!$("tab-row").dataset.file && !(await findManuscripts())) throw new Error("이 날짜의 설교 원고를 드라이브에서 찾지 못했습니다. 원고 파일이 생명의삶 폴더에 있는지 확인해 주세요.");
+    await loadManuscriptTab();
+    if ($("manuscript").value.trim().length < 500) throw new Error("원고 글이 너무 짧습니다. 2번에서 원고 탭(최종/개정 원고)을 골라 [원고 불러오기]를 눌러 주세요.");
+  }
 
   /* ----- 2-1. 설교 중 화면 ----- */
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -742,8 +764,8 @@ requireLogin($("gate"), async () => {
       const fixedNote = offer ? `\n\n※ 설교 후 찬송(봉헌송)은 원로목사님이 이미 정하셨습니다: ${offer}장 ${hymnTitle(offer)}. 이 곡과 어울리게 설교 전 찬송과 성시교독만 추천하세요.` : "";
       return { system: guide, user: buildPassageMessage(title, passage, verses.map((x) => `${x.v1} ${x.text}`).join("\n")) + fixedNote };
     }
+    await ensureManuscript();
     const text = $("manuscript").value.trim();
-    if (text.length < 500) throw new Error("먼저 2번에서 원고를 불러와 주세요.");
     guide = guide || await fetch("data/ai-guide.txt").then((r) => r.text());
     const members = await loadMemberNames();
     if (members.error && !confirm(members.error + "\n\n성도 이름을 가리지 않고 보낼까요? (원고에 성도 개인 사정이 있다면 '취소'를 누르세요)")) throw new Error("취소했습니다.");
@@ -789,15 +811,17 @@ requireLogin($("gate"), async () => {
   }
   $("ai").onclick = () => busy($("ai"), async () => {
     $("ai-msg").textContent = "";
+    let p;
+    try { p = await preparePrompt(); }
+    catch (e) { $("ai-msg").textContent = e.message; toast(e.message, true); return; }   // 원고·제목 문제: 복사 안내 안 함
     try {
-      const p = await preparePrompt();
       $("ai-msg").textContent = "Gemini가 작성 중입니다 (30초~1분)…";
       const r = await callGas("aiGenerate", p);
       applyAi(r.text);
       $("ai-msg").textContent = `완료 (${String(r.model).replace("models/", "")})`;
     } catch (e) {
       $("ai-msg").textContent = e.message; $("manual-ai").open = true;
-      toast("AI 버튼이 실패했습니다. 아래 '복사해서 채팅창으로'를 이용하세요.", true);
+      toast("Gemini가 응답하지 않았습니다. 잠시 뒤 다시 누르거나, 아래 '복사해서 채팅창으로'를 이용하세요.", true);
     }
   });
   $("copy-prompt").onclick = async () => {
