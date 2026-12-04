@@ -1,30 +1,40 @@
 {
   "note": "주간 준비 화면이 자동으로 고친 파일입니다. 여기 있는 곡만 그림으로 바꿔 웹사이트에 올립니다.",
   "dates": [
-    "2026-11-29"
+    "2026-12-06"
   ],
   "hymns": [
-    249,
-    250,
-    32,
-    25,
-    40,
+    382,
+    438,
+    35,
+    272,
+    450,
+    227,
     54
   ],
   "responsive": [
-    86
+    19
   ],
   "gospel": [
     {
-      "id": "1xvjARAT-V8JIHByNB8HjubT10F-iw3dj",
-      "title": "나는 아네 내가 살아가는 이유 불이 되는 것 (불을 내려주소서)"
+      "id": "19bpeHjCylNn0UUkSklqbpgzy-hypbj7N",
+      "title": "나로부터 시작되리"
     },
     {
-      "id": "1JcatZTvwNophforHn0u1MDAdSF60D3UP",
-      "title": "하늘의 문을 여소서 이곳을 주목하소서 (임재)"
+      "id": "1yDoGdD2rgj4-4p14da-tBhuBmr69qAOR",
+      "title": "나 무엇과도 주님을 바꾸지 않으리 다른 어떤 은혜 구하지 않으리"
     }
   ],
-  "art": [],
-  "bulletin": "2026-11-29",
-  "bulletinRev": 1795865673253
+  "art": [
+    {
+      "id": "149VdpKX6yIU8AGxUXq80ZSr_7pBXlZ2s",
+      "title": "원고 그림 1"
+    },
+    {
+      "id": "1rX4Yyp3o7KxrTZOLBXsrAgIAkd45emiZ",
+      "title": "원고 그림 2"
+    }
+  ],
+  "bulletin": "2026-12-06",
+  "bulletinRev": 1796388688358
 }
