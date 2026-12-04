@@ -78,6 +78,9 @@ export function buildUserMessage(manuscript) {
 /* ---------- 원고 파일 이름에서 제목·본문 읽기 ---------- */
 // 예: "26.11.22_주일낮찬양예배_고후1:3~7_괜찮은 척하느라 얼마나 힘드셨습니까?"
 export function parseManuscriptTitle(name) {
+  // 예: "2026-12-06 주일설교 - 들킨 게 아픕니까, 잘못한 게 아픕니까? (고후 7:7~12)"
+  const dash = String(name || "").match(/\s-\s(.+?)\s*(?:\(([^()]*\d+\s*:\s*\d+[^()]*)\))?\s*$/);
+  if (dash && !String(name).includes("_")) return { service: "", passage: (dash[2] || "").trim(), title: dash[1].trim() };
   const parts = String(name || "").split("_");
   if (parts.length >= 4) return { service: parts[1], passage: parts[2], title: parts.slice(3).join("_").trim() };
   return { service: parts[1] || "", passage: "", title: "" };
@@ -98,7 +101,7 @@ export function buildPassageMessage(title, passage, passageText) {
   return `[찬송가 목록 (번호|제목)]\n${h}\n\n[교독문 목록 (번호|제목)]\n${r}\n\n` +
     `=== 이번 주는 설교 원고가 없습니다 (원로목사님 설교) ===\n설교 제목: ${title}\n본문: ${passage}\n\n[본문 말씀]\n${passageText}\n\n` +
     `※ 원고가 없으므로 summaryFull, summaryShort는 빈 문자열("")로, meditation은 빈 배열([])로 두세요. ` +
-    `themes, hymnBefore, hymnOffertory, responsive만 위 제목과 본문 말씀에 맞게 추천하세요. JSON 형식은 그대로입니다.`;
+    `themes, prelude(예배 전 찬양 2곡), hymnFirst(첫 찬송), hymnBefore, hymnOffertory, responsive만 위 제목과 본문 말씀에 맞게 추천하세요. JSON 형식은 그대로입니다.`;
 }
 
 export function koreanDate(date) {

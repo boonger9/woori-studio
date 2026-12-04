@@ -47,6 +47,35 @@ export function passageBook(passage) {
   return n ? NAME_TO_BOOK.get(n).book : null;
 }
 
+/** 글 속 본문 표기 → "고후 7:7~12" 꼴 (못 찾으면 "") */
+export function normalizePassage(text) {
+  const t = String(text || "").replace(/[–—]/g, "-");
+  REF.lastIndex = 0;
+  const m = REF.exec(t);
+  if (!m) return "";
+  const short = BOOKS[NAME_TO_BOOK.get(m[1]).book - 1][1];
+  const cross = m[4] && t.slice(m.index + m[0].length).match(/^\s*:\s*(\d{1,3})/);   // 장을 넘는 본문 (10:13~11:3)
+  if (cross) return `${short} ${m[2]}:${m[3]}~${m[4]}:${cross[1]}`;
+  return `${short} ${m[2]}:${m[3]}${m[4] && m[4] !== m[3] ? "~" + m[4] : ""}`;
+}
+
+/**
+ * 원고 첫머리에서 설교 제목·본문 찾기
+ * 예) "들킨 게 아픕니까, 잘못한 게 아픕니까?" / "2026년 12월 6일 주일 낮예배 | 고린도후서 7:7–12"
+ *     "근심에서 은혜로" / "본문: 고린도후서 7장 7~12절"
+ */
+export function parseManuscriptHead(text) {
+  const lines = String(text || "").split("\n").map((l) => l.replace(/[#*_]/g, "").trim()).filter(Boolean).slice(0, 14);
+  let passage = "", title = "";
+  for (const l of lines) {
+    if (!passage && (/본문|\|/.test(l) || l.length <= 40)) { const p = normalizePassage(l.replace(/^.*본문\s*[:：]?/, "")); if (p) passage = p; }
+  }
+  const skip = (l) => /^(본문|설교|\d{4}\s*년|\d{4}[-.]|\(|\[)/.test(l) || /주일\s*(낮|오후)?\s*(예배|설교)/.test(l) || normalizePassage(l) && l.length < 30
+    || /^(서론|들어가는 말|본론|결론|기도)/.test(l) || l.length > 60;
+  for (const l of lines) { if (!skip(l)) { title = l.replace(/^제목\s*[:：]\s*/, ""); break; } }
+  return { title, passage };
+}
+
 /** 한 줄에서 구절 찾기 → [{book, ch, v1, v2, start, end}] */
 function refsInLine(line, mainBook) {
   const found = [];

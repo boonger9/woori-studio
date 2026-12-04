@@ -130,6 +130,7 @@
     <div class="grid2">
       <label class="f">설교 제목 <input type="text" id="sermon-title"></label>
       <label class="f">본문 <input type="text" id="passage" placeholder="예: 고후 1:3~7"></label>
+      <p class="hint" id="head-note" style="margin:0;grid-column:1/-1;color:#0b7a3b"></p>
     </div>
     <div class="row only-elder" style="display:none"><button class="btn" id="ss-passage">본문 구절로 설교 중 화면 만들기</button><span class="hint">본문을 한 절씩 개역개정으로 띄웁니다.</span></div>
     <div id="ss-wrap" hidden style="display:grid;gap:8px">
@@ -155,7 +156,7 @@
 
   <!-- 3. AI 추천 -->
   <div class="box">
-    <h2><span class="n">3</span> AI 추천 (설교 요약 · 설교 전후 찬송 · 성시교독)</h2>
+    <h2><span class="n">3</span> AI 추천 (설교 요약 · 예배 전 찬양 · 첫 찬송 · 설교 전후 찬송 · 성시교독)</h2>
     <p class="hint only-own">출석부에 있는 성도 이름은 '성도1'처럼 가려서 Gemini에 보내고, 결과가 오면 다시 원래 이름으로 돌려놓습니다.</p>
     <p class="hint only-elder" style="display:none">원고가 없으니 <b>제목과 본문 말씀</b>만으로 설교 전 찬송·봉헌(설교 후) 찬송·성시교독을 추천받습니다. 설교 요약은 만들지 않고, 주보 2쪽은 <b>성도들이 적는 말씀 메모 칸</b>으로 나갑니다.</p>
     <div class="row"><button class="btn primary" id="ai">AI 추천 받기</button><span id="ai-msg" class="hint"></span></div>
@@ -185,13 +186,14 @@
 
   <!-- 4. 직접 입력 -->
   <div class="box">
-    <h2><span class="n">4</span> 목사님이 정하는 것</h2>
+    <h2><span class="n">4</span> 예배 찬송 · 대표기도 <small class="hint" style="font-weight:400">— AI·기도순서가 먼저 채우고, 목사님이 고치면 그대로 지킵니다(✋)</small></h2>
     <div class="grid2">
-      <div class="f only-regular"><b>묵도기원 찬송 1</b><div class="hymn"><input type="number" id="pre1" min="1" max="645"><span class="t" data-for="pre1"></span></div></div>
-      <div class="f only-regular"><b>묵도기원 찬송 2</b><div class="hymn"><input type="number" id="pre2" min="1" max="645"><span class="t" data-for="pre2"></span></div></div>
-      <div class="f only-regular"><b>첫 찬송</b><div class="hymn"><input type="number" id="first" min="1" max="645"><span class="t" data-for="first"></span></div>
+      <div class="f only-regular"><b>예배 전 찬양 1 <small class="hint">(주보: 묵도기원)</small></b><div class="hymn"><input type="number" id="pre1" min="1" max="645"><span class="t" data-for="pre1"></span><span class="why" id="why-pre1"></span></div></div>
+      <div class="f only-regular"><b>예배 전 찬양 2 <small class="hint">(주보: 묵도기원)</small></b><div class="hymn"><input type="number" id="pre2" min="1" max="645"><span class="t" data-for="pre2"></span><span class="why" id="why-pre2"></span></div></div>
+      <div class="f only-regular"><b>첫 찬송</b><div class="hymn"><input type="number" id="first" min="1" max="645"><span class="t" data-for="first"></span><span class="why" id="why-first"></span></div>
         <label class="row" style="gap:6px;font-weight:400"><input type="checkbox" id="first-v1" checked> 1절만</label></div>
-      <label class="f">대표기도 <input type="text" id="prayer" list="prayer-list" placeholder="예: 김○○ 장로"><datalist id="prayer-list"></datalist></label>
+      <label class="f">대표기도 <input type="text" id="prayer" list="prayer-list" placeholder="예: 김○○ 장로"><datalist id="prayer-list"></datalist>
+        <small class="hint" id="prayer-note"></small></label>
     </div>
     <label class="f">교회 소식 (주보용, 지난주 내용을 불러와 고치면 됩니다) <textarea id="notices" style="min-height:160px"></textarea></label>
     <div id="gospel-box" hidden style="display:grid;gap:8px">
@@ -204,7 +206,8 @@
       <b>오후 예배 <span class="hint" style="font-weight:400">— 낮 예배 슬라이드 끝에 이어서 나옵니다 (제목 → 찬양 두 곡)</span></b>
       <label class="row" style="gap:6px"><input type="checkbox" id="pm-on" checked> 오후 예배 슬라이드 넣기</label>
       <div class="grid2">
-        <label class="f">오후 예배 제목 <input type="text" id="pm-title" placeholder="예: 우리의 유일한 위로"></label>
+        <label class="f">오후 예배 제목 <span class="row" style="gap:6px;flex-wrap:nowrap"><input type="text" id="pm-title" placeholder="예: 16주(2)-하이델베르크44문" style="flex:1"><button class="btn" id="pm-heid-load" type="button" title="하이델베르크 원고 폴더에서 가장 최근 원고 이름 넣기">📖 최신 원고</button></span>
+          <small class="hint" id="pm-heid-msg"></small></label>
         <p class="hint" style="align-self:end">제목 아래에 "오후 예배 · 하이델베르크 요리문답 제<b id="pm-heid"></b>주일"이 함께 나옵니다 (아래 주보 칸의 숫자).</p>
       </div>
       <div class="row"><button class="btn" id="pm-load">찬양/악보ppt 폴더 목록 불러오기</button><span id="pm-msg" class="hint"></span></div>
@@ -287,6 +290,7 @@
 
 <script type="module">
 import { ytId, ytStart } from "./js/video.js";
+import { parseManuscriptHead } from "./js/sermon.js";
 import { requireLogin, db, doc, getDoc, setDoc, deleteDoc, collection, query, orderBy, limit, getDocs, where } from "./js/firebase.js";
 import { lyricPages } from "./js/deck.js";
 import { loadBackendConfig, saveBackendConfig, callGas, loadMemberNames } from "./js/backend.js";
@@ -346,10 +350,10 @@ requireLogin($("gate"), async () => {
   document.querySelectorAll(".hymn input").forEach((i) => i.addEventListener("input", refreshTitles));
   // 목사님이 손으로 적은 찬송·교독 칸 (AI가 덮어쓰지 않음)
   const pinned = new Set();
-  ["h-before", "h-offer", "resp"].forEach((id) => $(id).addEventListener("input", () => {
+  const WHY = { "h-before": "why-before", "h-offer": "why-offer", resp: "why-resp", pre1: "why-pre1", pre2: "why-pre2", first: "why-first" };
+  Object.keys(WHY).forEach((id) => $(id).addEventListener("input", () => {
     if ($(id).value.trim()) pinned.add(id); else pinned.delete(id);
-    const w = id === "h-before" ? "why-before" : id === "h-offer" ? "why-offer" : "why-resp";
-    $(w).textContent = $(id).value.trim() ? "✋ 목사님이 적은 번호 (AI가 바꾸지 않음)" : "";
+    $(WHY[id]).textContent = $(id).value.trim() ? "✋ 목사님이 적은 번호 (AI가 바꾸지 않음)" : "";
   }));
 
   /* ----- 주보: 색 · 고정 내용 ----- */
@@ -484,12 +488,49 @@ requireLogin($("gate"), async () => {
     toast(`본문 ${list.length}절을 설교 중 화면에 넣었습니다.`);
   });
 
+  $("prayer").addEventListener("input", () => { $("prayer-note").textContent = ""; });
+  /* ----- 오후 예배: 하이델베르크 원고 폴더의 최신 원고 이름 ----- */
+  async function loadHeidelberg({ auto = false, prevTitle = "" } = {}) {
+    const msg = $("pm-heid-msg");
+    msg.textContent = "하이델베르크 원고 폴더를 찾는 중…";
+    try {
+      const r = await callGas("listHeidelberg");
+      const f = r.latest;
+      if (!f) { msg.textContent = "폴더에서 '16주(2)-…'처럼 생긴 원고를 찾지 못했습니다."; return; }
+      if (auto && prevTitle && prevTitle === f.name) { msg.textContent = `가장 최근 원고(${f.name})는 지난주에 썼습니다. 새 원고를 올린 뒤 [📖 최신 원고]를 누르세요.`; return; }
+      $("pm-title").value = f.name;
+      if (f.week >= 1 && f.week <= 52) $("b-heid").value = f.week;
+      renderPm();
+      msg.textContent = `✔ 최신 원고 이름을 넣었습니다: ${f.name} (고쳐도 됩니다)`;
+    } catch (e) {
+      msg.textContent = /알 수 없는 요청/.test(e.message)
+        ? "Apps Script를 새 버전으로 배포해야 이 기능이 켜집니다. (안내서 참고)"
+        : "원고 폴더를 읽지 못했습니다: " + e.message;
+    }
+  }
+  $("pm-heid-load").onclick = () => busy($("pm-heid-load"), () => loadHeidelberg());
+
+  /* ----- 대표기도: 주보의 기도순서대로 다음 분 ----- */
+  function nextPrayer(prevs) {
+    const order = ($("bf-prayerOrder").value || FIXED_DEFAULT.prayerOrder || "").split(/[\s,·]+/).filter(Boolean);
+    if (!order.length) return "";
+    const nameOf = (p) => order.find((n) => String(p || "").replace(/\s/g, "").startsWith(n)) || null;
+    const last = prevs.map((p) => nameOf(p.prayer)).find(Boolean);   // 가장 최근에 순서대로 기도하신 분
+    const next = last ? order[(order.indexOf(last) + 1) % order.length] : order[0];
+    // 직분(장로·권사·집사…)은 예전 주에 적어 둔 것을 그대로 붙임
+    const before = prevs.map((p) => String(p.prayer || "").trim()).find((p) => p.replace(/\s/g, "").startsWith(next));
+    const title = before ? before.replace(/\s/g, "").slice(next.length) : "";
+    return title ? `${next} ${title}` : next;
+  }
+
   /* ----- 저장된 주간 자료 불러오기 / 지난주 기본값 ----- */
   async function loadWeek(d) {
     const snap = await getDoc(doc(db, "weeks", d)).catch(() => null);
-    const prev = await getDocs(query(collection(db, "weeks"), where("date", "<", d), orderBy("date", "desc"), limit(8))).catch(() => ({ docs: [] }));
+    const prev = await getDocs(query(collection(db, "weeks"), where("date", "<", d), orderBy("date", "desc"), limit(12))).catch(() => ({ docs: [] }));
     const prevs = prev.docs.map((x) => x.data());
-    $("prayer-list").innerHTML = [...new Set(prevs.map((p) => p.prayer).filter(Boolean))].map((p) => `<option value="${p}">`).join("");
+    const order = ($("bf-prayerOrder").value || "").split(/[\s,·]+/).filter(Boolean);
+    const withTitle = (n) => prevs.map((p) => String(p.prayer || "").trim()).find((p) => p.replace(/\s/g, "").startsWith(n)) || n;
+    $("prayer-list").innerHTML = [...new Set([...prevs.map((p) => p.prayer).filter(Boolean), ...order.map(withTitle)])].map((p) => `<option value="${String(p).replace(/"/g, "&quot;")}">`).join("");
     const w = snap && snap.exists() ? snap.data() : null;
     const v = (id, val) => { $(id).value = val ?? ""; };
     if (w) {
@@ -498,9 +539,11 @@ requireLogin($("gate"), async () => {
       v("h-before", w.hymnBefore?.no); v("h-offer", w.offertory?.no); v("resp", w.responsive?.no);
       pinned.clear(); (w.pinned || []).forEach((id) => pinned.add(id));
       if (!w.pinned && w.isElder && w.offertory) pinned.add("h-offer");   // 예전에 저장한 원로목사님 봉헌송은 목사님이 적은 것으로 봄
-      ["why-before", "why-offer", "why-resp"].forEach((x) => { $(x).textContent = ""; });
-      [["h-before", "why-before"], ["h-offer", "why-offer"], ["resp", "why-resp"]].forEach(([id, x]) => { if (pinned.has(id) && $(id).value) $(x).textContent = "✋ 목사님이 적은 번호 (AI가 바꾸지 않음)"; });
       v("pre1", (w.prelude || [])[0]); v("pre2", (w.prelude || [])[1]); v("first", w.first?.no);
+      // 예전에 저장한 주(✋ 기록 없음)의 예배 전 찬양·첫 찬송은 목사님이 직접 적은 것으로 봄
+      if (!(w.pinV >= 2)) ["pre1", "pre2", "first"].forEach((id) => { if ($(id).value) pinned.add(id); });
+      Object.values(WHY).forEach((x) => { $(x).textContent = ""; });
+      Object.entries(WHY).forEach(([id, x]) => { if (pinned.has(id) && $(id).value) $(x).textContent = "✋ 목사님이 적은 번호 (AI가 바꾸지 않음)"; });
       $("first-v1").checked = w.first ? !!w.first.firstVerseOnly : true;
       v("prayer", w.prayer); v("notices", w.notices);
       $("is-communion").checked = !!w.isCommunion; $("is-praise").checked = !!w.isPraise; applyPraise();
@@ -516,10 +559,12 @@ requireLogin($("gate"), async () => {
       toast("저장해 둔 이 주의 자료를 불러왔습니다.");
     } else {
       ["sermon-title", "passage", "sum-full", "sum-short", "med1", "med2", "h-before", "h-offer", "resp", "pre1", "pre2", "first", "prayer"].forEach((id) => v(id, ""));
-      pinned.clear(); ["why-before", "why-offer", "why-resp"].forEach((x) => { $(x).textContent = ""; });
+      pinned.clear(); Object.values(WHY).forEach((x) => { $(x).textContent = ""; });
       $("notices").value = prevs[0]?.notices || "";
       gospelPicked = []; gospelAfter = null; renderGospel();
       $("pm-on").checked = true; v("pm-title", ""); pmSongs = [null, null];
+      const np = nextPrayer(prevs);
+      if (np) { $("prayer").value = np; $("prayer-note").textContent = `주보 기도순서에 따라 넣었습니다 (지난주 다음 순서). 상황에 맞게 고치세요.`; }
       sermonSlides = []; renderSermonSlides();
       $("kid-ready").checked = false; applyElder();
       $("elder-notes").value = ""; schoolDoc = null; showSchoolDoc();
@@ -527,6 +572,9 @@ requireLogin($("gate"), async () => {
       v("b-issue", defaultIssueNo(d)); v("b-heid", defaultHeidelberg(d)); setTheme("");
     }
     refreshTitles(); renderPm();
+    if (w) $("prayer-note").textContent = "";
+    $("pm-heid-msg").textContent = "";
+    if (!$("pm-title").value.trim()) loadHeidelberg({ auto: true, prevTitle: prevs[0]?.afternoon?.title || "" });
   }
 
   /* ----- 2. 원고 ----- */
@@ -563,6 +611,12 @@ requireLogin($("gate"), async () => {
       $("manuscript").value = r.text; $("ms-box").hidden = false; $("ms-box").open = false;
       $("ms-sum").textContent = `원고 미리보기 (${r.text.length.toLocaleString()}자 · ${r.tab})`;
       manuscriptInfo = { fileId: c.id, title: c.title, tab: r.tab };
+      // 원고 첫머리에 적힌 제목·본문으로 칸을 채움 (그 뒤에 목사님이 고쳐도 됨)
+      const head = parseManuscriptHead(r.text);
+      const filled = [];
+      if (head.title && head.title !== $("sermon-title").value.trim()) { $("sermon-title").value = head.title; filled.push("제목"); }
+      if (head.passage && head.passage !== $("passage").value.trim()) { $("passage").value = head.passage; filled.push("본문"); }
+      $("head-note").textContent = filled.length ? `✔ 원고에서 설교 ${filled.join("·")}을 채웠습니다 (필요하면 고치세요)` : "";
       // 설교 중 화면: 원고 순서대로 구절·그림 찾기
       sermonSlides = await fillVerseText(findSermonSlides(r.flow || r.text, { passage: $("passage").value, art: r.art || [] }));
       renderSermonSlides();
@@ -724,6 +778,11 @@ requireLogin($("gate"), async () => {
       $(why).textContent = (o.reason ? "추천 이유: " + o.reason : "") + (fixed.note ? " · " + fixed.note : "");
     };
     setH("h-before", "why-before", r.hymnBefore, "hymn"); setH("h-offer", "why-offer", r.hymnOffertory, "hymn"); setH("resp", "why-resp", r.responsive, "resp");
+    if (!$("is-praise").checked) {   // 예배 전 찬양 2곡 · 첫 찬송 (찬양예배 주에는 없음)
+      const pre = Array.isArray(r.prelude) ? r.prelude : [];
+      setH("pre1", "why-pre1", pre[0], "hymn"); setH("pre2", "why-pre2", pre[1], "hymn");
+      setH("first", "why-first", r.hymnFirst, "hymn");
+    }
     refreshTitles();
     const bad = [...document.querySelectorAll(".hymn .t.bad")].length;
     toast(bad ? "추천을 채웠습니다. 빨간 표시 번호를 확인해 주세요." : "추천을 채웠습니다. 읽어 보시고 필요하면 고치세요.", !!bad);
@@ -909,7 +968,7 @@ requireLogin($("gate"), async () => {
       gospelAfter: $("is-praise").checked ? freshSong(gospelAfter) : null,
       sermonSlides, manuscript: manuscriptInfo, updatedAt: Date.now(),
       bulletinTheme: themeValue(), issueNo: num("b-issue"), heidelberg: num("b-heid"),
-      pinned: [...pinned], contiDoc,
+      pinned: [...pinned], pinV: 2, contiDoc,
       afternoon: { on: $("pm-on").checked, title: $("pm-title").value.trim(), songs: pmSongs.filter(Boolean).map(freshSong) },
     };
   }

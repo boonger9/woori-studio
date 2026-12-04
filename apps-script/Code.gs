@@ -21,6 +21,7 @@ const CONFIG = {
   SCORE_FOLDER_ID: '11Rf8OKv9zp7vxSH_f9HvjmK17P1g0I4A',      // 찬양/악보 (악보 이미지, 곡 제목으로 이름)
   CONTI_FOLDER_ID: '10Nfp-xyUM6xZCXtYHZaUYiyb9U8CJM76',      // 찬양/콘티 (주일마다 만드는 악보 모음 문서)
   SERMON_ART_FOLDER_ID: '1viIZBiPjNNnYiaqiPQ6sDbh3XvdE-GK0', // 설교/설교그림 (설교 중 띄울 그림·PPT, 날짜별 하위 폴더)
+  HEIDELBERG_FOLDER_ID: '1ltbtygfGq3fY8v0JScKGsuF7XUnnV38y',   // 오후예배 하이델베르크 원고 폴더
   SITE_DATA_FOLDER_NAME: '홈페이지데이터',
   MAX_PDF_BYTES: 20 * 1024 * 1024,
   MAX_GOSPEL_BYTES: 35 * 1024 * 1024,
@@ -36,7 +37,7 @@ function doPost(e) {
       findManuscripts: findManuscripts_, getManuscript: getManuscript_,
       uploadBulletin: uploadBulletin_, publishBulletin: publishBulletin_, publishSermon: publishSermon_,
       listGospel: listGospel_, getGospelFile: getGospelFile_, getMediaFile: getGospelFile_,
-      listSermonArt: listSermonArt_, saveBulletinData: saveBulletinData_, getBulletinData: getBulletinData_,
+      listSermonArt: listSermonArt_, listHeidelberg: listHeidelberg_, saveBulletinData: saveBulletinData_, getBulletinData: getBulletinData_,
       createSchoolDoc: createSchoolDoc_, listScores: listScores_, uploadConti: uploadConti_,
       aiGenerate: aiGenerate_, updateWeekly: updateWeekly_, ping: () => ({ ok: true, now: new Date().toISOString() })
     };
@@ -172,6 +173,21 @@ function listSermonArt_({ date }) {
   }
   out.sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }));
   return { ok: true, folderUrl: folder.getUrl(), files: out };
+}
+
+/** 오후예배 하이델베르크 원고 폴더에서 가장 최근 원고 (예: "16주(2)-하이델베르크44문") */
+function listHeidelberg_() {
+  const files = DriveApp.getFolderById(CONFIG.HEIDELBERG_FOLDER_ID).getFiles();
+  const out = [];
+  while (files.hasNext()) {
+    const f = files.next();
+    const name = f.getName().replace(/\.(docx?|pdf|md|txt|hwpx?)$/i, '');
+    const m = name.match(/^\s*(\d+)\s*주\s*(?:\(\s*(\d+)\s*\))?/);
+    if (!m) continue;    // 지침서·참고 자료는 건너뜀
+    out.push({ id: f.getId(), name: name, week: +m[1], part: +(m[2] || 0), created: f.getDateCreated().getTime() });
+  }
+  out.sort((a, b) => b.week - a.week || b.part - a.part || b.created - a.created);
+  return { ok: true, latest: out[0] || null, files: out.slice(0, 6) };
 }
 
 /** 설교그림/날짜 폴더 (없으면 만듦) */
