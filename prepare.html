@@ -49,14 +49,23 @@
   body.elder span.only-elder { display: inline; }
   .kid { background: #fff4e5; border: 1px solid #f0c36a; border-radius: 12px; padding: 12px 14px; gap: 8px; }
   .kid.done { background: #e7f6ee; border-color: #9fd8b5; }
-  .ss-list { display: grid; gap: 6px; max-height: 520px; overflow: auto; }
+  .ss-list { display: grid; gap: 0; max-height: 560px; overflow: auto; }
+  .ss-ins { position: relative; height: 16px; display: flex; align-items: center; justify-content: center; }
+  .ss-ins::before { content: ""; position: absolute; left: 6px; right: 6px; top: 50%; border-top: 2px dashed transparent; }
+  .ss-ins button { position: relative; z-index: 1; font-size: 11px; line-height: 1; padding: 2px 8px; border-radius: 99px; border: 1px solid #bcd3f5; background: #fff; color: #1a6fd6; cursor: pointer; opacity: .35; }
+  .ss-ins:hover button, .ss-ins.hot button { opacity: 1; }
+  .ss-ins.hot { height: 34px; }
+  .ss-ins.hot::before { border-top-color: #1a6fd6; }
+  .ss-ins.hot button { background: #1a6fd6; color: #fff; font-size: 13px; padding: 5px 12px; }
+  .ss-list label.dragging { opacity: .3; }
+  .ss-list label[draggable="true"] { cursor: grab; }
   .ss-list label { display: grid; grid-template-columns: 22px 1fr auto auto; gap: 10px; align-items: start; padding: 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
   .ss-list label.off { opacity: .45; }
   .ss-list b { font-size: 15px; }
   .ss-list .pv { font-size: 13px; color: var(--muted); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .ss-list img { width: 96px; height: 60px; object-fit: cover; border-radius: 6px; background: #eef0f4; }
   .ss-list .warn { color: var(--danger); font-size: 13px; }
-  .ss-mv { display: grid; gap: 4px; }
+  .ss-mv { display: grid; grid-template-columns: repeat(2, 34px); gap: 4px; align-content: start; }
   .ss-mv button { width: 34px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; font-size: 13px; }
   .ss-mv button:disabled { opacity: .3; cursor: default; }
   .ss-mv button.del { color: var(--danger); border-color: #f3c4c6; }
@@ -146,7 +155,7 @@
         <button class="btn" id="ss-yt">＋ 유튜브 영상</button>
         <button class="btn" id="ss-ext">＋ 파워포인트로 직접 (애니메이션 PPT)</button><span id="ss-msg" class="hint"></span>
       </div>
-      <p class="hint" style="margin:0">내 PPT 쓰는 법: <b>[📎 그림·PPT 바로 올리기]</b>로 컴퓨터·폰의 파일(그림·움직이는 GIF·PPT·PDF)을 고르면 끝. (드라이브 <b>설교그림/날짜</b> 폴더에 직접 넣었다면 [섞기])
+      <p class="hint" style="margin:0">내 PPT 쓰는 법: <b>다운로드 폴더의 파일을 아래 목록의 두 화면 사이로 끌어다 놓으면</b> 그 자리에 들어갑니다(그림·움직이는 GIF·PPT·PDF·영상). 폰에서는 화면 사이의 <b>＋ 여기에 넣기</b>를 누르세요. 이미 있는 화면도 끌어서 자리를 바꿀 수 있습니다. (드라이브 <b>설교그림/날짜</b> 폴더에 직접 넣었다면 [섞기])
         <b>섞기</b>는 스튜디오가 만든 화면 뒤에 붙이고(▲▼로 원하는 자리로 옮김), <b>통째로 바꾸기</b>는 스튜디오 화면을 모두 끄고 내 PPT만 씁니다.
         PPT는 [확정하기] 때 장마다 그림으로 바뀌어 순서대로 나옵니다.<br>
         <b>영상</b>: 유튜브는 <b>[＋ 유튜브 영상]</b>에 주소를 붙여 넣고, 영상 파일(.mp4)은 같은 날짜 폴더에 넣은 뒤 [섞기]를 누르면 🎬로 들어옵니다.
@@ -658,7 +667,8 @@ requireLogin($("gate"), async () => {
     $("ss-wrap").hidden = false;
     const on = sermonSlides.filter((x) => x.on).length;
     $("ss-count").textContent = `${on} / ${sermonSlides.length}`;
-    $("ss-list").innerHTML = sermonSlides.map((x, i) => x.kind === "external"
+    const ins = (k) => `<div class="ss-ins" data-at="${k}"><button type="button" data-ins="${k}" title="이 자리에 그림·PPT 넣기">＋ 여기에 넣기</button></div>`;
+    $("ss-list").innerHTML = ins(0) + sermonSlides.map((x, i) => (x.kind === "external"
       ? `<label class="${x.on ? "" : "off"}"><input type="checkbox" data-i="${i}" ${x.on ? "checked" : ""}>
           <span><b>🖥 ${esc(x.label)}</b> <span class="tag">파워포인트로 직접</span><div class="pv">이 차례에 프로젝터는 교회 로고 → 예배당 PC에서 파워포인트 F5</div></span><span></span>${mv(i)}</label>`
       : x.kind === "video"
@@ -671,13 +681,17 @@ requireLogin($("gate"), async () => {
           <img src="https://drive.google.com/thumbnail?id=${encodeURIComponent(x.id)}&sz=w200" referrerpolicy="no-referrer" alt="" onerror="this.style.visibility='hidden'">${mv(i)}</label>`
       : `<label class="${x.on ? "" : "off"}"><input type="checkbox" data-i="${i}" ${x.on ? "checked" : ""}>
           <span><b>📖 ${esc(x.ref)}</b> <span class="tag${x.source === "원고" ? " ok" : ""}">${esc(x.source || "")}</span>
-          <div class="pv">${esc(x.text || "")}</div>${x.warn ? `<div class="warn">⚠ ${esc(x.warn)}</div>` : ""}</span><span></span>${mv(i)}</label>`).join("");
+          <div class="pv">${esc(x.text || "")}</div>${x.warn ? `<div class="warn">⚠ ${esc(x.warn)}</div>` : ""}</span><span></span>${mv(i)}</label>`)
+      .replace("<label ", `<label draggable="true" data-row="${i}" `) + ins(i + 1)).join("");
   }
+  const rowEl = (j) => $("ss-list").querySelector(`label[data-row="${j}"]`);
   // 순서 옮기기 버튼 (▲ 위로 · ▼ 아래로)
   const mv = (i) => `<span class="ss-mv"><button type="button" class="to" data-to="${i}" title="몇 번째 자리로 옮길지 적기">${i + 1}번</button><button type="button" data-mv="-1" data-i="${i}" title="위로" ${i === 0 ? "disabled" : ""}>▲</button>
     <button type="button" data-mv="1" data-i="${i}" title="아래로" ${i === sermonSlides.length - 1 ? "disabled" : ""}>▼</button>
     <button type="button" class="del" data-del="${i}" title="목록에서 지우기">✕</button></span>`;
   $("ss-list").addEventListener("click", (e) => {
+    const ib = e.target.closest("button[data-ins]");
+    if (ib) { e.preventDefault(); e.stopPropagation(); insertAt = +ib.dataset.ins; $("ss-file").click(); return; }
     const t = e.target.closest("button[data-to]");
     if (t) {   // 한 번에 원하는 자리로 (▲▼를 여러 번 누르지 않아도 됨)
       e.preventDefault(); e.stopPropagation();
@@ -687,7 +701,7 @@ requireLogin($("gate"), async () => {
       if (ans == null || !(parseInt(ans, 10) > 0) || j === i) return;
       const [x] = sermonSlides.splice(i, 1); sermonSlides.splice(j, 0, x);
       renderSermonSlides();
-      $("ss-list").children[j]?.scrollIntoView({ block: "center", behavior: "smooth" });
+      rowEl(j)?.scrollIntoView({ block: "center", behavior: "smooth" });
       return;
     }
     const d = e.target.closest("button[data-del]");
@@ -729,16 +743,19 @@ requireLogin($("gate"), async () => {
       $("ss-msg").innerHTML = (add.length ? `폴더에서 ${add.length}개(${esc(add.map((f) => f.name).join(", "))})를 맨 뒤에 붙였습니다. 파란 <b>○번</b> 버튼을 눌러 자리 번호를 적으면 한 번에 옮겨집니다.`
         : files.length ? `${$("date").value} 폴더의 파일 ${files.length}개는 모두 이미 목록에 있습니다. (목록 아래쪽을 확인하세요)`
         : `${$("date").value} 폴더가 비어 있습니다. 위의 [📎 그림·PPT 바로 올리기]를 쓰시면 더 쉽습니다.`) + link;
-      if (add.length) $("ss-list").lastElementChild?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      if (add.length) rowEl(sermonSlides.length - 1)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
     } catch (e) { $("ss-msg").textContent = e.message; }
   });
   /* 컴퓨터·폰의 파일을 바로 올려서 목록 맨 뒤에 붙임 (드라이브에 따로 갈 필요 없음) */
   const MAX_UP = 30 * 1024 * 1024;
   const fileB64 = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => no(new Error("파일을 읽지 못했습니다: " + f.name)); r.readAsDataURL(f); });
-  $("ss-upload").onclick = () => $("ss-file").click();
-  $("ss-file").onchange = () => busy($("ss-upload"), async () => {
-    const list = [...$("ss-file").files]; $("ss-file").value = "";
+  let insertAt = null;   // null = 맨 뒤
+  $("ss-upload").onclick = () => { insertAt = null; $("ss-file").click(); };
+  $("ss-file").onchange = () => { const list = [...$("ss-file").files]; $("ss-file").value = ""; uploadSermonFiles(list, insertAt); };
+  function uploadSermonFiles(list, at) { return busy($("ss-upload"), async () => {
     if (!list.length) return;
+    let pos = at == null ? sermonSlides.length : Math.max(0, Math.min(at, sermonSlides.length));
+    const first = pos;
     const done = [], bad = [];
     for (const [k, f] of list.entries()) {
       if (f.size > MAX_UP) { bad.push(`${f.name} (30MB 넘음 — 큰 영상은 유튜브 '일부 공개'로 올려 [+ 유튜브 영상]에 주소를 넣으세요)`); continue; }
@@ -746,9 +763,10 @@ requireLogin($("gate"), async () => {
       try {
         const r = await callGas("uploadSermonArt", { date: $("date").value, name: f.name, mimeType: f.type, base64: await fileB64(f) });
         const x = r.file;
-        sermonSlides.push(/^video\//.test(x.mimeType || "")
+        sermonSlides.splice(pos++, 0, /^video\//.test(x.mimeType || "")
           ? { kind: "video", id: x.id, fileId: x.id, name: x.name, label: x.title, on: true, mine: true }
           : { kind: "art", id: x.id, name: x.name, label: x.title, on: true, mine: true });
+        renderSermonSlides();
         done.push(x.name);
       } catch (e) {
         if (/알 수 없는 요청/.test(e.message)) { bad.push("Apps Script를 새 버전으로 배포해야 바로 올리기가 됩니다. 그동안은 [폴더 열기]로 넣고 [＋ 내 PPT·그림 섞기]를 누르세요"); break; }
@@ -756,10 +774,57 @@ requireLogin($("gate"), async () => {
       }
     }
     renderSermonSlides();
-    if (done.length) $("ss-list").lastElementChild?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    $("ss-msg").textContent = (done.length ? `✔ ${done.length}개를 올려 맨 뒤에 붙였습니다 (${done.join(", ")}). 파란 ○번 버튼을 눌러 자리 번호를 적으면 한 번에 옮겨집니다. ` : "") + (bad.length ? "⚠ " + bad.join(" / ") : "");
-    if (done.length) toast(`${done.length}개를 올렸습니다. 맨 아래 파란 ○번 버튼으로 자리를 옮기세요.`);
+    if (done.length) rowEl(first)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    const where = at == null ? "맨 뒤에" : `${first + 1}번 자리에`;
+    $("ss-msg").textContent = (done.length ? `✔ ${done.length}개를 올려 ${where} 넣었습니다 (${done.join(", ")}). ` : "") + (bad.length ? "⚠ " + bad.join(" / ") : "");
+    if (done.length) toast(`${done.length}개를 ${where} 넣었습니다.`);
+  }); }
+
+  /* 끌어다 놓기: ① 다운로드 폴더의 파일을 원하는 두 화면 사이에 ② 목록 안의 화면을 끌어 자리 바꾸기 */
+  let dragRow = null;
+  const bars = () => [...$("ss-list").querySelectorAll(".ss-ins")];
+  const clearHot = () => bars().forEach((b) => { b.classList.remove("hot"); b.querySelector("button").textContent = "＋ 여기에 넣기"; });
+  function nearestBar(y) {
+    let best = null, d = Infinity;
+    for (const b of bars()) { const r = b.getBoundingClientRect(); const dy = Math.abs(r.top + r.height / 2 - y); if (dy < d) { d = dy; best = b; } }
+    return best;
+  }
+  const isFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+  $("ss-list").addEventListener("dragstart", (e) => {
+    const l = e.target.closest && e.target.closest("label[data-row]"); if (!l) return;
+    dragRow = +l.dataset.row; l.classList.add("dragging");
+    e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", "row");
   });
+  $("ss-list").addEventListener("dragend", () => { dragRow = null; clearHot(); $("ss-list").querySelectorAll(".dragging").forEach((x) => x.classList.remove("dragging")); });
+  let hotBar = null;
+  $("ss-list").addEventListener("dragover", (e) => {
+    if (dragRow == null && !isFiles(e)) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = dragRow == null ? "copy" : "move";
+    const b = nearestBar(e.clientY);
+    if (b !== hotBar) { clearHot(); hotBar = b; if (b) { b.classList.add("hot"); b.querySelector("button").textContent = dragRow == null ? "⬇ 여기에 놓으세요" : "⬇ 여기로 옮기기"; } }
+    const r = $("ss-list").getBoundingClientRect();   // 목록 위·아래 끝 가까이에서는 저절로 스크롤
+    if (e.clientY < r.top + 50) $("ss-list").scrollTop -= 16; else if (e.clientY > r.bottom - 50) $("ss-list").scrollTop += 16;
+  });
+  $("ss-list").addEventListener("dragleave", (e) => { if (!$("ss-list").contains(e.relatedTarget)) { clearHot(); hotBar = null; } });
+  $("ss-list").addEventListener("drop", (e) => {
+    const b = hotBar || nearestBar(e.clientY); clearHot(); hotBar = null;
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const at = +b.dataset.at;
+    if (dragRow != null) {   // 목록 안에서 자리 바꾸기
+      const from = dragRow; dragRow = null;
+      const to = at > from ? at - 1 : at;
+      if (to !== from) { const [x] = sermonSlides.splice(from, 1); sermonSlides.splice(to, 0, x); renderSermonSlides(); rowEl(to)?.scrollIntoView({ block: "nearest" }); }
+      return;
+    }
+    const files = [...(e.dataTransfer.files || [])];
+    if (files.length) uploadSermonFiles(files, at);
+  });
+  // 목록 바깥(설교 중 화면 상자 안)에 놓으면 맨 뒤에 · 그 밖에 놓쳐도 브라우저가 파일을 열어 버리지 않게
+  $("ss-wrap").addEventListener("dragover", (e) => { if (isFiles(e)) e.preventDefault(); });
+  $("ss-wrap").addEventListener("drop", (e) => { if (!isFiles(e)) return; e.preventDefault(); const f = [...e.dataTransfer.files]; if (f.length) uploadSermonFiles(f, null); });
+  window.addEventListener("dragover", (e) => { if (isFiles(e)) e.preventDefault(); });
+  window.addEventListener("drop", (e) => { if (isFiles(e)) e.preventDefault(); });
   $("ss-yt").onclick = async () => {
     const url = prompt("유튜브 영상 주소를 붙여 넣으세요\n(예: https://youtu.be/... — '일부 공개' 영상도 됩니다. 주소 끝에 ?t=90 을 붙이면 1분 30초부터)");
     if (url == null) return;
