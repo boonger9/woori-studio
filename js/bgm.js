@@ -41,6 +41,7 @@ export function createBgmPlayer({ srcOf, onBlocked = () => {}, onError = () => {
   audio.loop = true; audio.preload = "auto"; audio.volume = 0;
   const blobs = new Map();
   let curId = null, fade = null, token = 0, pending = null;
+  const retry = new Map();
 
   const ramp = (to, ms) => new Promise((done) => {
     clearInterval(fade);
@@ -78,7 +79,12 @@ export function createBgmPlayer({ srcOf, onBlocked = () => {}, onError = () => {
       if (!audio.paused) { await ramp(0, FADE_SWAP); if (my !== token) return; audio.pause(); }
       const src = await load(st.id);
       if (my !== token) return;
-      if (!src) { onError(`'${st.title || "배경음악"}'이 아직 준비되지 않았습니다 (확정하고 3~4분 뒤)`); return; }
+      if (!src) {   // 확정 직후라 아직 준비 중: 20초마다 다시 보고, 준비되면 (그때도 켜기 상태면) 저절로 시작
+        const tries = (retry.get(st.at) || 0) + 1; retry.set(st.at, tries);
+        onError(`'${st.title || "배경음악"}'을 준비하는 중입니다 (확정하고 3~4분). ${tries <= 18 ? "준비되면 저절로 시작합니다." : "확정을 다시 눌러 주세요."}`);
+        if (tries <= 18) setTimeout(() => { if (my === token) apply(st); }, 20000);
+        return;
+      }
       audio.src = src; curId = st.id; audio.volume = 0;
     }
     if (audio.paused) {
