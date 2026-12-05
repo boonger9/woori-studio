@@ -152,6 +152,10 @@ body.display .stage-wrap { position: fixed; inset: 0; }
 .fs-hint b { font-size: 30px; }
 .display-status { position: fixed; right: 12px; bottom: 10px; z-index: 11; opacity: 0; transition: opacity 0.3s; }
 body.display.moved .display-status { opacity: 1; }
+/* 홈 버튼: 마우스를 움직일 때만 3초 동안 보임 (예배 중 프로젝터에는 안 보임) */
+.display-home { position: fixed; left: 12px; top: 10px; z-index: 12; opacity: 0; pointer-events: none; transition: opacity 0.3s;
+  padding: 8px 14px; border-radius: 10px; background: rgba(20, 28, 48, 0.85); color: #e8ecf5; font-size: 15px; font-weight: 700; text-decoration: none; border: 1px solid #2c3a5e; }
+body.display.moved .display-home { opacity: 1; pointer-events: auto; }
 body.display.moved { cursor: default; }
 
 /* ---------- 홈 ---------- */
@@ -296,6 +300,9 @@ body.display .sl-external .ext-note { display: none; }
 .bgm-ctl { display: grid; gap: 6px; padding: 8px 10px; border-radius: 12px; background: #161e31; color: #e8ecf5; }
 .bgm-ctl[hidden] { display: none; }
 .bgm-ctl .bgm-top, .bgm-ctl .bgm-row { display: flex; align-items: center; gap: 6px; }
+.bgm-ctl .bgm-empty { display: none; font-size: 13px; color: #9fb0d0; line-height: 1.5; }
+.bgm-ctl.empty .bgm-empty { display: block; }
+.bgm-ctl.empty .bgm-top, .bgm-ctl.empty .bgm-row { display: none; }
 .bgm-ctl .bgm-ic { font-size: 20px; }
 .bgm-ctl .bgm-sel { flex: 1; min-width: 0; padding: 8px; border-radius: 8px; border: 1px solid #2c3a5e; background: #0f1628; color: #e8ecf5; font: inherit; font-size: 14px; }
 .bgm-ctl .btn { padding: 8px 12px; font-size: 14px; }

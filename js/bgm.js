@@ -108,7 +108,7 @@ export function createBgmPlayer({ srcOf, onBlocked = () => {}, onError = () => {
  * tracks(): 이번 주 곡 목록 [{id, title}] · now(): 서버 기준 시각
  */
 export function mountBgmControls(el, { tracks, now, who, onError = () => {} }) {
-  el.innerHTML = `<div class="bgm-top"><span class="bgm-ic">🎵</span><select class="bgm-sel" aria-label="배경음악 고르기"></select></div>
+  el.innerHTML = `<div class="bgm-empty">🎵 배경음악 — 이번 주에 고른 곡이 없습니다. 주간 준비 4번 칸 <b>🎵 배경음악</b>에서 곡을 체크하고 [확정하기]를 누르세요.</div><div class="bgm-top"><span class="bgm-ic">🎵</span><select class="bgm-sel" aria-label="배경음악 고르기"></select></div>
     <div class="bgm-row"><button type="button" class="btn bgm-play">▶ 서서히 켜기</button>
     <button type="button" class="btn bgm-dn" aria-label="소리 작게">－</button><span class="bgm-vol">40%</span><button type="button" class="btn bgm-up" aria-label="소리 크게">＋</button></div>`;
   const q = (c) => el.querySelector(c);
@@ -116,7 +116,8 @@ export function mountBgmControls(el, { tracks, now, who, onError = () => {} }) {
   const send = (patch) => setBgm(patch, now(), who).catch((e) => onError("배경음악 단추가 전달되지 않았습니다: " + (e && e.message || e)));
   function render() {
     const list = tracks() || [];
-    el.hidden = !list.length;
+    el.hidden = false;
+    el.classList.toggle("empty", !list.length);
     const cur = q(".bgm-sel").value;
     q(".bgm-sel").innerHTML = list.map((t) => `<option value="${t.id}">${String(t.title || "").replace(/</g, "&lt;")}</option>`).join("");
     const want = st && list.some((t) => t.id === st.id) ? st.id : cur && list.some((t) => t.id === cur) ? cur : (list[0] || {}).id;
