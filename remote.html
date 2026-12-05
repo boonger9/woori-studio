@@ -62,7 +62,7 @@
 <script type="module">
 import { requireLogin } from "./js/firebase.js";
 import { mountStage, slideLabel } from "./js/render.js";
-import { watchDeck, expandItems, sectionsOf, songRange, verseTarget, refrainTarget, pageCaption } from "./js/deck.js";
+import { watchDeck, expandItems, sectionsOf, songRange, verseTarget, refrainTarget, pageCaption, isPastDeck, nextSunday } from "./js/deck.js";
 import { createLive, clamp, keepAwake, watchDisplayPresence } from "./js/live.js";
 import { loadManifest } from "./js/media.js";
 import { videoControls, fmtTime } from "./js/video.js";
@@ -195,6 +195,8 @@ requireLogin($("gate"), () => {
     if (j >= 0) go({ index: j, mode: "slide" });
   };
   keepAwake();
+  // 지난 주일 예배가 송출 상태로 남아 있으면 이번 주일 예배로
+  live.ready.then(() => { if (isPastDeck(live.state.deckId)) go({ deckId: nextSunday(), index: 0, mode: "slide" }); });
 });
 </script>
 </body>

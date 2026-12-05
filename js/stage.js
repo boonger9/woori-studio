@@ -29,7 +29,7 @@ export async function sendMessage(text, now) {
 
 /** 경과·남은 시간 글자와 상태(ok/soon/over) */
 export function timerView(timer, now) {
-  if (!timer || !timer.start) return { elapsed: "00:00", remain: "", state: "idle" };
+  if (!timer || !timer.start || now - timer.start > 6 * 3600 * 1000) return { elapsed: "00:00", remain: "", state: "idle" };   // 6시간 지난 타이머는 지난 예배 것
   const sec = Math.max(0, Math.floor((now - timer.start) / 1000));
   const goal = (+timer.goal || 30) * 60, left = goal - sec;
   const mmss = (s) => `${String(Math.floor(Math.abs(s) / 60)).padStart(2, "0")}:${String(Math.abs(s) % 60).padStart(2, "0")}`;

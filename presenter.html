@@ -73,7 +73,7 @@
 <script type="module">
 import { requireLogin } from "./js/firebase.js";
 import { mountStage, preloadSlides, slideLabel } from "./js/render.js";
-import { watchDeck, expandItems, sectionsOf, saveDeck, nextSunday, sampleDeck, stressDeck,
+import { watchDeck, expandItems, sectionsOf, saveDeck, nextSunday, isPastDeck, sampleDeck, stressDeck,
          songRange, verseTarget, refrainTarget, pageCaption } from "./js/deck.js";
 import { createLive, clamp, keepAwake } from "./js/live.js";
 import { loadManifest } from "./js/media.js";
@@ -203,10 +203,13 @@ requireLogin($("gate"), (user) => {
 
   $("load").onclick = () => {
     const id = $("date").value;
-    if (live.state.deckId && live.state.deckId !== id &&
-        !confirm(`지금 송출 중인 ${live.state.deckId} 예배 대신 ${id} 예배로 바꿀까요?\n송출 화면이 바로 바뀝니다.`)) return;
+    if (!id) return toast("날짜를 골라 주세요.", true);
+    if (live.state.deckId && live.state.deckId !== id && !isPastDeck(live.state.deckId) &&
+        !confirm(`지금 송출 중인 ${live.state.deckId} 예배 대신 ${id} 예배로 바꿀까요?\n송출 화면이 바로 바뀝니다.`)) { $("date").value = deckId || id; return; }
     openDeck(id, { takeOver: true });
+    toast(`${id} 예배를 불러왔습니다.`);
   };
+  $("date").onchange = () => $("load").click();   // 날짜만 바꿔도 바로 불러옴
   $("prev").onclick = () => step(-1);
   $("nextbtn").onclick = () => step(1);
   $("m-black").onclick = () => toggle("black");
@@ -291,8 +294,13 @@ requireLogin($("gate"), (user) => {
   // 예배 도중 이 화면을 새로 고쳐도 송출 위치가 처음으로 돌아가지 않도록, 현재 송출 상태를 먼저 확인
   live.ready.then(() => {
     const urlDeck = new URLSearchParams(location.search).get("deck");
-    if (live.state.deckId && !urlDeck) openDeck(live.state.deckId);
-    else openDeck($("date").value, { takeOver: !live.state.deckId });
+    if (live.state.deckId && !urlDeck && isPastDeck(live.state.deckId)) {
+      // 지난 주일 예배가 송출 상태로 남아 있으면 이번 주일 예배로 바꿔 엶
+      const old = live.state.deckId;
+      openDeck(nextSunday(), { takeOver: true });
+      toast(`지난 예배(${old}) 대신 이번 주일(${nextSunday()}) 예배를 열었습니다.`);
+    } else if (live.state.deckId && !urlDeck) openDeck(live.state.deckId);
+    else openDeck($("date").value, { takeOver: !live.state.deckId || isPastDeck(live.state.deckId) });
   });
 });
 </script>

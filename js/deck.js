@@ -176,6 +176,9 @@ export async function saveDeck(id, deck) {
   cacheSave(id, deck);
 }
 
+/** 지난 주일 예배인가? (오늘 주일이면 오늘 예배는 지난 것이 아님) */
+export const isPastDeck = (id) => /^\d{4}-\d{2}-\d{2}$/.test(String(id || "")) && id < nextSunday();
+
 /** 다음(또는 오늘) 주일 날짜 YYYY-MM-DD (한국 시간 기준) */
 export function nextSunday(from = new Date()) {
   const kst = new Date(from.getTime() + (9 * 60 + from.getTimezoneOffset()) * 60000);
