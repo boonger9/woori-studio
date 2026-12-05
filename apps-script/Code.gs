@@ -37,7 +37,7 @@ function doPost(e) {
       findManuscripts: findManuscripts_, getManuscript: getManuscript_,
       uploadBulletin: uploadBulletin_, publishBulletin: publishBulletin_, publishSermon: publishSermon_,
       listGospel: listGospel_, getGospelFile: getGospelFile_, getMediaFile: getGospelFile_,
-      listSermonArt: listSermonArt_, listHeidelberg: listHeidelberg_, saveBulletinData: saveBulletinData_, getBulletinData: getBulletinData_,
+      listSermonArt: listSermonArt_, uploadSermonArt: uploadSermonArt_, listHeidelberg: listHeidelberg_, saveBulletinData: saveBulletinData_, getBulletinData: getBulletinData_,
       createSchoolDoc: createSchoolDoc_, listScores: listScores_, uploadConti: uploadConti_,
       aiGenerate: aiGenerate_, updateWeekly: updateWeekly_, ping: () => ({ ok: true, now: new Date().toISOString() })
     };
@@ -173,6 +173,20 @@ function listSermonArt_({ date }) {
   }
   out.sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }));
   return { ok: true, folderUrl: folder.getUrl(), files: out };
+}
+
+/** 예배 스튜디오에서 바로 올린 그림·PPT·영상 → 설교그림/날짜 폴더에 저장 */
+function uploadSermonArt_({ date, name, mimeType, base64 }) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) throw new Error('날짜가 없습니다');
+  if (!base64) throw new Error('파일 내용이 없습니다');
+  const okType = /presentation|powerpoint|pdf|image\/|video\//.test(mimeType || '') || /\.(pptx?|pdf|jpe?g|png|webp|gif|mp4|m4v|mov|webm)$/i.test(name || '');
+  if (!okType) throw new Error('그림·PPT·PDF·영상 파일만 올릴 수 있습니다: ' + name);
+  const folder = sermonArtFolder_(date);
+  const blob = Utilities.newBlob(Utilities.base64Decode(base64), mimeType || 'application/octet-stream', String(name || 'file').replace(/[\\/]/g, '_'));
+  const f = folder.createFile(blob);
+  const t = f.getMimeType();
+  if (/^video\//.test(t)) { try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {} }
+  return { ok: true, file: { id: f.getId(), name: f.getName(), title: f.getName().replace(/\.[^.]+$/, ''), mimeType: t, size: f.getSize() }, folderUrl: folder.getUrl() };
 }
 
 /** 오후예배 하이델베르크 원고 폴더에서 가장 최근 원고 (예: "16주(2)-하이델베르크44문") */

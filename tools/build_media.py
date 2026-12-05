@@ -21,7 +21,7 @@ import tempfile
 import urllib.request
 from datetime import datetime, timezone
 
-from PIL import Image
+from PIL import Image, ImageSequence
 import numpy as np
 
 LONG_SIDE = 1440   # 4:3 악보는 1440×1080 → 1080p 프로젝터에 꽉 참
@@ -63,7 +63,17 @@ def ppt_to_webps(ppt_path, out_dir, prefix, info=None):
     work = tempfile.mkdtemp(prefix="media-")
     ext = os.path.splitext(ppt_path)[1].lower()
     if ext in (".jpg", ".jpeg", ".png", ".webp", ".gif"):
-        im = Image.open(ppt_path).convert("RGB")
+        im = Image.open(ppt_path)
+        if getattr(im, "is_animated", False) and getattr(im, "n_frames", 1) > 1:
+            # 움직이는 그림(GIF 등) → 움직이는 webp (송출 화면에서 그대로 움직임)
+            frames, durations = [], []
+            for fr in ImageSequence.Iterator(im):
+                f = fr.convert("RGBA"); f.thumbnail((LONG_SIDE, LONG_SIDE))
+                frames.append(f); durations.append(max(20, int(fr.info.get("duration", im.info.get("duration", 100)) or 100)))
+            frames[0].save(os.path.join(out_dir, f"{prefix}-1.webp"), "WEBP", save_all=True, append_images=frames[1:],
+                           duration=durations, loop=0, quality=QUALITY, method=4)
+            return 1
+        im = im.convert("RGB")
         im.thumbnail((LONG_SIDE, LONG_SIDE))
         im.save(os.path.join(out_dir, f"{prefix}-1.webp"), "WEBP", quality=QUALITY)
         return 1
@@ -193,6 +203,7 @@ GOSPEL_EXT = {
     "application/vnd.ms-powerpoint": ".ppt",
     "application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
     "application/pdf": ".pdf", "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp",
+    "image/gif": ".gif",
 }
 
 
