@@ -287,7 +287,9 @@
       <b>🎵 배경음악 (BGM)</b>
       <p class="hint" style="margin:0">이번 주에 쓸 곡을 체크하세요 (여러 곡 가능, 지난주 고른 곡이 그대로 이어집니다). 예배 중에는 <b>발표자 화면·폰 리모컨의 🎵 단추</b>로 서서히 켜고(3초) 서서히 끕니다(4초). 음악 파일은 드라이브 <b>설교/BGM</b> 폴더에 모입니다.</p>
       <div class="row"><button class="btn" id="bgm-load" type="button">BGM 목록 불러오기</button><button class="btn" id="bgm-upload" type="button">📎 음악 올리기 (mp3)</button><input type="file" id="bgm-file" accept="audio/*,.mp3,.m4a,.wav,.ogg" multiple hidden><span id="bgm-msg" class="hint"></span></div>
+      <div class="row" style="flex-wrap:nowrap"><input type="url" id="bgm-yt" placeholder="유튜브 BGM 주소 붙여넣기 (예: https://youtu.be/…)" style="flex:1;min-width:0"><button class="btn" id="bgm-yt-add" type="button">＋ 유튜브 추가</button></div>
       <div id="bgm-list" class="bgm-pick"></div>
+      <p class="hint" style="margin:0">유튜브 곡은 소리만 나오고 화면에는 안 보입니다. 예배당 인터넷이 꼭 필요하고, <b>광고가 붙는 영상은 광고 소리가 나올 수 있으니</b> 광고 없는 영상(직접 올린 '일부 공개' 영상 등)을 권합니다.</p>
     </div>
     <div style="display:grid;gap:10px;border-top:1px solid var(--line);padding-top:12px">
       <b>🎨 예배 화면(프로젝터) 색</b>
@@ -356,7 +358,7 @@
 </div>
 
 <script type="module">
-import { ytId, ytStart } from "./js/video.js";
+import { ytId, ytStart, loadYT } from "./js/video.js";
 import { parseManuscriptHead } from "./js/sermon.js";
 import { requireLogin, db, doc, getDoc, setDoc, deleteDoc, collection, query, orderBy, limit, getDocs, where } from "./js/firebase.js";
 import { lyricPages } from "./js/deck.js";
@@ -911,14 +913,15 @@ requireLogin($("gate"), async () => {
     const all = [...bgmFiles, ...bgmPicked.filter((p) => !bgmFiles.some((f) => f.id === p.id))];
     $("bgm-list").innerHTML = all.length ? all.map((f) => {
       const on = bgmPicked.some((p) => p.id === f.id);
-      return `<label class="${on ? "on" : ""}"><input type="checkbox" data-bgm="${esc(f.id)}" ${on ? "checked" : ""}><span>🎵 ${esc(f.title)}</span>
-        <a href="https://drive.google.com/file/d/${encodeURIComponent(f.id)}/view" target="_blank" rel="noopener">▶ 들어보기</a></label>`;
+      const yv = /^yt-/.test(f.id) ? f.id.slice(3) : "";
+      return `<label class="${on ? "on" : ""}"><input type="checkbox" data-bgm="${esc(f.id)}" ${on ? "checked" : ""}><span>${yv ? "▶ 유튜브 · " : "🎵 "}${esc(f.title)}${f.dur ? ` <small class="hint">(${Math.floor(f.dur / 60)}:${String(Math.floor(f.dur % 60)).padStart(2, "0")})</small>` : ""}</span>
+        <a href="${yv ? `https://youtu.be/${encodeURIComponent(yv)}` : `https://drive.google.com/file/d/${encodeURIComponent(f.id)}/view`}" target="_blank" rel="noopener">▶ 들어보기</a></label>`;
     }).join("") : `<p class="hint" style="margin:0">아직 고른 곡이 없습니다. [BGM 목록 불러오기]나 [📎 음악 올리기]를 눌러 주세요.</p>`;
   }
   $("bgm-list").addEventListener("change", (e) => {
     const id = e.target.dataset.bgm; if (!id) return;
     const f = [...bgmFiles, ...bgmPicked].find((x) => x.id === id);
-    bgmPicked = e.target.checked ? [...bgmPicked.filter((p) => p.id !== id), { id, title: f ? f.title : "배경음악" }] : bgmPicked.filter((p) => p.id !== id);
+    bgmPicked = e.target.checked ? [...bgmPicked.filter((p) => p.id !== id), { id, title: f ? f.title : "배경음악", ...(f && f.dur ? { dur: f.dur } : {}) }] : bgmPicked.filter((p) => p.id !== id);
     renderBgm();
   });
   async function loadBgm(quiet) {
@@ -932,6 +935,46 @@ requireLogin($("gate"), async () => {
     }
   }
   $("bgm-load").onclick = () => busy($("bgm-load"), () => loadBgm(false));
+  /* 유튜브 BGM: 주소 → 제목·길이 알아내기 (화면 밖 작은 재생기로, 소리 없이) */
+  async function ytInfo(v) {
+    await loadYT();
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;left:-9999px;top:0;width:200px;height:113px";
+    document.body.appendChild(host);
+    const d = document.createElement("div"); host.appendChild(d);
+    try {
+      return await new Promise((res, rej) => {
+        const to = setTimeout(() => rej(new Error("유튜브에서 답이 없습니다")), 15000);
+        const pl = new window.YT.Player(d, { width: 200, height: 113, videoId: v, playerVars: { controls: 0 },
+          events: {
+            onReady: () => {
+              pl.mute(); pl.playVideo();
+              const t0 = Date.now();
+              const iv = setInterval(() => {
+                const dur = pl.getDuration ? pl.getDuration() : 0;
+                const title = (pl.getVideoData && pl.getVideoData().title) || "";
+                if ((dur > 0 && title) || Date.now() - t0 > 12000) { clearInterval(iv); clearTimeout(to); pl.stopVideo(); res({ dur: Math.round(dur), title }); }
+              }, 300);
+            },
+            onError: (e) => { clearTimeout(to); rej(new Error(e.data === 101 || e.data === 150 ? "이 영상은 다른 사이트에서 재생할 수 없게 막혀 있습니다. 다른 영상을 골라 주세요." : "영상을 열 수 없습니다 (주소 확인)")); },
+          } });
+      });
+    } finally { setTimeout(() => host.remove(), 500); }
+  }
+  $("bgm-yt-add").onclick = () => busy($("bgm-yt-add"), async () => {
+    const v = ytId($("bgm-yt").value.trim());
+    if (!v) { $("bgm-msg").textContent = "유튜브 주소를 알아보지 못했습니다. 주소를 다시 붙여 넣어 주세요."; return; }
+    $("bgm-msg").textContent = "유튜브 영상을 확인하는 중…";
+    try {
+      const info = await ytInfo(v);
+      const t = { id: "yt-" + v, title: (info.title || "유튜브 " + v).slice(0, 80), ...(info.dur ? { dur: info.dur } : {}) };
+      bgmFiles = [...bgmFiles.filter((x) => x.id !== t.id), t];
+      bgmPicked = [...bgmPicked.filter((x) => x.id !== t.id), t];
+      $("bgm-yt").value = "";
+      $("bgm-msg").textContent = `✔ 유튜브 곡을 이번 주 곡으로 넣었습니다: ${t.title}`;
+      renderBgm();
+    } catch (e) { $("bgm-msg").textContent = "⚠ " + e.message; }
+  });
   $("bgm-upload").onclick = () => $("bgm-file").click();
   $("bgm-file").onchange = () => { const list = [...$("bgm-file").files]; $("bgm-file").value = ""; busy($("bgm-upload"), async () => {
     for (const [k, f] of list.entries()) {
@@ -1514,7 +1557,7 @@ requireLogin($("gate"), async () => {
         responsive: [...new Set([...(keep ? weekly.responsive || [] : []), ...need.responsive])],
         gospel: [...(keep ? (weekly.gospel || []) : []), ...need.gospel].filter((g, i, a) => a.findIndex((x) => x.id === g.id) === i),
         art: [...(keep ? (weekly.art || []) : []), ...need.art].filter((g, i, a) => a.findIndex((x) => x.id === g.id) === i),
-        bgm: [...(keep ? (weekly.bgm || []) : []), ...(w.bgm || [])].filter((g, i, a) => a.findIndex((x) => x.id === g.id) === i),
+        bgm: [...(keep ? (weekly.bgm || []) : []), ...(w.bgm || [])].filter((g, i, a) => !/^yt-/.test(g.id) && a.findIndex((x) => x.id === g.id) === i),
         bulletin: w.date, bulletinRev,
       };
       await callGas("updateWeekly", { weekly: merged });

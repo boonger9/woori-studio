@@ -98,7 +98,7 @@ requireLogin($("gate"), (user) => {
   const drawCur = mountStage($("cur"));
   const drawNext = mountStage($("next"));
   let slides = [], deckId = null, unwatch = null, deckBgm = [];
-  const bgmCtl = mountBgmControls($("bgm"), { tracks: () => deckBgm, now: () => live.now(), who: "presenter", onError: (m) => toast(m, true) });
+  const bgmCtl = mountBgmControls($("bgm"), { tracks: () => deckBgm, srcOf: (id) => ((manifest.bgm || {})[id] ? "media/" + manifest.bgm[id] : null),  now: () => live.now(), who: "presenter", onError: (m) => toast(m, true) });
 
   $("date").value = new URLSearchParams(location.search).get("deck") || nextSunday();
 

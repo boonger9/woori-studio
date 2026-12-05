@@ -106,6 +106,9 @@
         },
         "$other": {
           ".validate": false
+        },
+        "pos": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 36000"
         }
       }
     }

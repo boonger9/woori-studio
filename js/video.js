@@ -54,7 +54,7 @@ export function videoControls(live, getSlide, go) {
 
 /* ---------- 송출 화면: 실제 재생기 ---------- */
 let ytApi = null;
-function loadYT() {
+export function loadYT() {
   if (window.YT && window.YT.Player) return Promise.resolve();
   if (!ytApi) ytApi = new Promise((res, rej) => {
     const prev = window.onYouTubeIframeAPIReady;

@@ -81,7 +81,7 @@ requireLogin($("gate"), () => {
   const drawCur = mountStage($("cur"));
   const drawNext = mountStage($("next"));
   let slides = [], deckId = null, unwatch = null, deckBgm = [];
-  const bgmCtl = mountBgmControls($("bgm"), { tracks: () => deckBgm, now: () => live.now(), who: "remote", onError: (m) => { $("now").textContent = m; } });
+  const bgmCtl = mountBgmControls($("bgm"), { tracks: () => deckBgm, srcOf: (id) => ((manifest.bgm || {})[id] ? "media/" + manifest.bgm[id] : null),  now: () => live.now(), who: "remote", onError: (m) => { $("now").textContent = m; } });
 
   function render() {
     const s = live.state;

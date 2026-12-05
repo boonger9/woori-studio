@@ -308,4 +308,8 @@ body.display .sl-external .ext-note { display: none; }
 .bgm-ctl .btn { padding: 8px 12px; font-size: 14px; }
 .bgm-ctl .bgm-play { flex: 1; }
 .bgm-ctl .bgm-play.on { background: #7a4b00; border-color: #b07a1c; color: #fff; }
+.bgm-ctl .bgm-prog { display: flex; align-items: center; gap: 8px; font-size: 13px; font-variant-numeric: tabular-nums; color: #c9d3e8; }
+.bgm-ctl.empty .bgm-prog { display: none; }
+.bgm-ctl .bgm-prog .btn { padding: 4px 10px; }
+.bgm-ctl .bgm-seek { flex: 1; min-width: 60px; height: 22px; accent-color: #d6a03a; cursor: pointer; }
 .bgm-ctl .bgm-vol { min-width: 42px; text-align: center; font-variant-numeric: tabular-nums; font-size: 14px; }

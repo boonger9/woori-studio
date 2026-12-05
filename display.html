@@ -48,6 +48,7 @@ const player = createVideoPlayer({
 });
 // 배경음악 (발표자·리모컨의 🎵 단추로 서서히 켜고 끔)
 const bgm = createBgmPlayer({
+  now: () => live.now(),
   srcOf: async (id) => {
     if (!(manifest.bgm || {})[id]) manifest = await loadManifest();   // 확정 뒤 새로 만들어진 곡
     const f = (manifest.bgm || {})[id];
