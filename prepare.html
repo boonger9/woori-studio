@@ -58,6 +58,27 @@
   .ss-ins.hot::before { border-top-color: #1a6fd6; }
   .ss-ins.hot button { background: #1a6fd6; color: #fff; font-size: 13px; padding: 5px 12px; }
   .ss-list label.dragging { opacity: .3; }
+  .ss-thumb { position: relative; width: 176px; aspect-ratio: 16/9; border-radius: 6px; overflow: hidden; cursor: zoom-in; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+  .ss-thumb .stage-wrap { position: absolute; inset: 0; }
+  .ss-thumb .bd { position: absolute; z-index: 2; right: 4px; bottom: 4px; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 99px; background: rgba(0,0,0,.65); color: #fff; }
+  .ss-thumb .bd.warn { left: 4px; right: auto; background: #c0262d; }
+  .ss-thumb:hover { outline: 3px solid #1a6fd6; }
+  @media (max-width: 640px) { .ss-thumb { width: 120px; } .ss-list label { grid-template-columns: 22px 1fr auto; } .ss-list label .ss-mv { grid-column: 2 / 4; justify-self: end; } }
+  .th-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .th-card { display: grid; gap: 4px; padding: 6px; border: 2px solid var(--line); border-radius: 12px; background: #fff; cursor: pointer; text-align: left; font: inherit; }
+  .th-card.on { border-color: #1a6fd6; box-shadow: 0 0 0 3px #cfe0fb; }
+  .th-card .mini { position: relative; aspect-ratio: 16/9; border-radius: 8px; overflow: hidden; }
+  .th-card .mini .stage-wrap { position: absolute; inset: 0; }
+  .th-card b { font-size: 14px; } .th-card small { font-size: 12px; color: var(--muted); }
+  .pv-modal { position: fixed; inset: 0; z-index: 5000; background: #0b0d12; display: flex; flex-direction: column; color: #fff; }
+  .pv-modal[hidden] { display: none; }
+  .pv-top, .pv-bot { display: flex; align-items: center; gap: 12px; padding: 10px 16px; font-size: 15px; }
+  .pv-top #pv-label { flex: 1; font-weight: 700; } .pv-top #pv-sec { color: #d6b26a; }
+  .pv-modal button { border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.08); color: #fff; border-radius: 10px; padding: 10px 16px; font: inherit; cursor: pointer; }
+  .pv-mid { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  #pv-screen { width: min(96vw, calc((100vh - 150px) * 16 / 9)); aspect-ratio: 16/9; }
+  .pv-bot { justify-content: center; } .pv-bot #pv-note { flex: 1; max-width: 520px; text-align: center; color: #ffd28a; font-size: 14px; }
+  .pv-modal button { white-space: nowrap; }
   .ss-ins button.paste { opacity: 1; background: #fff7e0; border-color: #e7c35a; color: #8a5a00; margin-left: 6px; }
   .ss-clip { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 12px; border-radius: 10px; background: #fff7e0; border: 1px solid #e7c35a; font-size: 14px; }
   .ss-clip button { border: 1px solid #e7c35a; background: #fff; border-radius: 8px; padding: 3px 10px; cursor: pointer; }
@@ -259,6 +280,12 @@
       <div class="row"><button class="btn" id="conti-check">악보 찾아 보기</button><button class="btn" id="conti-make">콘티만 다시 만들기</button><span id="conti-msg" class="hint"></span></div>
     </div>
     <div style="display:grid;gap:10px;border-top:1px solid var(--line);padding-top:12px">
+      <b>🎨 예배 화면(프로젝터) 색</b>
+      <p class="hint" style="margin:0">누르면 송출·발표자·리모컨 화면이 모두 이 색이 됩니다. <b>자동</b>은 아래 주보 색을 따라갑니다(예: 대림절 주보 진보라 → 진보라 화면). 찬송·복음송 악보 화면은 악보 그림 그대로입니다.</p>
+      <div class="th-list" id="th-list"></div>
+      <div class="row"><button class="btn primary" id="pv-all">▶ 예배 전체 미리보기 (실제 송출 순서)</button><span class="hint">실제 화면 크기로 처음부터 끝까지 넘겨 봅니다 (← → 키 · 폰은 밀기)</span></div>
+    </div>
+    <div style="display:grid;gap:10px;border-top:1px solid var(--line);padding-top:12px">
       <b>주보</b>
       <div class="grid2">
         <label class="f">주보 색 <select id="b-theme"></select></label>
@@ -284,6 +311,13 @@
         </div>
       </details>
     </div>
+  </div>
+
+  <!-- 실제 화면 미리보기 -->
+  <div class="pv-modal" id="pv" hidden>
+    <div class="pv-top"><span id="pv-sec"></span><span id="pv-label"></span><span id="pv-count"></span><button type="button" id="pv-close">✕ 닫기 (Esc)</button></div>
+    <div class="pv-mid"><div id="pv-screen"></div></div>
+    <div class="pv-bot"><button type="button" id="pv-prev">◀ 이전</button><span id="pv-note"></span><button type="button" id="pv-next">다음 ▶</button></div>
   </div>
 
   <!-- 5. 확정 -->
@@ -325,6 +359,10 @@ import { matchScores, contiSections, buildContiPdf } from "./js/conti.js";
 import { THEMES, FIXED_DEFAULT, defaultTheme, defaultIssueNo, defaultHeidelberg, buildBulletinData } from "./js/bulletin-data.js";
 import { saveDeck, nextSunday } from "./js/deck.js";
 import { loadManifest } from "./js/media.js";
+import { mountStage, slideLabel } from "./js/render.js";
+import { expandItems } from "./js/deck.js";
+import { sermonItems } from "./js/sermon.js";
+import { SLIDE_THEMES, resolveSlideTheme, applySlideTheme } from "./js/themes.js";
 
 const $ = (id) => document.getElementById(id);
 let manuscriptInfo = null, maskMap = [], gospelSongs = [], gospelPicked = [], gospelAfter = null, sermonSlides = [], schoolDoc = null, pmSongs = [null, null], scoresCache = null, contiDoc = null;
@@ -579,6 +617,7 @@ requireLogin($("gate"), async () => {
       if (w.manuscript) { manuscriptInfo = w.manuscript; }
       sermonSlides = w.sermonSlides || []; ssGone = new Set(w.sermonGone || []); renderSermonSlides();
       v("b-issue", w.issueNo || defaultIssueNo(d)); v("b-heid", w.heidelberg || defaultHeidelberg(d)); setTheme(w.bulletinTheme || "");
+      slideThemeChoice = w.slideTheme || "";
       toast("저장해 둔 이 주의 자료를 불러왔습니다.");
     } else {
       ["sermon-title", "passage", "sum-full", "sum-short", "med1", "med2", "h-before", "h-offer", "resp", "pre1", "pre2", "first", "prayer"].forEach((id) => v(id, ""));
@@ -592,9 +631,9 @@ requireLogin($("gate"), async () => {
       $("kid-ready").checked = false; applyElder();
       $("elder-notes").value = ""; schoolDoc = null; showSchoolDoc();
       contiDoc = null; $("conti-msg").textContent = "";
-      v("b-issue", defaultIssueNo(d)); v("b-heid", defaultHeidelberg(d)); setTheme("");
+      v("b-issue", defaultIssueNo(d)); v("b-heid", defaultHeidelberg(d)); setTheme(""); slideThemeChoice = "";
     }
-    refreshTitles(); renderPm();
+    refreshTitles(); renderPm(); renderThemePicker();
     if (w) $("prayer-note").textContent = "";
     $("pm-heid-msg").textContent = "";
     if (!$("pm-title").value.trim()) loadHeidelberg({ auto: true, prevTitle: prevs[0]?.afternoon?.title || "" });
@@ -740,20 +779,118 @@ requireLogin($("gate"), async () => {
     renderClip();
     $("ss-list").innerHTML = ins(0) + sermonSlides.map((x, i) => (i === ssEdit ? editRow(x, i) : x.kind === "external"
       ? `<label class="${x.on ? "" : "off"}"><input type="checkbox" data-i="${i}" ${x.on ? "checked" : ""}>
-          <span><b>🖥 ${esc(x.label)}</b> <span class="tag">파워포인트로 직접</span>${tags(x)}<div class="pv">이 차례에 프로젝터는 교회 로고 → 예배당 PC에서 파워포인트 F5</div></span><span></span>${mv(i)}</label>`
+          <span><b>🖥 ${esc(x.label)}</b> <span class="tag">파워포인트로 직접</span>${tags(x)}<div class="pv">이 차례에 프로젝터는 교회 로고 → 예배당 PC에서 파워포인트 F5</div></span>${th(i)}${mv(i)}</label>`
       : x.kind === "video"
       ? `<label class="${x.on ? "" : "off"}"><input type="checkbox" data-i="${i}" ${x.on ? "checked" : ""}>
           <span><b>🎬 ${esc(x.label)}</b> <span class="tag">${x.yt ? "유튜브" : "영상 파일"}</span>${tags(x)}<div class="pv">${esc(x.yt ? "youtu.be/" + x.yt + (x.start ? ` (${x.start}초부터)` : "") : x.name || "")}</div>${x.big ? `<div class="warn">⚠ 100MB가 넘는 큰 파일입니다. 끊길 수 있으니 유튜브 '일부 공개'로 올려 주소로 넣는 것을 권합니다.</div>` : ""}</span>
-          <img src="${x.yt ? `https://i.ytimg.com/vi/${encodeURIComponent(x.yt)}/default.jpg` : `https://drive.google.com/thumbnail?id=${encodeURIComponent(x.id)}&sz=w200`}" referrerpolicy="no-referrer" alt="" onerror="this.style.visibility='hidden'">${mv(i)}</label>`
+          ${th(i)}${mv(i)}</label>`
       : x.kind === "art"
       ? `<label class="${x.on ? "" : "off"}"><input type="checkbox" data-i="${i}" ${x.on ? "checked" : ""}>
           <span><b>🖼 ${esc(x.label)}</b>${tags(x)}<div class="pv">${esc(x.name || "")}</div></span>
-          <img src="https://drive.google.com/thumbnail?id=${encodeURIComponent(x.id)}&sz=w200" referrerpolicy="no-referrer" alt="" onerror="this.style.visibility='hidden'">${mv(i)}</label>`
+          ${th(i)}${mv(i)}</label>`
       : `<label class="${x.on ? "" : "off"}"><input type="checkbox" data-i="${i}" ${x.on ? "checked" : ""}>
           <span><b>📖 ${esc(x.ref)}</b> <span class="tag${x.source === "원고" ? " ok" : ""}">${esc(x.source || "")}</span>${tags(x)}
-          <div class="pv">${esc(x.text || "")}</div>${x.warn ? `<div class="warn">⚠ ${esc(x.warn)}</div>` : ""}</span><span></span>${mv(i)}</label>`)
+          <div class="pv">${esc(x.text || "")}</div>${x.warn ? `<div class="warn">⚠ ${esc(x.warn)}</div>` : ""}</span>${th(i)}${mv(i)}</label>`)
       .replace("<label ", `<label draggable="true" data-row="${i}" `) + ins(i + 1)).join("");
+    applySlideTheme(currentSlideTheme(), $("ss-list"));
+    drawThumbs();
   }
+  const th = (i) => `<div class="ss-thumb" data-th="${i}" title="눌러서 실제 크기로 보기"></div>`;
+
+  /* ----- 실제 송출 화면 모양 미리보기 ----- */
+  let pvManifest = null;
+  const EMPTY_M = { hymns: {}, responsive: {}, gospel: {}, hymnMeta: {}, lyrics: {} };
+  loadManifest().then((m) => { pvManifest = m; }).catch(() => {});
+  const driveImg = (id) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w1600`;
+  const PPTISH = /\.(pptx?|pdf)$/i;
+  /** 확정 전에도 볼 수 있게: 아직 그림으로 안 바뀐 설교 그림은 드라이브 미리보기 그림으로 */
+  function previewExpand(items) {
+    const m = pvManifest || EMPTY_M;
+    const names = new Map(sermonSlides.map((x) => [x.id, x.name || ""]));
+    const fixed = items.map((it) => it.type === "art" && !(m.gospel || {})[it.id]
+      ? { ...it, type: "image", image: driveImg(it.id), pvNote: PPTISH.test(names.get(it.id) || "") ? "PPT·PDF는 확정하면 장마다 나옵니다 (지금은 첫 장만)" : "" } : it);
+    return expandItems(fixed, m).map((s) => s.type === "missing"
+      ? { ...s, message: String(s.message).replace(/(이|가)? ?아직 준비되지 않았습니다$/, " — 확정하면 들어갑니다") } : s);
+  }
+  function drawThumbs() {
+    $("ss-list").querySelectorAll(".ss-thumb").forEach((el) => {
+      const x = sermonSlides[+el.dataset.th]; if (!x) return;
+      const slides = previewExpand(sermonItems([{ ...x, on: true }], "설교"));
+      const draw = mountStage(el);
+      draw(slides[0] || { type: "black" });
+      if (slides.length > 1) el.insertAdjacentHTML("beforeend", `<span class="bd">${slides.length}쪽</span>`);
+      if (el.querySelector("[data-overflow]")) el.insertAdjacentHTML("beforeend", `<span class="bd warn">⚠ 글이 넘침</span>`);
+    });
+  }
+  // 미리보기 창
+  let pvSlides = [], pvIndex = 0, pvDraw = null;
+  function pvShow() {
+    const s = pvSlides[pvIndex]; if (!s) return;
+    pvDraw(s);
+    $("pv-sec").textContent = s.section || "";
+    $("pv-label").textContent = slideLabel(s);
+    $("pv-count").textContent = `${pvIndex + 1} / ${pvSlides.length}`;
+    $("pv-note").textContent = s.pvNote || ($("pv-screen").querySelector("[data-overflow]") ? "⚠ 글이 길어 화면에 다 안 들어갑니다 — ✏로 줄이거나 나눠 주세요" : "");
+    $("pv-prev").disabled = pvIndex === 0; $("pv-next").disabled = pvIndex >= pvSlides.length - 1;
+  }
+  async function openPreview(row) {
+    try {
+      if (!pvManifest) pvManifest = await loadManifest().catch(() => EMPTY_M);
+      const w = collect();
+      const items = buildWorshipItems(w);
+      pvSlides = previewExpand(items);
+      if (!pvSlides.length) { toast("미리 볼 화면이 없습니다.", true); return; }
+      pvIndex = 0;
+      if (row != null) {   // 목록에서 누른 설교 화면부터
+        const onBefore = sermonSlides.slice(0, row).filter((x) => x.on).length;
+        const sermonItemIdx = items.map((it, k) => (it.sermon ? k : -1)).filter((k) => k >= 0);
+        const target = sermonItemIdx[Math.min(onBefore, sermonItemIdx.length - 1)];
+        const at = pvSlides.findIndex((s) => s.itemIndex === target);
+        if (at >= 0) pvIndex = at;
+        if (!sermonSlides[row].on) toast("체크가 꺼진 화면이라 송출에는 안 나옵니다. 바로 다음 화면부터 보여 드립니다.");
+      }
+      $("pv").hidden = false; document.body.style.overflow = "hidden";
+      applySlideTheme(currentSlideTheme(), $("pv"));
+      pvDraw = pvDraw || mountStage($("pv-screen"));
+      pvShow();
+    } catch (e) { toast("미리보기를 만들지 못했습니다: " + e.message, true); }
+  }
+  const pvClose = () => { $("pv").hidden = true; document.body.style.overflow = ""; };
+  const pvGo = (d) => { pvIndex = Math.max(0, Math.min(pvSlides.length - 1, pvIndex + d)); pvShow(); };
+  $("pv-close").onclick = pvClose; $("pv-prev").onclick = () => pvGo(-1); $("pv-next").onclick = () => pvGo(1);
+  $("pv-all").onclick = () => openPreview(null);
+  document.addEventListener("keydown", (e) => {
+    if ($("pv").hidden) return;
+    if (e.key === "Escape") pvClose();
+    else if (["ArrowRight", "PageDown", " ", "ArrowDown", "Enter"].includes(e.key)) { e.preventDefault(); pvGo(1); }
+    else if (["ArrowLeft", "PageUp", "ArrowUp", "Backspace"].includes(e.key)) { e.preventDefault(); pvGo(-1); }
+  });
+  let pvTouch = null;
+  $("pv").addEventListener("touchstart", (e) => { pvTouch = e.touches[0].clientX; }, { passive: true });
+  $("pv").addEventListener("touchend", (e) => { if (pvTouch == null) return; const dx = e.changedTouches[0].clientX - pvTouch; pvTouch = null; if (Math.abs(dx) > 40) pvGo(dx < 0 ? 1 : -1); });
+  $("pv-screen").addEventListener("click", () => pvGo(1));
+
+  /* ----- 예배 화면 색 고르기 ----- */
+  let slideThemeChoice = "";   // "" = 자동 (주보 색 따라)
+  const bulletinColor = () => themeValue() || defaultTheme($("is-praise").checked);
+  const currentSlideTheme = () => resolveSlideTheme(slideThemeChoice, bulletinColor());
+  function renderThemePicker() {
+    const sample = { type: "title", section: "말씀", title: $("sermon-title").value.trim() || "주일 낮 예배", subtitle: $("passage").value.trim() || "" };
+    const auto = currentSlideTheme();
+    const autoName = (SLIDE_THEMES.find((t) => t.id === resolveSlideTheme("", bulletinColor())) || {}).name;
+    const cards = [{ id: "", name: "자동", desc: `주보 색 따라 → ${autoName}` }, ...SLIDE_THEMES];
+    $("th-list").innerHTML = cards.map((t) => `<button type="button" class="th-card${slideThemeChoice === t.id ? " on" : ""}" data-th-id="${t.id}">
+      <div class="mini" data-sltheme="${t.id || resolveSlideTheme("", bulletinColor())}"></div><b>${slideThemeChoice === t.id ? "✔ " : ""}${esc(t.name)}</b><small>${esc(t.desc)}</small></button>`).join("");
+    $("th-list").querySelectorAll(".mini").forEach((el) => mountStage(el)(sample));
+    applySlideTheme(auto, $("ss-list"));
+  }
+  $("th-list").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-th-id]"); if (!b) return;
+    slideThemeChoice = b.dataset.thId; renderThemePicker();
+    toast(`예배 화면 색: ${(SLIDE_THEMES.find((t) => t.id === currentSlideTheme()) || {}).name} — [확정하기]를 누르면 송출 화면에 적용됩니다.`);
+  });
+  ["b-theme", "b-custom", "is-praise"].forEach((id) => $(id).addEventListener("change", renderThemePicker));
+  $("sermon-title").addEventListener("change", renderThemePicker);
   const rowEl = (j) => $("ss-list").querySelector(`[data-row="${j}"]`);
   /* 복사·잘라내기·붙여넣기 · 고치기 */
   let ssClip = null, ssEdit = null;   // ssClip: { items:[…], cut:bool }
@@ -783,6 +920,8 @@ requireLogin($("gate"), async () => {
     <button type="button" class="del" data-del="${i}" title="목록에서 지우기">✕</button>
     <button type="button" data-copy="${i}" title="복사 (같은 화면을 다른 자리에 하나 더)">📄</button><button type="button" data-cut="${i}" title="잘라내기 (다른 자리로 옮기기)">✂</button><button type="button" data-edit="${i}" title="글·이름 고치기">✏</button></span>`;
   $("ss-list").addEventListener("click", (e) => {
+    const tb = e.target.closest(".ss-thumb");
+    if (tb) { e.preventDefault(); e.stopPropagation(); openPreview(+tb.dataset.th); return; }
     const B = (a) => e.target.closest(`button[${a}]`);
     let cb;
     if ((cb = B("data-copy")) || (cb = B("data-cut"))) {
@@ -1233,7 +1372,7 @@ requireLogin($("gate"), async () => {
       gospel: $("is-praise").checked ? gospelPicked.map(freshSong) : [],
       gospelAfter: $("is-praise").checked ? freshSong(gospelAfter) : null,
       sermonSlides: sermonSlides.map(({ isNew, ...x }) => x), sermonGone: [...ssGone].slice(-200), manuscript: manuscriptInfo, updatedAt: Date.now(),
-      bulletinTheme: themeValue(), issueNo: num("b-issue"), heidelberg: num("b-heid"),
+      bulletinTheme: themeValue(), slideTheme: slideThemeChoice, issueNo: num("b-issue"), heidelberg: num("b-heid"),
       pinned: [...pinned], pinV: 2, contiDoc,
       afternoon: { on: $("pm-on").checked, title: $("pm-title").value.trim(), songs: pmSongs.filter(Boolean).map(freshSong) },
     };
@@ -1278,7 +1417,8 @@ requireLogin($("gate"), async () => {
       await setDoc(doc(db, "weeks", w.date), { ...w, confirmedAt: Date.now() });
       // 2) 예배 슬라이드 저장
       const items = buildWorshipItems(w);
-      await saveDeck(w.date, { date: w.date, title: (w.isPraise ? "온 세대 찬양예배 " : "주일 낮 예배 ") + w.date, items });
+      await saveDeck(w.date, { date: w.date, title: (w.isPraise ? "온 세대 찬양예배 " : "주일 낮 예배 ") + w.date, items,
+        theme: resolveSlideTheme(w.slideTheme, w.bulletinTheme || defaultTheme(w.isPraise)) });
       // 3) 주보 내용 → 드라이브(검토 폴더)에 보관. GitHub가 받아서 PDF로 만듦
       const bulletinRev = Date.now();
       await callGas("saveBulletinData", { date: w.date, data: buildBulletinData(w, readFixed()) });

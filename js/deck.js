@@ -1,4 +1,5 @@
 // 예배 슬라이드 묶음(덱) 데이터: 불러오기, 저장, 자동 분할, 샘플
+import { applySlideTheme } from "./themes.js";
 import { db, doc, getDoc, setDoc, onSnapshot, serverTimestamp } from "./firebase.js";
 import { hymnPages, responsivePages, gospelPages, hymnMeta, gospelLyrics } from "./media.js";
 import { APOSTLES_CREED, CLOSING_HYMN } from "./fixed.js";
@@ -149,7 +150,9 @@ function cacheLoad(id) {
 }
 
 /** 덱 실시간 구독. 인터넷이 끊겨도 마지막으로 받은 덱(캐시)을 먼저 보여 줌 */
-export function watchDeck(id, onDeck, onError) {
+export function watchDeck(id, onDeck0, onError) {
+  // 덱에 저장된 화면 색을 이 화면(송출·발표자·리모컨·무대)에 바로 적용
+  const onDeck = (deck, src) => { applySlideTheme(deck && deck.theme); onDeck0(deck, src); };
   const cached = cacheLoad(id);
   if (cached) onDeck(cached, "cache");
   return onSnapshot(doc(db, "decks", id),

@@ -58,38 +58,77 @@ button { font: inherit; }
 .sl { width: 100%; height: 100%; display: flex; flex-direction: column; color: #fff; background: var(--navy); }
 .sl-black { background: #000; }
 /* 예배 화면 공통 바탕: 깊은 밤하늘 남색 + 위에서 내려오는 은은한 빛 */
-.sl-logo, .sl-cover, .sl-title, .sl-text, .sl-lyric {
-  background:
-    radial-gradient(1300px 760px at 50% -18%, rgba(92, 140, 235, 0.34), transparent 70%),
+.sl-logo, .sl-cover, .sl-title, .sl-text, .sl-lyric { background: var(--sl-bg); color: var(--sl-fg); }
+
+/* ---------- 예배 화면 색 (주간 준비에서 주일마다 고름 · <html data-sltheme="…">) ---------- */
+:root, [data-sltheme="navy"] {
+  --sl-bg: radial-gradient(1300px 760px at 50% -18%, rgba(92, 140, 235, 0.34), transparent 70%),
     radial-gradient(1000px 520px at 50% 118%, rgba(214, 178, 106, 0.10), transparent 70%),
     linear-gradient(180deg, #0e1c3a 0%, #0a1429 55%, #070e1d 100%);
-  color: #fff;
+  --sl-fg: #fff; --sl-accent: #d6b26a; --sl-line: rgba(214, 178, 106, 0.35);
+  --sl-sub: rgba(214, 226, 255, 0.8); --sl-dim: rgba(255, 255, 255, 0.55); --sl-note: #ffd28a;
+  --sl-shadow: 0 4px 30px rgba(0, 0, 0, 0.35); --sl-logo: brightness(0) invert(1); --sl-glow: rgba(140, 180, 255, 0.18);
+}
+[data-sltheme="purple"] {
+  --sl-bg: radial-gradient(1300px 760px at 50% -18%, rgba(168, 120, 245, 0.34), transparent 70%),
+    radial-gradient(1000px 520px at 50% 118%, rgba(224, 194, 122, 0.12), transparent 70%),
+    linear-gradient(180deg, #24123f 0%, #170b2b 55%, #0e061b 100%);
+  --sl-accent: #e2c47e; --sl-line: rgba(226, 196, 126, 0.35); --sl-sub: rgba(232, 220, 255, 0.82); --sl-glow: rgba(190, 150, 255, 0.2);
+}
+[data-sltheme="green"] {
+  --sl-bg: radial-gradient(1300px 760px at 50% -18%, rgba(96, 200, 150, 0.26), transparent 70%),
+    radial-gradient(1000px 520px at 50% 118%, rgba(226, 201, 126, 0.12), transparent 70%),
+    linear-gradient(180deg, #0f2e25 0%, #0a2019 55%, #051410 100%);
+  --sl-accent: #e2c97e; --sl-line: rgba(226, 201, 126, 0.35); --sl-sub: rgba(214, 245, 228, 0.82); --sl-glow: rgba(120, 220, 170, 0.18);
+}
+[data-sltheme="wine"] {
+  --sl-bg: radial-gradient(1300px 760px at 50% -18%, rgba(235, 110, 130, 0.26), transparent 70%),
+    radial-gradient(1000px 520px at 50% 118%, rgba(232, 194, 122, 0.12), transparent 70%),
+    linear-gradient(180deg, #3b1020 0%, #280a15 55%, #17050c 100%);
+  --sl-accent: #e8c27a; --sl-line: rgba(232, 194, 122, 0.35); --sl-sub: rgba(255, 222, 228, 0.82); --sl-glow: rgba(255, 150, 170, 0.18);
+}
+[data-sltheme="amber"] {
+  --sl-bg: radial-gradient(1300px 760px at 50% -18%, rgba(240, 170, 90, 0.26), transparent 70%),
+    radial-gradient(1000px 520px at 50% 118%, rgba(240, 200, 120, 0.12), transparent 70%),
+    linear-gradient(180deg, #33200f 0%, #23160a 55%, #140c05 100%);
+  --sl-accent: #f0c878; --sl-line: rgba(240, 200, 120, 0.35); --sl-sub: rgba(255, 236, 214, 0.82); --sl-glow: rgba(255, 190, 120, 0.18);
+}
+[data-sltheme="charcoal"] {
+  --sl-bg: radial-gradient(1300px 760px at 50% -18%, rgba(255, 255, 255, 0.10), transparent 70%),
+    linear-gradient(180deg, #1d1f24 0%, #141518 55%, #0b0c0e 100%);
+  --sl-accent: #d6b26a; --sl-sub: rgba(235, 235, 240, 0.78); --sl-glow: rgba(255, 255, 255, 0.12);
+}
+[data-sltheme="ivory"] {
+  --sl-bg: radial-gradient(1300px 760px at 50% -18%, rgba(255, 255, 255, 0.9), transparent 70%),
+    linear-gradient(180deg, #faf6ec 0%, #f2eadb 60%, #e9dec8 100%);
+  --sl-fg: #2a2116; --sl-accent: #8a6524; --sl-line: rgba(138, 101, 36, 0.35); --sl-sub: rgba(42, 33, 22, 0.72);
+  --sl-dim: rgba(42, 33, 22, 0.5); --sl-note: #a4441c; --sl-shadow: none; --sl-logo: brightness(1); --sl-glow: transparent;
 }
 .sl-logo, .sl-cover { align-items: center; justify-content: center; }
 /* 로고는 흰색 한 가지 색으로 (어두운 바탕에서 가장 깔끔) */
-.logo-w { filter: brightness(0) invert(1); }
-.sl-logo img { width: 46%; opacity: 0.96; filter: brightness(0) invert(1) drop-shadow(0 0 28px rgba(140, 180, 255, 0.18)); }
+.logo-w { filter: var(--sl-logo); }
+.sl-logo img { width: 46%; opacity: 0.96; filter: var(--sl-logo) drop-shadow(0 0 28px var(--sl-glow)); }
 .sl-cover { gap: 0; padding: 80px 140px; }
 .sl-cover .cover-logo { width: 22%; opacity: 0.92; margin-bottom: 64px; }
 .cover-title { font-weight: 800; text-align: center; max-height: 340px; overflow: hidden; line-height: 1.22; letter-spacing: 0.04em; word-break: keep-all; width: 100%; }
-.cover-sub { font-size: 44px; color: rgba(214, 226, 255, 0.72); letter-spacing: 0.22em; margin-top: 34px; font-weight: 500; }
-.rule { display: flex; align-items: center; gap: 22px; color: #d6b26a; margin: 0 0 46px; }
-.rule::before, .rule::after { content: ""; width: 150px; height: 2px; background: linear-gradient(90deg, transparent, #d6b26a); }
+.cover-sub { font-size: 44px; color: var(--sl-sub); letter-spacing: 0.22em; margin-top: 34px; font-weight: 500; }
+.rule { display: flex; align-items: center; gap: 22px; color: var(--sl-accent); margin: 0 0 46px; }
+.rule::before, .rule::after { content: ""; width: 150px; height: 2px; background: linear-gradient(90deg, transparent, var(--sl-accent)); }
 .rule::after { transform: scaleX(-1); }
-.rule i { width: 12px; height: 12px; background: #d6b26a; transform: rotate(45deg); display: block; }
+.rule i { width: 12px; height: 12px; background: var(--sl-accent); transform: rotate(45deg); display: block; }
 
 .sl-title { justify-content: center; align-items: center; text-align: center; padding: 100px 150px 120px; gap: 0; position: relative; }
-.t-section { font-size: 36px; letter-spacing: 0.5em; color: #d6b26a; font-weight: 600; display: flex; align-items: center; gap: 26px; margin-bottom: 44px; padding-left: 0.5em; }
-.t-section::before, .t-section::after { content: ""; width: 90px; height: 2px; background: linear-gradient(90deg, transparent, rgba(214, 178, 106, 0.9)); }
+.t-section { font-size: 36px; letter-spacing: 0.5em; color: var(--sl-accent); font-weight: 600; display: flex; align-items: center; gap: 26px; margin-bottom: 44px; padding-left: 0.5em; }
+.t-section::before, .t-section::after { content: ""; width: 90px; height: 2px; background: linear-gradient(90deg, transparent, var(--sl-accent)); }
 .t-section::after { transform: scaleX(-1); }
-.t-main { font-weight: 800; line-height: 1.25; max-height: 520px; width: 100%; overflow: hidden; word-break: keep-all; letter-spacing: 0.02em; text-shadow: 0 4px 30px rgba(0, 0, 0, 0.35); }
-.t-sub { font-size: 52px; color: rgba(214, 226, 255, 0.8); margin-top: 40px; font-weight: 500; letter-spacing: 0.04em; }
-.t-note { font-size: 36px; color: #ffd28a; margin-top: 30px; }
+.t-main { font-weight: 800; line-height: 1.25; max-height: 520px; width: 100%; overflow: hidden; word-break: keep-all; letter-spacing: 0.02em; text-shadow: var(--sl-shadow); }
+.t-sub { font-size: 52px; color: var(--sl-sub); margin-top: 40px; font-weight: 500; letter-spacing: 0.04em; }
+.t-note { font-size: 36px; color: var(--sl-note); margin-top: 30px; }
 .t-sign { position: absolute; bottom: 54px; left: 50%; transform: translateX(-50%); width: 190px; opacity: 0.38; }
 
 .sl-text { padding: 70px 110px 80px; gap: 36px; }
-.x-head { display: flex; justify-content: space-between; font-size: 42px; color: #d6b26a; letter-spacing: 0.08em; font-weight: 700; border-bottom: 2px solid rgba(214,178,106,0.35); padding-bottom: 22px; flex: none; }
-.x-page { color: rgba(255,255,255,0.55); font-weight: 500; }
+.x-head { display: flex; justify-content: space-between; font-size: 42px; color: var(--sl-accent); letter-spacing: 0.08em; font-weight: 700; border-bottom: 2px solid var(--sl-line); padding-bottom: 22px; flex: none; }
+.x-page { color: var(--sl-dim); font-weight: 500; }
 .x-lines > div { white-space: nowrap; }
 .x-center { text-align: center; align-items: center; }
 .x-body { flex: 1; min-height: 0; overflow: hidden; line-height: 1.55; font-weight: 600; word-break: keep-all; display: flex; flex-direction: column; justify-content: center; }
@@ -249,6 +288,6 @@ body.remote { background: #0f1523; color: #e8ecf5; min-height: 100vh; overscroll
 body.display .sl-external .ext-note { display: none; }
 /* 가사로 만든 찬양 */
 .sl-lyric { display: flex; flex-direction: column; padding: 60px 120px 80px; box-sizing: border-box; }
-.sl-lyric .ly-head { display: flex; justify-content: space-between; font-size: 34px; color: #d6b26a; letter-spacing: 0.06em; }
+.sl-lyric .ly-head { display: flex; justify-content: space-between; font-size: 34px; color: var(--sl-accent); letter-spacing: 0.06em; }
 .sl-lyric .ly-body { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
-  font-weight: 700; line-height: 1.5; word-break: keep-all; overflow: hidden; text-shadow: 0 4px 24px rgba(0, 0, 0, 0.4); }
+  font-weight: 700; line-height: 1.5; word-break: keep-all; overflow: hidden; text-shadow: var(--sl-shadow); }
