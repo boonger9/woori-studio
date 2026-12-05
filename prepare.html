@@ -646,6 +646,7 @@ requireLogin($("gate"), async () => {
     bgmPicked = (w && Array.isArray(w.bgm) ? w.bgm : prevs.find((p) => Array.isArray(p.bgm))?.bgm) || [];   // 지난주 곡 그대로 이어짐
     renderBgm(); if (!bgmFiles.length) loadBgm(true);
     refreshTitles(); renderPm(); renderThemePicker();
+    showSavedBulletin(d);
     if (w) $("prayer-note").textContent = "";
     $("pm-heid-msg").textContent = "";
     if (!$("pm-title").value.trim()) loadHeidelberg({ auto: true, prevTitle: prevs[0]?.afternoon?.title || "" });
@@ -881,6 +882,28 @@ requireLogin($("gate"), async () => {
   $("pv").addEventListener("touchstart", (e) => { pvTouch = e.touches[0].clientX; }, { passive: true });
   $("pv").addEventListener("touchend", (e) => { if (pvTouch == null) return; const dx = e.changedTouches[0].clientX - pvTouch; pvTouch = null; if (Math.abs(dx) > 40) pvGo(dx < 0 ? 1 : -1); });
   $("pv-screen").addEventListener("click", () => pvGo(1));
+
+  /* ----- 이미 만들어 둔 주보 검토본: 다시 열어도 ① 열어 보기 · ② 홈페이지에 올리기 ----- */
+  function publishHandler(date, isPraise) {
+    return () => busy($("b-publish"), async () => {
+      try {
+        const r = await callGas("publishBulletin", { date, isPraise });
+        $("b-msg").innerHTML = `홈페이지 주보 폴더에 올렸습니다: <a href="${r.url}" target="_blank" rel="noopener">${r.name}</a> (홈페이지에는 몇 분 안에 보입니다)`;
+        $("b-publish").hidden = true;
+      } catch (e) { toast("올리기 실패: " + e.message, true); }
+    });
+  }
+  async function showSavedBulletin(date) {
+    $("b-done").hidden = true;
+    const m = await loadManifest().catch(() => null);
+    const b = m && m.bulletin;
+    if (!b || b.date !== date || !b.ok || $("date").value !== date) return;
+    $("b-done").hidden = false;
+    $("b-open").href = b.url; $("b-open").hidden = false;
+    $("b-msg").textContent = `이 주일 주보 검토본이 '주보pdf_검토' 폴더에 있습니다 (${b.name}). ① 열어서 확인하고, 괜찮으면 ② 홈페이지에 올리세요. 내용을 고쳤다면 먼저 [확정하기]를 다시 누르세요.`;
+    $("b-publish").hidden = false;
+    $("b-publish").onclick = publishHandler(date, $("is-praise").checked);
+  }
 
   /* ----- 배경음악 (BGM) ----- */
   let bgmPicked = [], bgmFiles = [];
@@ -1507,13 +1530,7 @@ requireLogin($("gate"), async () => {
       $("b-done").hidden = false; $("b-open").hidden = true; $("b-publish").hidden = true;
       $("b-remote").href = "print.html?date=" + w.date;
       $("b-msg").textContent = "주보 PDF를 만드는 중입니다… (악보와 함께 4~6분)";
-      $("b-publish").onclick = () => busy($("b-publish"), async () => {
-        try {
-          const r = await callGas("publishBulletin", { date: w.date, isPraise: w.isPraise });
-          $("b-msg").innerHTML = `홈페이지 주보 폴더에 올렸습니다: <a href="${r.url}" target="_blank" rel="noopener">${r.name}</a> (홈페이지에는 몇 분 안에 보입니다)`;
-          $("b-publish").hidden = true;
-        } catch (e) { toast("올리기 실패: " + e.message, true); }
-      });
+      $("b-publish").onclick = publishHandler(w.date, w.isPraise);
       watchMedia(w.date, need, bulletinRev);
     } catch (e) {
       $("done-box").hidden = false; $("done-note").className = "notice err"; $("done-note").textContent = "확정 중 문제가 생겼습니다: " + e.message;
