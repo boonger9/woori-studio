@@ -13,6 +13,8 @@
   html, body { margin: 0; height: 100%; background: #0b1020; color: #e8ecf5; overflow: hidden; }
   .sg { height: 100%; display: grid; grid-template-rows: auto auto 1fr; gap: 12px; padding: 14px; box-sizing: border-box; }
   .sg-top { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  .sg-home { display: inline-flex; align-items: center; padding: 10px 16px; border-radius: 12px; background: #1d2742; color: #e8ecf5; font-size: 18px; font-weight: 700; text-decoration: none; border: 1px solid #2c3a5e; }
+  .sg-home:active { background: #2c3a5e; }
   .sg-clock { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; color: #9fb0d0; }
   .sg-timer { display: flex; align-items: baseline; gap: 14px; margin-left: auto; padding: 6px 18px; border-radius: 14px; background: #161e33; }
   .sg-timer b { font-size: 56px; font-variant-numeric: tabular-nums; line-height: 1.1; }
@@ -47,6 +49,7 @@
 <body>
 <div class="sg">
   <div class="sg-top">
+    <a class="sg-home" href="index.html" aria-label="예배 스튜디오 홈">← 홈</a>
     <div class="sg-clock" id="clock">--:--</div>
     <span class="pill sg-conn" id="conn">연결 확인 중</span>
     <div class="sg-timer idle" id="timer" title="설교 타이머 (발표자 화면·폰 리모컨에서 시작)"><b id="t-el">00:00</b><span id="t-rem">타이머 대기</span></div>
