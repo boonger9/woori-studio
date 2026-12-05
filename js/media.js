@@ -1,7 +1,7 @@
 // 이번 주 악보 PPT 그림 목록(manifest) 불러오기
 // 그림은 GitHub Actions가 배포할 때 비공개 저장소에서 그 주 곡만 변환해 media/ 폴더에 넣습니다.
 const KEY = "woori-studio:media-manifest";
-const EMPTY = { hymns: {}, responsive: {}, gospel: {}, hymnMeta: {}, lyrics: {}, missing: [] };
+const EMPTY = { hymns: {}, responsive: {}, gospel: {}, hymnMeta: {}, lyrics: {}, bgm: {}, missing: [] };
 
 export async function loadManifest() {
   try {

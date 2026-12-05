@@ -81,6 +81,32 @@
         "$other": {
           ".validate": false
         }
+      },
+      "bgm": {
+        ".read": true,
+        ".write": "auth != null && auth.token.email_verified == true && auth.token.email == 'boonger235@gmail.com'",
+        ".validate": "newData.hasChildren(['id','playing','vol','at'])",
+        "id": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "title": {
+          ".validate": "newData.isString() && newData.val().length <= 100"
+        },
+        "playing": {
+          ".validate": "newData.isBoolean()"
+        },
+        "vol": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "by": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     }
   }

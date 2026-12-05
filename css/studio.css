@@ -291,3 +291,14 @@ body.display .sl-external .ext-note { display: none; }
 .sl-lyric .ly-head { display: flex; justify-content: space-between; font-size: 34px; color: var(--sl-accent); letter-spacing: 0.06em; }
 .sl-lyric .ly-body { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
   font-weight: 700; line-height: 1.5; word-break: keep-all; overflow: hidden; text-shadow: var(--sl-shadow); }
+
+/* 배경음악 🎵 단추 (발표자·리모컨) */
+.bgm-ctl { display: grid; gap: 6px; padding: 8px 10px; border-radius: 12px; background: #161e31; color: #e8ecf5; }
+.bgm-ctl[hidden] { display: none; }
+.bgm-ctl .bgm-top, .bgm-ctl .bgm-row { display: flex; align-items: center; gap: 6px; }
+.bgm-ctl .bgm-ic { font-size: 20px; }
+.bgm-ctl .bgm-sel { flex: 1; min-width: 0; padding: 8px; border-radius: 8px; border: 1px solid #2c3a5e; background: #0f1628; color: #e8ecf5; font: inherit; font-size: 14px; }
+.bgm-ctl .btn { padding: 8px 12px; font-size: 14px; }
+.bgm-ctl .bgm-play { flex: 1; }
+.bgm-ctl .bgm-play.on { background: #7a4b00; border-color: #b07a1c; color: #fff; }
+.bgm-ctl .bgm-vol { min-width: 42px; text-align: center; font-variant-numeric: tabular-nums; font-size: 14px; }

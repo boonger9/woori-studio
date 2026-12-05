@@ -46,6 +46,7 @@
         <button class="btn" id="v-restart">⏮ 처음부터</button>
         <span class="v-time" id="v-time">0:00</span>
       </div>
+      <div class="bgm-ctl" id="bgm" hidden></div>
       <div class="pr-modes">
         <button class="btn" id="m-black">검은 화면 (B)</button>
         <button class="btn" id="m-logo">교회 로고 (L)</button>
@@ -79,6 +80,7 @@ import { createLive, clamp, keepAwake } from "./js/live.js";
 import { loadManifest } from "./js/media.js";
 import { videoControls, fmtTime } from "./js/video.js";
 import { watchStage, startTimer, setGoal, sendMessage, timerView, QUICK_MESSAGES, GOALS } from "./js/stage.js";
+import { mountBgmControls } from "./js/bgm.js";
 
 const manifest = await loadManifest(); // 이번 주 악보 PPT 그림 목록
 
@@ -95,7 +97,8 @@ requireLogin($("gate"), (user) => {
   const live = createLive({ canWrite: true, who: "presenter-" + Math.random().toString(36).slice(2, 7) });
   const drawCur = mountStage($("cur"));
   const drawNext = mountStage($("next"));
-  let slides = [], deckId = null, unwatch = null;
+  let slides = [], deckId = null, unwatch = null, deckBgm = [];
+  const bgmCtl = mountBgmControls($("bgm"), { tracks: () => deckBgm, now: () => live.now(), who: "presenter", onError: (m) => toast(m, true) });
 
   $("date").value = new URLSearchParams(location.search).get("deck") || nextSunday();
 
@@ -161,6 +164,7 @@ requireLogin($("gate"), (user) => {
     if (unwatch) unwatch();
     unwatch = watchDeck(id, (deck, src) => {
       slides = deck ? expandItems(deck.items, manifest) : [];
+      deckBgm = (deck && deck.bgm) || []; bgmCtl.render();
       const isSample = !!deck && /시험용 샘플|장수 제한 시험/.test(deck.title || "");
       $("make-sample").hidden = !!deck && !isSample;
       $("make-sample").textContent = deck ? "샘플 예배 새로 만들기" : "샘플 예배 만들기";

@@ -3,13 +3,13 @@
 // - 찬송·교독·설교 그림(media/*.webp)은 '저장본 먼저, 뒤에서 새로 받기' → 예배 중 빠르고, 끊겨도 나옴
 // - Firebase 프로그램·글꼴(다른 사이트)도 저장해 둠
 // - 로그인·데이터베이스·Apps Script·유튜브·드라이브 요청은 건드리지 않음
-const VERSION = "woori-sw-3";
+const VERSION = "woori-sw-4";
 const SHELL = [
   "./", "index.html", "presenter.html", "display.html", "remote.html", "stage.html", "overlay.html",
   "css/studio.css", "manifest.webmanifest",
   "assets/logo.png", "assets/icon-180.png", "assets/icon-192.png",
   "js/config.js", "js/firebase.js", "js/live.js", "js/deck.js", "js/render.js", "js/media.js",
-  "js/video.js", "js/stage.js", "js/fixed.js", "js/themes.js",
+  "js/video.js", "js/stage.js", "js/fixed.js", "js/themes.js", "js/bgm.js",
 ];
 
 self.addEventListener("install", (e) => {
@@ -57,6 +57,11 @@ self.addEventListener("fetch", (e) => {
   if (SKIP.test(url.href)) return;
   const same = url.origin === self.location.origin;
   if (same && /\/media\/.+\.webp$/.test(url.pathname)) { e.respondWith(cacheFirstRefresh(req)); return; }
+  if (same && /\/media\/bgm-/.test(url.pathname)) {   // 배경음악: 파일 이름이 곡마다 고정 → 한 번 받으면 저장본 (부분 요청은 그대로 통과)
+    if (req.headers.has("range")) return;
+    e.respondWith(caches.open(VERSION).then(async (c) => (await c.match(req)) || fetch(req).then((res) => { if (res.ok) c.put(req, res.clone()).catch(() => {}); return res; })));
+    return;
+  }
   if (same) { e.respondWith(networkFirst(req)); return; }
   if (/gstatic\.com\/firebasejs|cdn\.jsdelivr\.net|fonts\.(googleapis|gstatic)\.com/.test(url.href)) {
     e.respondWith(cacheFirstRefresh(req)); return;

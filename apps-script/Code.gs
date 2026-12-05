@@ -37,7 +37,7 @@ function doPost(e) {
       findManuscripts: findManuscripts_, getManuscript: getManuscript_,
       uploadBulletin: uploadBulletin_, publishBulletin: publishBulletin_, publishSermon: publishSermon_,
       listGospel: listGospel_, getGospelFile: getGospelFile_, getMediaFile: getGospelFile_,
-      listSermonArt: listSermonArt_, uploadSermonArt: uploadSermonArt_, listHeidelberg: listHeidelberg_, saveBulletinData: saveBulletinData_, getBulletinData: getBulletinData_,
+      listSermonArt: listSermonArt_, uploadSermonArt: uploadSermonArt_, listBgm: listBgm_, listHeidelberg: listHeidelberg_, saveBulletinData: saveBulletinData_, getBulletinData: getBulletinData_,
       createSchoolDoc: createSchoolDoc_, listScores: listScores_, uploadConti: uploadConti_,
       aiGenerate: aiGenerate_, updateWeekly: updateWeekly_, ping: () => ({ ok: true, now: new Date().toISOString() })
     };
@@ -123,6 +123,7 @@ function updateWeekly_({ weekly }) {
     responsive: (weekly.responsive || []).map(Number).filter(n => n >= 1 && n <= 137),
     gospel: (weekly.gospel || []).filter(g => g && /^[-_A-Za-z0-9]{10,}$/.test(g.id)).map(g => ({ id: g.id, title: String(g.title || '').slice(0, 80) })),
     art: (weekly.art || []).filter(g => g && /^[-_A-Za-z0-9]{10,}$/.test(g.id)).map(g => ({ id: g.id, title: String(g.title || '').slice(0, 80) })),
+    bgm: (weekly.bgm || []).filter(g => g && /^[-_A-Za-z0-9]{10,}$/.test(g.id)).map(g => ({ id: g.id, title: String(g.title || '').slice(0, 80) })),
     bulletin: /^\d{4}-\d{2}-\d{2}$/.test(weekly.bulletin || '') ? weekly.bulletin : undefined,
     bulletinRev: Number(weekly.bulletinRev) || undefined
   };
@@ -176,7 +177,13 @@ function listSermonArt_({ date }) {
 }
 
 /** 예배 스튜디오에서 바로 올린 그림·PPT·영상 → 설교그림/날짜 폴더에 저장 */
-function uploadSermonArt_({ date, name, mimeType, base64 }) {
+function uploadSermonArt_({ date, name, mimeType, base64, to }) {
+  if (to === 'bgm') {   // 배경음악 → 설교/BGM 폴더
+    if (!/^audio\//.test(mimeType || '') && !/\.(mp3|m4a|aac|wav|ogg)$/i.test(name || '')) throw new Error('음악 파일(mp3·m4a·wav)만 올릴 수 있습니다: ' + name);
+    const bf = bgmFolder_();
+    const b = bf.createFile(Utilities.newBlob(Utilities.base64Decode(base64), mimeType || 'audio/mpeg', String(name || 'bgm.mp3').replace(/[\\/]/g, '_')));
+    return { ok: true, file: { id: b.getId(), name: b.getName(), title: b.getName().replace(/\.[^.]+$/, ''), mimeType: b.getMimeType(), size: b.getSize() }, folderUrl: bf.getUrl() };
+  }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) throw new Error('날짜가 없습니다');
   if (!base64) throw new Error('파일 내용이 없습니다');
   const okType = /presentation|powerpoint|pdf|image\/|video\//.test(mimeType || '') || /\.(pptx?|pdf|jpe?g|png|webp|gif|mp4|m4v|mov|webm)$/i.test(name || '');
@@ -187,6 +194,24 @@ function uploadSermonArt_({ date, name, mimeType, base64 }) {
   const t = f.getMimeType();
   if (/^video\//.test(t)) { try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {} }
   return { ok: true, file: { id: f.getId(), name: f.getName(), title: f.getName().replace(/\.[^.]+$/, ''), mimeType: t, size: f.getSize() }, folderUrl: folder.getUrl() };
+}
+
+/** 배경음악 폴더: 설교그림 폴더와 같은 곳(설교)의 'BGM' 폴더 (없으면 만듦) */
+function bgmFolder_() {
+  const art = DriveApp.getFolderById(CONFIG.SERMON_ART_FOLDER_ID);
+  const ps = art.getParents(); const parent = ps.hasNext() ? ps.next() : art;
+  const it = parent.getFoldersByName('BGM');
+  return it.hasNext() ? it.next() : parent.createFolder('BGM');
+}
+function listBgm_() {
+  const folder = bgmFolder_(), out = [];
+  const files = folder.getFiles();
+  while (files.hasNext()) {
+    const f = files.next(), t = f.getMimeType(), n = f.getName();
+    if (/^audio\//.test(t) || /\.(mp3|m4a|aac|wav|ogg)$/i.test(n)) out.push({ id: f.getId(), name: n, title: n.replace(/\.[^.]+$/, ''), mimeType: t, size: f.getSize() });
+  }
+  out.sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }));
+  return { ok: true, folderUrl: folder.getUrl(), files: out };
 }
 
 /** 오후예배 하이델베르크 원고 폴더에서 가장 최근 원고 (예: "16주(2)-하이델베르크44문") */
@@ -214,8 +239,8 @@ function sermonArtFolder_(date) {
 /** 그림으로 바꿀 파일 하나를 base64로 돌려줌 (GitHub Actions가 사용). 찬양/악보ppt·설교그림 폴더 안 파일만 허용 */
 function getGospelFile_({ fileId }) {
   const f = DriveApp.getFileById(fileId);
-  if (!isInside_(f, CONFIG.GOSPEL_FOLDER_ID) && !isInside_(f, CONFIG.SERMON_ART_FOLDER_ID) && !isInside_(f, CONFIG.SCORE_FOLDER_ID))
-    throw new Error('찬양/악보ppt · 찬양/악보 · 설교그림 폴더 밖의 파일은 받을 수 없습니다');
+  if (!isInside_(f, CONFIG.GOSPEL_FOLDER_ID) && !isInside_(f, CONFIG.SERMON_ART_FOLDER_ID) && !isInside_(f, CONFIG.SCORE_FOLDER_ID) && !isInside_(f, bgmFolder_().getId()))
+    throw new Error('찬양/악보ppt · 찬양/악보 · 설교그림 · BGM 폴더 밖의 파일은 받을 수 없습니다');
   let blob = f.getBlob(), name = f.getName();
   if (f.getMimeType() === MimeType.GOOGLE_SLIDES) { blob = f.getAs(MimeType.PDF); name = name + '.pdf'; }
   const bytes = blob.getBytes();

@@ -25,8 +25,9 @@ import { watchDeck, expandItems } from "./js/deck.js";
 import { createLive, announceDisplay, keepAwake } from "./js/live.js";
 import { loadManifest } from "./js/media.js";
 import { createVideoPlayer } from "./js/video.js";
+import { createBgmPlayer, watchBgm } from "./js/bgm.js";
 
-const manifest = await loadManifest(); // 이번 주 악보 PPT 그림 목록
+let manifest = await loadManifest(); // 이번 주 악보 PPT 그림 목록
 
 const draw = mountStage(document.getElementById("screen"));
 const params = new URLSearchParams(location.search);
@@ -44,8 +45,19 @@ const player = createVideoPlayer({
   onSound: (blocked) => { vSound.hidden = !blocked; },
   onError: (msg) => { vErr.textContent = "⚠ " + msg; vErr.hidden = false; setTimeout(() => { vErr.hidden = true; }, 10000); },
 });
-vSound.onclick = () => player.unmute();
-document.addEventListener("click", () => { if (!vSound.hidden) player.unmute(); });
+// 배경음악 (발표자·리모컨의 🎵 단추로 서서히 켜고 끔)
+const bgm = createBgmPlayer({
+  srcOf: async (id) => {
+    if (!(manifest.bgm || {})[id]) manifest = await loadManifest();   // 확정 뒤 새로 만들어진 곡
+    const f = (manifest.bgm || {})[id];
+    return f ? "media/" + f : null;
+  },
+  onBlocked: (b) => { vSound.hidden = !b; if (b) vSound.textContent = "🔇 소리가 막혔습니다 — 여기를 한 번 누르세요"; },
+  onError: (msg) => { vErr.textContent = "⚠ " + msg; vErr.hidden = false; setTimeout(() => { vErr.hidden = true; }, 10000); },
+});
+watchBgm((st) => bgm.apply(st));
+vSound.onclick = () => { player.unmute(); bgm.unlock(); };
+document.addEventListener("click", () => { if (!vSound.hidden) { player.unmute(); bgm.unlock(); } });
 
 function render() {
   const s = live.state;
@@ -72,6 +84,7 @@ function useDeck(id) {
   unwatch = watchDeck(id, (deck) => {
     slides = deck ? expandItems(deck.items, manifest) : [];
     preloadSlides(slides);           // 이미지를 미리 모두 받아 둠
+    if (deck && deck.bgm) bgm.preload(deck.bgm.map((t) => t.id));   // 배경음악도 미리 받아 둠
     render();
   }, (err) => console.warn("덱 읽기 오류", err));
 }

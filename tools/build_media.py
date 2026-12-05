@@ -253,6 +253,33 @@ def build_gospel(weekly, media, manifest):
             print(f"::warning::{label} 실패: {e}")
 
 
+AUDIO_EXT = {"audio/mpeg": ".mp3", "audio/mp3": ".mp3", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a", "audio/aac": ".aac",
+             "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/ogg": ".ogg"}
+
+
+def build_bgm(weekly, media, manifest):
+    """weekly.json의 bgm(배경음악): [{id, title}] → media/bgm-<id>.<확장자> (그대로 복사)"""
+    manifest.setdefault("bgm", {})
+    for g in weekly.get("bgm", []):
+        fid, title = str(g.get("id", "")), g.get("title", "")
+        label = f"배경음악 {title or fid}"
+        if not re.fullmatch(r"[-_A-Za-z0-9]{10,}", fid):
+            manifest["missing"].append(label); continue
+        try:
+            data = fetch_gospel(fid)
+            ext = os.path.splitext(data.get("name", ""))[1].lower() or AUDIO_EXT.get(data.get("mimeType"), ".mp3")
+            if ext not in (".mp3", ".m4a", ".aac", ".wav", ".ogg"):
+                raise RuntimeError(f"음악 파일이 아닙니다: {data.get('name')}")
+            name = f"bgm-{fid}{ext}"
+            with open(os.path.join(media, name), "wb") as f:
+                f.write(base64.b64decode(data["base64"]))
+            manifest["bgm"][fid] = name
+            print(f"  [완료] {label} → {name}")
+        except Exception as e:
+            manifest["missing"].append(label)
+            print(f"::warning::{label} 실패: {e}")
+
+
 def main():
     if len(sys.argv) != 4:
         print(__doc__)
@@ -264,7 +291,7 @@ def main():
     os.makedirs(media, exist_ok=True)
 
     manifest = {"builtAt": datetime.now(timezone.utc).isoformat(), "dates": weekly.get("dates", []),
-                "hymns": {}, "responsive": {}, "gospel": {}, "hymnMeta": {}, "lyrics": {}, "missing": [], "noVerse": []}
+                "hymns": {}, "responsive": {}, "gospel": {}, "hymnMeta": {}, "lyrics": {}, "bgm": {}, "missing": [], "noVerse": []}
     jobs = [("hymns", "h", n) for n in dict.fromkeys(weekly.get("hymns", []))] + \
            [("responsive", "r", n) for n in dict.fromkeys(weekly.get("responsive", []))]
     for kind, letter, num in jobs:
@@ -296,6 +323,7 @@ def main():
             manifest["missing"].append(label)
 
     build_gospel(weekly, media, manifest)
+    build_bgm(weekly, media, manifest)
 
     with open(os.path.join(media, "manifest.json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=1)
