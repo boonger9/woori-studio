@@ -305,15 +305,22 @@ function manuscriptFlow_(body, date) {
   for (let i = 0; i < body.getNumChildren(); i++) walk(body.getChild(i));
 
   const folder = sermonArtFolder_(date);
+  // 원고를 고쳐 다시 불러와도, 그림이 그대로면 예전 파일을 그대로 씀 (파일 ID가 안 바뀌어야 슬라이드 목록이 유지됨)
+  const md5 = (bytes) => Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, bytes));
+  const oldFiles = [];
   const old = folder.getFiles();
-  while (old.hasNext()) { const f = old.next(); if (/^원고그림-/.test(f.getName())) f.setTrashed(true); }
+  while (old.hasNext()) { const f = old.next(); if (/^원고그림-/.test(f.getName())) oldFiles.push({ f: f, hash: md5(f.getBlob().getBytes()), used: false }); }
   const art = blobs.map((b, k) => {
     const type = b.getContentType() || 'image/png';
     const ext = /jpe?g/.test(type) ? '.jpg' : /gif/.test(type) ? '.gif' : '.png';
     const name = '원고그림-' + String(k + 1).padStart(2, '0') + ext;
+    const h = md5(b.getBytes());
+    const same = oldFiles.find((o) => !o.used && o.hash === h);
+    if (same) { same.used = true; if (same.f.getName() !== name) same.f.setName(name); return { n: k + 1, id: same.f.getId(), name: name }; }
     const f = folder.createFile(b.setName(name));
     return { n: k + 1, id: f.getId(), name: name };
   });
+  oldFiles.forEach((o) => { if (!o.used) o.f.setTrashed(true); });
   return { flow: lines.join('\n'), art: art, artFolderUrl: folder.getUrl() };
 }
 

@@ -58,6 +58,14 @@
   .ss-ins.hot::before { border-top-color: #1a6fd6; }
   .ss-ins.hot button { background: #1a6fd6; color: #fff; font-size: 13px; padding: 5px 12px; }
   .ss-list label.dragging { opacity: .3; }
+  .ss-ins button.paste { opacity: 1; background: #fff7e0; border-color: #e7c35a; color: #8a5a00; margin-left: 6px; }
+  .ss-clip { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 12px; border-radius: 10px; background: #fff7e0; border: 1px solid #e7c35a; font-size: 14px; }
+  .ss-clip button { border: 1px solid #e7c35a; background: #fff; border-radius: 8px; padding: 3px 10px; cursor: pointer; }
+  .ss-list .tag.new { background: #e6f6ea; color: #0b7a3b; }
+  .ss-list .tag.mine { background: #eef3ff; color: #1a4fb0; }
+  .ss-edit { display: grid; gap: 8px; padding: 10px; border: 2px solid #1a6fd6; border-radius: 10px; background: #f6f9ff; }
+  .ss-edit input, .ss-edit textarea { width: 100%; font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+  .ss-edit textarea { min-height: 110px; }
   .ss-list label[draggable="true"] { cursor: grab; }
   .ss-list label { display: grid; grid-template-columns: 22px 1fr auto auto; gap: 10px; align-items: start; padding: 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
   .ss-list label.off { opacity: .45; }
@@ -65,7 +73,7 @@
   .ss-list .pv { font-size: 13px; color: var(--muted); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .ss-list img { width: 96px; height: 60px; object-fit: cover; border-radius: 6px; background: #eef0f4; }
   .ss-list .warn { color: var(--danger); font-size: 13px; }
-  .ss-mv { display: grid; grid-template-columns: repeat(2, 34px); gap: 4px; align-content: start; }
+  .ss-mv { display: grid; grid-template-columns: repeat(4, 34px); gap: 4px; align-content: start; }
   .ss-mv button { width: 34px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; font-size: 13px; }
   .ss-mv button:disabled { opacity: .3; cursor: default; }
   .ss-mv button.del { color: var(--danger); border-color: #f3c4c6; }
@@ -148,6 +156,7 @@
       <p class="hint">설교 제목 다음에 <b>원고 순서대로</b> 나옵니다. 필요 없는 것은 체크를 끄세요.<br>
         "(고후1:3)찬송하리로다…"처럼 원고에 적은 구절은 적은 글 그대로, 문장 속에서 말한 구절은 개역개정 본문으로 띄웁니다.</p>
       <div class="row">
+        <button class="btn primary" id="ss-resync" title="원고를 고친 뒤 누르면, 내가 넣은 그림·영상·고친 화면은 그대로 두고 원고 구절만 새로 맞춥니다">🔄 고친 원고 반영</button>
         <button class="btn" id="ss-all">모두 켜기</button><button class="btn" id="ss-none">모두 끄기</button>
         <button class="btn primary" id="ss-upload">📎 그림·PPT 바로 올리기</button><input type="file" id="ss-file" multiple accept="image/*,.gif,.ppt,.pptx,.pdf,video/*" hidden>
         <button class="btn" id="ss-folder">＋ 내 PPT·그림 섞기</button>
@@ -155,12 +164,15 @@
         <button class="btn" id="ss-yt">＋ 유튜브 영상</button>
         <button class="btn" id="ss-ext">＋ 파워포인트로 직접 (애니메이션 PPT)</button><span id="ss-msg" class="hint"></span>
       </div>
-      <p class="hint" style="margin:0">내 PPT 쓰는 법: <b>다운로드 폴더의 파일을 아래 목록의 두 화면 사이로 끌어다 놓으면</b> 그 자리에 들어갑니다(그림·움직이는 GIF·PPT·PDF·영상). 폰에서는 화면 사이의 <b>＋ 여기에 넣기</b>를 누르세요. 이미 있는 화면도 끌어서 자리를 바꿀 수 있습니다. (드라이브 <b>설교그림/날짜</b> 폴더에 직접 넣었다면 [섞기])
+      <p class="hint" style="margin:0"><b>화면 손보기</b>: 📄 복사 · ✂ 잘라내기 → 넣을 사이의 <b>📋 여기에 붙여넣기</b> · ✏ 글 고치기 · ✕ 지우기.
+        <b>원고를 고쳤으면 [🔄 고친 원고 반영]</b>: 내가 넣은 그림·영상, 고친 화면, 끈 화면, 바꾼 순서는 그대로 두고 원고에 새로 생긴 구절만 🆕로 끼워 넣고 빠진 구절은 지웁니다.<br>
+        내 PPT 쓰는 법: <b>다운로드 폴더의 파일을 아래 목록의 두 화면 사이로 끌어다 놓으면</b> 그 자리에 들어갑니다(그림·움직이는 GIF·PPT·PDF·영상). 폰에서는 화면 사이의 <b>＋ 여기에 넣기</b>를 누르세요. 이미 있는 화면도 끌어서 자리를 바꿀 수 있습니다. (드라이브 <b>설교그림/날짜</b> 폴더에 직접 넣었다면 [섞기])
         <b>섞기</b>는 스튜디오가 만든 화면 뒤에 붙이고(▲▼로 원하는 자리로 옮김), <b>통째로 바꾸기</b>는 스튜디오 화면을 모두 끄고 내 PPT만 씁니다.
         PPT는 [확정하기] 때 장마다 그림으로 바뀌어 순서대로 나옵니다.<br>
         <b>영상</b>: 유튜브는 <b>[＋ 유튜브 영상]</b>에 주소를 붙여 넣고, 영상 파일(.mp4)은 같은 날짜 폴더에 넣은 뒤 [섞기]를 누르면 🎬로 들어옵니다.
         파일이 크면(100MB 이상) 교회 유튜브에 <b>'일부 공개'</b>로 올려 주소로 넣는 것이 가장 확실합니다.<br>
         <b>애니메이션·영상이 든 강의 PPT</b>는 [＋ 파워포인트로 직접]으로 자리만 넣어 두세요. 그 차례에 프로젝터에는 교회 로고가 나오고, 발표자 화면에 "F5로 시작 → Esc → [다음]" 안내가 뜹니다.</p>
+      <div class="ss-clip" id="ss-clip" hidden></div>
       <div class="ss-list" id="ss-list"></div>
     </div>
   </div>
@@ -565,7 +577,7 @@ requireLogin($("gate"), async () => {
       gospelPicked = w.gospel || []; gospelAfter = w.gospelAfter || null; renderGospel();
       const pm = w.afternoon || {}; $("pm-on").checked = pm.on !== false; v("pm-title", pm.title); pmSongs = [(pm.songs || [])[0] || null, (pm.songs || [])[1] || null];
       if (w.manuscript) { manuscriptInfo = w.manuscript; }
-      sermonSlides = w.sermonSlides || []; renderSermonSlides();
+      sermonSlides = w.sermonSlides || []; ssGone = new Set(w.sermonGone || []); renderSermonSlides();
       v("b-issue", w.issueNo || defaultIssueNo(d)); v("b-heid", w.heidelberg || defaultHeidelberg(d)); setTheme(w.bulletinTheme || "");
       toast("저장해 둔 이 주의 자료를 불러왔습니다.");
     } else {
@@ -576,7 +588,7 @@ requireLogin($("gate"), async () => {
       $("pm-on").checked = true; v("pm-title", ""); pmSongs = [null, null];
       const np = nextPrayer(prevs);
       if (np) { $("prayer").value = np; $("prayer-note").textContent = `주보 기도순서에 따라 넣었습니다 (지난주 다음 순서). 상황에 맞게 고치세요.`; }
-      sermonSlides = []; renderSermonSlides();
+      sermonSlides = []; ssGone = new Set(); renderSermonSlides();
       $("kid-ready").checked = false; applyElder();
       $("elder-notes").value = ""; schoolDoc = null; showSchoolDoc();
       contiDoc = null; $("conti-msg").textContent = "";
@@ -632,15 +644,71 @@ requireLogin($("gate"), async () => {
       if (head.passage && head.passage !== $("passage").value.trim()) { $("passage").value = head.passage; filled.push("본문"); }
       $("head-note").textContent = filled.length ? `✔ 원고에서 설교 ${filled.join("·")}을 채웠습니다 (필요하면 고치세요)` : "";
       // 설교 중 화면: 원고 순서대로 구절·그림 찾기
-      sermonSlides = await fillVerseText(findSermonSlides(r.flow || r.text, { passage: $("passage").value, art: r.art || [] }));
+      const fresh = await fillVerseText(findSermonSlides(r.flow || r.text, { passage: $("passage").value, art: r.art || [] }));
+      let note = "";
+      if (sermonSlides.length) {   // 이미 목록이 있으면: 내가 넣은 것·고친 것·끈 것은 그대로 두고 원고 부분만 새로 맞춤
+        const m = mergeSlides(sermonSlides, fresh);
+        sermonSlides = m.list;
+        note = `🔄 고친 원고를 반영했습니다 — 새로 생긴 화면 ${m.added}개(🆕 표시), 원고에서 빠진 화면 ${m.removed}개 지움, 내가 넣거나 고친 화면 ${m.kept}개는 그대로. `;
+      } else sermonSlides = fresh;
+      ssClip = null; ssEdit = null;
       renderSermonSlides();
       const pics = (r.art || []).length;
-      $("ss-msg").textContent = r.version === 2
+      $("ss-msg").textContent = note + (r.version === 2
         ? (pics ? `원고 그림 ${pics}장을 설교그림 폴더에 저장했습니다.` : "원고에 그림은 없습니다.")
-        : "원고 그림까지 가져오려면 Apps Script를 새 버전으로 바꿔 주세요 (지금은 구절만).";
-      toast("원고를 불러왔습니다. 설교 중 화면 목록을 확인하고, 3번 [AI 추천 받기]를 누르세요.");
+        : "원고 그림까지 가져오려면 Apps Script를 새 버전으로 바꿔 주세요 (지금은 구절만).");
+      toast(note ? "고친 원고를 반영했습니다. 🆕 표시를 확인하세요." : "원고를 불러왔습니다. 설교 중 화면 목록을 확인하고, 3번 [AI 추천 받기]를 누르세요.");
     }
   }
+
+  /* ----- 원고를 고친 뒤 다시 반영: 내가 넣은 것·고친 것·끈 것은 지키고, 원고 구절·그림만 새로 맞춤 ----- */
+  function slideKey(x) {
+    if (x.kind === "verse") return "v:" + x.ref + "|" + (x.quote || "");
+    if (x.kind === "art") return "a:" + x.id;
+    return null;
+  }
+  const isKept = (x) => x.mine || x.edited || x.copied;
+  let ssGone = new Set();   // 목록에서 지운 원고 화면 (다시 반영해도 되살리지 않음)
+  /**
+   * 지금 목록의 순서를 바탕으로 원고 변경만 반영:
+   * 원고에 그대로 있는 화면 → 새 글로 바꿔 제자리 유지(끈 것도 그대로) / 원고에서 빠진 화면 → 지움
+   * 내가 넣은 것·고친 것·복사한 것 → 그대로 / 원고에 새로 생긴 화면 → 원고에서 바로 앞 화면 뒤에 🆕로 끼움
+   */
+  function mergeSlides(old, fresh) {
+    const queue = new Map();
+    fresh.forEach((f) => { const k = slideKey(f); if (!queue.has(k)) queue.set(k, []); queue.get(k).push(f); });
+    const take = (k) => { const q = queue.get(k); return q && q.length ? q.shift() : null; };
+    const used = new Set(), out = [], stand = new Map();   // stand: 고친 화면이 대신 서 있는 원고 화면
+    let removed = 0, kept = 0;
+    for (const x of old) {
+      delete x.isNew;
+      if (isKept(x)) { out.push(x); kept++; if (x.origKey) { const f = take(x.origKey); if (f) { used.add(f); stand.set(f, x); } } continue; }
+      const f = take(slideKey(x));
+      if (f) { f.on = x.on; used.add(f); out.push(f); } else removed++;
+    }
+    let added = 0;
+    fresh.forEach((f, i) => {
+      if (used.has(f)) return;
+      if (ssGone.has(slideKey(f))) return;           // 목사님이 지운 화면
+      let at = 0;                                     // 원고에서 바로 앞에 있는 화면 뒤에
+      for (let j = i - 1; j >= 0; j--) { const p = out.indexOf(stand.get(fresh[j]) || fresh[j]); if (p >= 0) { at = p + 1; break; } }
+      if (at === 0) { const firstFresh = out.findIndex((y) => fresh.includes(y) || [...stand.values()].includes(y)); at = firstFresh >= 0 ? firstFresh : out.length; }
+      while (at < out.length && out[at].isNew) at++;  // 새로 생긴 것끼리는 원고 순서대로
+      f.isNew = true; out.splice(at, 0, f); used.add(f); added++;
+    });
+    return { list: out, added, removed, kept };
+  }
+  $("ss-resync").onclick = () => busy($("ss-resync"), async () => {
+    try {
+      if (!$("tab-row").dataset.file) {
+        if (manuscriptInfo?.fileId) {   // 저장해 둔 주: 지난번 원고·탭 그대로
+          $("tab-row").dataset.file = JSON.stringify({ id: manuscriptInfo.fileId, title: manuscriptInfo.title });
+          $("tab").innerHTML = `<option>${esc(manuscriptInfo.tab)}</option>`; $("tab").value = manuscriptInfo.tab;
+        } else if (!(await findManuscripts())) throw new Error("이 날짜의 원고를 찾지 못했습니다.");
+      }
+      await loadManuscriptTab();
+    } catch (e) { toast(e.message, true); }
+  });
 
   /** AI 추천 전에 원고가 화면에 없으면 스스로 불러옴 (목사님이 따로 복사·불러오기 안 해도 됨) */
   async function ensureManuscript() {
@@ -667,29 +735,92 @@ requireLogin($("gate"), async () => {
     $("ss-wrap").hidden = false;
     const on = sermonSlides.filter((x) => x.on).length;
     $("ss-count").textContent = `${on} / ${sermonSlides.length}`;
-    const ins = (k) => `<div class="ss-ins" data-at="${k}"><button type="button" data-ins="${k}" title="이 자리에 그림·PPT 넣기">＋ 여기에 넣기</button></div>`;
-    $("ss-list").innerHTML = ins(0) + sermonSlides.map((x, i) => (x.kind === "external"
+    const ins = (k) => `<div class="ss-ins" data-at="${k}"><button type="button" data-ins="${k}" title="이 자리에 그림·PPT 넣기">＋ 여기에 넣기</button>${ssClip ? `<button type="button" class="paste" data-paste="${k}" title="복사한 화면을 이 자리에">📋 여기에 붙여넣기</button>` : ""}</div>`;
+    const tags = (x) => (x.isNew ? ` <span class="tag new">🆕 원고에 새로 생김</span>` : "") + (x.edited ? ` <span class="tag mine">✏ 고침</span>` : "") + (x.mine && !x.edited ? ` <span class="tag mine">내가 넣음</span>` : "");
+    renderClip();
+    $("ss-list").innerHTML = ins(0) + sermonSlides.map((x, i) => (i === ssEdit ? editRow(x, i) : x.kind === "external"
       ? `<label class="${x.on ? "" : "off"}"><input type="checkbox" data-i="${i}" ${x.on ? "checked" : ""}>
-          <span><b>🖥 ${esc(x.label)}</b> <span class="tag">파워포인트로 직접</span><div class="pv">이 차례에 프로젝터는 교회 로고 → 예배당 PC에서 파워포인트 F5</div></span><span></span>${mv(i)}</label>`
+          <span><b>🖥 ${esc(x.label)}</b> <span class="tag">파워포인트로 직접</span>${tags(x)}<div class="pv">이 차례에 프로젝터는 교회 로고 → 예배당 PC에서 파워포인트 F5</div></span><span></span>${mv(i)}</label>`
       : x.kind === "video"
       ? `<label class="${x.on ? "" : "off"}"><input type="checkbox" data-i="${i}" ${x.on ? "checked" : ""}>
-          <span><b>🎬 ${esc(x.label)}</b> <span class="tag">${x.yt ? "유튜브" : "영상 파일"}</span><div class="pv">${esc(x.yt ? "youtu.be/" + x.yt + (x.start ? ` (${x.start}초부터)` : "") : x.name || "")}</div>${x.big ? `<div class="warn">⚠ 100MB가 넘는 큰 파일입니다. 끊길 수 있으니 유튜브 '일부 공개'로 올려 주소로 넣는 것을 권합니다.</div>` : ""}</span>
+          <span><b>🎬 ${esc(x.label)}</b> <span class="tag">${x.yt ? "유튜브" : "영상 파일"}</span>${tags(x)}<div class="pv">${esc(x.yt ? "youtu.be/" + x.yt + (x.start ? ` (${x.start}초부터)` : "") : x.name || "")}</div>${x.big ? `<div class="warn">⚠ 100MB가 넘는 큰 파일입니다. 끊길 수 있으니 유튜브 '일부 공개'로 올려 주소로 넣는 것을 권합니다.</div>` : ""}</span>
           <img src="${x.yt ? `https://i.ytimg.com/vi/${encodeURIComponent(x.yt)}/default.jpg` : `https://drive.google.com/thumbnail?id=${encodeURIComponent(x.id)}&sz=w200`}" referrerpolicy="no-referrer" alt="" onerror="this.style.visibility='hidden'">${mv(i)}</label>`
       : x.kind === "art"
       ? `<label class="${x.on ? "" : "off"}"><input type="checkbox" data-i="${i}" ${x.on ? "checked" : ""}>
-          <span><b>🖼 ${esc(x.label)}</b><div class="pv">${esc(x.name || "")}</div></span>
+          <span><b>🖼 ${esc(x.label)}</b>${tags(x)}<div class="pv">${esc(x.name || "")}</div></span>
           <img src="https://drive.google.com/thumbnail?id=${encodeURIComponent(x.id)}&sz=w200" referrerpolicy="no-referrer" alt="" onerror="this.style.visibility='hidden'">${mv(i)}</label>`
       : `<label class="${x.on ? "" : "off"}"><input type="checkbox" data-i="${i}" ${x.on ? "checked" : ""}>
-          <span><b>📖 ${esc(x.ref)}</b> <span class="tag${x.source === "원고" ? " ok" : ""}">${esc(x.source || "")}</span>
+          <span><b>📖 ${esc(x.ref)}</b> <span class="tag${x.source === "원고" ? " ok" : ""}">${esc(x.source || "")}</span>${tags(x)}
           <div class="pv">${esc(x.text || "")}</div>${x.warn ? `<div class="warn">⚠ ${esc(x.warn)}</div>` : ""}</span><span></span>${mv(i)}</label>`)
       .replace("<label ", `<label draggable="true" data-row="${i}" `) + ins(i + 1)).join("");
   }
-  const rowEl = (j) => $("ss-list").querySelector(`label[data-row="${j}"]`);
+  const rowEl = (j) => $("ss-list").querySelector(`[data-row="${j}"]`);
+  /* 복사·잘라내기·붙여넣기 · 고치기 */
+  let ssClip = null, ssEdit = null;   // ssClip: { items:[…], cut:bool }
+  const clipName = (x) => x.kind === "verse" ? x.ref : x.label || x.name || "화면";
+  function renderClip() {
+    const c = $("ss-clip"); if (!c) return;
+    c.hidden = !ssClip;
+    if (ssClip) c.innerHTML = `📋 <b>${esc(clipName(ssClip.items[0]))}</b>을(를) ${ssClip.cut ? "잘라 두었습니다" : "복사했습니다"} → 넣을 자리 사이의 <b>📋 여기에 붙여넣기</b>를 누르세요 <button type="button" id="ss-clip-x">${ssClip.cut ? "잘라내기 취소(제자리로)" : "비우기"}</button>`;
+  }
+  $("ss-clip").addEventListener("click", (e) => {
+    if (e.target.id !== "ss-clip-x" || !ssClip) return;
+    if (ssClip.cut) sermonSlides.splice(Math.min(ssClip.from, sermonSlides.length), 0, ...ssClip.items);   // 잘라낸 것 제자리로
+    ssClip = null; renderSermonSlides();
+  });
+  const editRow = (x, i) => x.kind === "verse"
+    ? `<div class="ss-edit" data-row="${i}"><b>✏ ${i + 1}번 화면 고치기</b>
+        <label class="f">구절 (화면 제목) <input type="text" id="ed-ref" value="${esc(x.ref)}"></label>
+        <label class="f">화면에 띄울 글 <textarea id="ed-text">${esc(x.text || "")}</textarea></label>
+        <div class="row"><button type="button" class="btn primary" data-edsave="${i}">저장</button><button type="button" class="btn" data-edcancel="1">취소</button></div></div>`
+    : `<div class="ss-edit" data-row="${i}"><b>✏ ${i + 1}번 화면 이름 고치기</b>
+        <label class="f">목록·발표자 화면에 보일 이름 <input type="text" id="ed-ref" value="${esc(x.label || "")}"></label>
+        <div class="row"><button type="button" class="btn primary" data-edsave="${i}">저장</button><button type="button" class="btn" data-edcancel="1">취소</button></div></div>`;
+  const cloneSlide = (x) => { const y = JSON.parse(JSON.stringify(x)); delete y.isNew; if (y.kind === "external" || y.yt) y.id = (y.yt ? "yt-" + y.yt : "ext") + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); return y; };
   // 순서 옮기기 버튼 (▲ 위로 · ▼ 아래로)
   const mv = (i) => `<span class="ss-mv"><button type="button" class="to" data-to="${i}" title="몇 번째 자리로 옮길지 적기">${i + 1}번</button><button type="button" data-mv="-1" data-i="${i}" title="위로" ${i === 0 ? "disabled" : ""}>▲</button>
     <button type="button" data-mv="1" data-i="${i}" title="아래로" ${i === sermonSlides.length - 1 ? "disabled" : ""}>▼</button>
-    <button type="button" class="del" data-del="${i}" title="목록에서 지우기">✕</button></span>`;
+    <button type="button" class="del" data-del="${i}" title="목록에서 지우기">✕</button>
+    <button type="button" data-copy="${i}" title="복사 (같은 화면을 다른 자리에 하나 더)">📄</button><button type="button" data-cut="${i}" title="잘라내기 (다른 자리로 옮기기)">✂</button><button type="button" data-edit="${i}" title="글·이름 고치기">✏</button></span>`;
   $("ss-list").addEventListener("click", (e) => {
+    const B = (a) => e.target.closest(`button[${a}]`);
+    let cb;
+    if ((cb = B("data-copy")) || (cb = B("data-cut"))) {
+      const b = cb;
+      e.preventDefault(); e.stopPropagation();
+      const i = +(b.dataset.copy ?? b.dataset.cut), cut = b.dataset.cut != null;
+      if (ssClip?.cut) sermonSlides.splice(Math.min(ssClip.from, sermonSlides.length), 0, ...ssClip.items);   // 앞서 잘라 둔 것은 제자리로
+      ssClip = { items: [sermonSlides[i]], cut, from: i };
+      if (cut) sermonSlides.splice(i, 1);
+      ssEdit = null; renderSermonSlides();
+      $("ss-clip").scrollIntoView({ block: "nearest", behavior: "smooth" });
+      return;
+    }
+    if ((cb = B("data-paste"))) { const b = cb;
+      e.preventDefault(); e.stopPropagation();
+      const at = Math.min(+b.dataset.paste, sermonSlides.length);
+      const items = ssClip.cut ? ssClip.items : ssClip.items.map((x) => ({ ...cloneSlide(x), mine: true, copied: true }));
+      sermonSlides.splice(at, 0, ...items);
+      $("ss-msg").textContent = `${at + 1}번 자리에 ${ssClip.cut ? "옮겼습니다" : "붙여 넣었습니다 (복사한 것은 계속 붙여 넣을 수 있습니다)"}.`;
+      if (ssClip.cut) ssClip = null;
+      renderSermonSlides(); rowEl(at)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      return;
+    }
+    if ((cb = B("data-edit"))) { const b = cb; e.preventDefault(); e.stopPropagation(); ssEdit = +b.dataset.edit; renderSermonSlides(); $("ed-ref")?.focus(); return; }
+    if ((cb = B("data-edcancel"))) { const b = cb; e.preventDefault(); ssEdit = null; renderSermonSlides(); return; }
+    if ((cb = B("data-edsave"))) { const b = cb;
+      e.preventDefault();
+      const i = +b.dataset.edsave, x = sermonSlides[i];
+      if (x.kind === "verse") {
+        const ref = $("ed-ref").value.trim(), text = $("ed-text").value.trim();
+        if (ref !== x.ref || text !== (x.text || "")) {
+          if (!x.edited && !x.mine) x.origKey = slideKey(x);   // 원고를 다시 반영해도 이 고친 화면이 원래 자리를 지킴
+          Object.assign(x, { ref, text, edited: true }); delete x.warn;
+        }
+      } else { x.label = $("ed-ref").value.trim() || x.label; x.edited = true; if (!x.mine && !x.origKey) x.origKey = slideKey({ ...x, label: x.label }); }
+      ssEdit = null; renderSermonSlides();
+      return;
+    }
     const ib = e.target.closest("button[data-ins]");
     if (ib) { e.preventDefault(); e.stopPropagation(); insertAt = +ib.dataset.ins; $("ss-file").click(); return; }
     const t = e.target.closest("button[data-to]");
@@ -710,6 +841,7 @@ requireLogin($("gate"), async () => {
       const i = +d.dataset.del, x = sermonSlides[i];
       if (!x) return;
       if (!x.mine && !confirm(`'${x.ref || x.label || "이 화면"}'을 목록에서 지울까요?\n(체크만 끄면 지우지 않고 숨길 수 있습니다)`)) return;
+      if (!isKept(x)) ssGone.add(slideKey(x));   // 고친 원고를 다시 반영해도 되살리지 않음
       sermonSlides.splice(i, 1); renderSermonSlides();
       $("ss-msg").textContent = `'${x.label || x.ref || "화면"}'을 지웠습니다.`;
       return;
@@ -1100,7 +1232,7 @@ requireLogin($("gate"), async () => {
       prayer: $("prayer").value.trim(), notices: $("notices").value.trim(),
       gospel: $("is-praise").checked ? gospelPicked.map(freshSong) : [],
       gospelAfter: $("is-praise").checked ? freshSong(gospelAfter) : null,
-      sermonSlides, manuscript: manuscriptInfo, updatedAt: Date.now(),
+      sermonSlides: sermonSlides.map(({ isNew, ...x }) => x), sermonGone: [...ssGone].slice(-200), manuscript: manuscriptInfo, updatedAt: Date.now(),
       bulletinTheme: themeValue(), issueNo: num("b-issue"), heidelberg: num("b-heid"),
       pinned: [...pinned], pinV: 2, contiDoc,
       afternoon: { on: $("pm-on").checked, title: $("pm-title").value.trim(), songs: pmSongs.filter(Boolean).map(freshSong) },
