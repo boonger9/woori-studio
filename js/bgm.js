@@ -73,16 +73,29 @@ export function stopBgmForVideo(now, who) {
 
 /* ---------- BGM 곡 목록 (확정하지 않아도 발표자·리모컨에서 바로 고름) : Firestore config/bgm ---------- */
 export const driveAudioUrl = (id) => `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`;
+/** fn(목록, 숨긴 id 목록) */
 export function watchLibrary(fn) {
-  return onSnapshot(doc(db, "config", "bgm"), (s) => fn((s.exists() && s.data().tracks) || []), () => fn([]));
+  return onSnapshot(doc(db, "config", "bgm"), (s) => { const d = (s.exists() && s.data()) || {}; fn(d.tracks || [], d.hidden || []); }, () => fn([], []));
+}
+export async function getLibrary() {
+  const d = (await getDoc(doc(db, "config", "bgm"))).data() || {};
+  return { tracks: d.tracks || [], hidden: d.hidden || [] };
+}
+/** 목록에서 빼기 (드라이브 파일은 지우지 않음 · 다시 불러와도 안 나오게 숨김 목록에 둠) */
+export async function removeFromLibrary(id) {
+  const ref0 = doc(db, "config", "bgm");
+  const d = (await getDoc(ref0)).data() || {};
+  const hidden = [...new Set([...(d.hidden || []), id])].slice(-300);
+  await setDoc(ref0, { tracks: (d.tracks || []).filter((t) => t.id !== id), hidden, updatedAt: Date.now() });
 }
 /** 곡 넣기·고치기 (같은 id는 새 것으로) */
 export async function addToLibrary(items) {
   const ref0 = doc(db, "config", "bgm");
-  const cur = ((await getDoc(ref0)).data() || {}).tracks || [];
-  const map = new Map(cur.map((t) => [t.id, t]));
-  for (const t of items) if (t && t.id) map.set(t.id, { ...(map.get(t.id) || {}), id: t.id, title: String(t.title || "배경음악").slice(0, 80), ...(t.dur ? { dur: Math.round(t.dur) } : {}) });
-  await setDoc(ref0, { tracks: [...map.values()].slice(-100), updatedAt: Date.now() });
+  const d = (await getDoc(ref0)).data() || {};
+  const hidden = new Set(d.hidden || []);
+  const map = new Map((d.tracks || []).map((t) => [t.id, t]));
+  for (const t of items) if (t && t.id) { map.set(t.id, { ...(map.get(t.id) || {}), id: t.id, title: String(t.title || "배경음악").slice(0, 80), ...(t.dur ? { dur: Math.round(t.dur) } : {}) }); hidden.delete(t.id); }
+  await setDoc(ref0, { tracks: [...map.values()].slice(-100), hidden: [...hidden], updatedAt: Date.now() });
 }
 /** 유튜브 영상의 제목·길이 (화면 밖 작은 재생기로, 소리 없이) */
 export async function ytInfo(v) {
@@ -277,8 +290,8 @@ export function mountBgmControls(el, { tracks, now, who, srcOf = () => null, onE
   let st = null, dragging = false, volDrag = false, volTimer = null;
   const durs = new Map();   // 곡 id → 길이(초)
   const send = (patch) => setBgm(patch, now(), who).catch((e) => onError(e && e.message ? e.message : "배경음악 단추가 전달되지 않았습니다"));
-  let lib = [];   // 확정 없이 넣은 곡들 (config/bgm)
-  const list = () => { const a = tracks() || []; return [...a, ...lib.filter((t) => !a.some((x) => x.id === t.id))]; };
+  let lib = [], hid = new Set();   // 확정 없이 넣은 곡들 (config/bgm) · 주간 준비에서 뺀 곡
+  const list = () => { const a = (tracks() || []).filter((t) => !hid.has(t.id) || (st && st.id === t.id)); return [...a, ...lib.filter((t) => !a.some((x) => x.id === t.id))]; };
   const selId = () => q(".bgm-sel").value;
   const curTrack = () => list().find((t) => t.id === selId()) || list()[0];
   const durOf = (id) => durs.get(id) || (list().find((t) => t.id === id) || {}).dur || 0;
@@ -366,7 +379,7 @@ export function mountBgmControls(el, { tracks, now, who, srcOf = () => null, onE
   };
 
   watchBgm((s) => { st = s; render(); });
-  watchLibrary((l) => { lib = l; render(); });
+  watchLibrary((l, h) => { lib = l; hid = new Set(h); render(); });
   render();
   return { render };
 }

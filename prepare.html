@@ -80,6 +80,8 @@
   .bgm-pick label { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
   .bgm-pick label.on { border-color: #b07a1c; background: #fff8ea; }
   .bgm-pick label span { flex: 1; } .bgm-pick a { font-size: 13px; }
+  .bgm-pick .bgm-del { border: 1px solid #f1c4c4; background: #fff; color: #c0262d; border-radius: 8px; padding: 2px 9px; cursor: pointer; font-size: 14px; }
+  .bgm-pick .bgm-del:hover { background: #fdecec; }
   .th-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
   .th-card { display: grid; gap: 4px; padding: 6px; border: 2px solid var(--line); border-radius: 12px; background: #fff; cursor: pointer; text-align: left; font: inherit; }
   .th-card.on { border-color: #1a6fd6; box-shadow: 0 0 0 3px #cfe0fb; }
@@ -398,7 +400,7 @@ import { expandItems } from "./js/deck.js";
 import { sermonItems } from "./js/sermon.js";
 import { SLIDE_THEMES, resolveSlideTheme, applySlideTheme } from "./js/themes.js";
 import { VIDEO_SPOTS } from "./js/worship.js";
-import { addToLibrary, ytInfo } from "./js/bgm.js";
+import { addToLibrary, removeFromLibrary, getLibrary, ytInfo } from "./js/bgm.js";
 
 const $ = (id) => document.getElementById(id);
 let manuscriptInfo = null, maskMap = [], gospelSongs = [], gospelPicked = [], gospelAfter = null, sermonSlides = [], schoolDoc = null, pmSongs = [null, null], scoresCache = null, contiDoc = null;
@@ -964,9 +966,21 @@ requireLogin($("gate"), async () => {
       const on = bgmPicked.some((p) => p.id === f.id);
       const yv = /^yt-/.test(f.id) ? f.id.slice(3) : "";
       return `<label class="${on ? "on" : ""}"><input type="checkbox" data-bgm="${esc(f.id)}" ${on ? "checked" : ""}><span>${yv ? "▶ 유튜브 · " : "🎵 "}${esc(f.title)}${f.dur ? ` <small class="hint">(${Math.floor(f.dur / 60)}:${String(Math.floor(f.dur % 60)).padStart(2, "0")})</small>` : ""}</span>
-        <a href="${yv ? `https://youtu.be/${encodeURIComponent(yv)}` : `https://drive.google.com/file/d/${encodeURIComponent(f.id)}/view`}" target="_blank" rel="noopener">▶ 들어보기</a></label>`;
+        <a href="${yv ? `https://youtu.be/${encodeURIComponent(yv)}` : `https://drive.google.com/file/d/${encodeURIComponent(f.id)}/view`}" target="_blank" rel="noopener">▶ 들어보기</a>
+        <button type="button" class="bgm-del" data-bgmdel="${esc(f.id)}" title="목록에서 빼기">✕</button></label>`;
     }).join("") : `<p class="hint" style="margin:0">아직 고른 곡이 없습니다. [BGM 목록 불러오기]나 [📎 음악 올리기]를 눌러 주세요.</p>`;
   }
+  $("bgm-list").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-bgmdel]"); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const id = b.dataset.bgmdel, f = [...bgmFiles, ...bgmPicked].find((x) => x.id === id) || { title: "이 곡" };
+    const yt = /^yt-/.test(id);
+    if (!confirm(`'${f.title}'을(를) 배경음악 목록에서 뺄까요?\n발표자·리모컨 목록에서도 사라집니다.${yt ? "" : "\n(드라이브 BGM 폴더의 파일은 지우지 않습니다. 파일까지 지우려면 폴더에서 직접 지우세요.)"}`)) return;
+    bgmFiles = bgmFiles.filter((x) => x.id !== id); bgmPicked = bgmPicked.filter((x) => x.id !== id);
+    renderBgm();
+    try { await removeFromLibrary(id); $("bgm-msg").textContent = `✔ 목록에서 뺐습니다: ${f.title}  (이번 주 확정본에서도 빼려면 [확정하기])`; }
+    catch (err) { $("bgm-msg").textContent = "⚠ 목록에서 빼지 못했습니다: " + err.message; }
+  });
   $("bgm-list").addEventListener("change", (e) => {
     const id = e.target.dataset.bgm; if (!id) return;
     const f = [...bgmFiles, ...bgmPicked].find((x) => x.id === id);
@@ -976,8 +990,12 @@ requireLogin($("gate"), async () => {
   async function loadBgm(quiet) {
     try {
       const r = await callGas("listBgm");
-      bgmFiles = r.files.map((f) => ({ id: f.id, title: f.title }));
-      addToLibrary(bgmFiles).catch(() => {});   // 발표자·리모컨에서 확정 없이 바로 고를 수 있게
+      const lib = await getLibrary().catch(() => ({ tracks: [], hidden: [] }));
+      const hidden = new Set(lib.hidden);
+      // 폴더의 음악 파일 (뺀 곡은 빼고) + 전에 넣어 둔 유튜브 곡
+      bgmFiles = [...r.files.filter((f) => !hidden.has(f.id)).map((f) => ({ id: f.id, title: f.title })),
+        ...lib.tracks.filter((t) => /^yt-/.test(t.id) && !hidden.has(t.id))];
+      addToLibrary(bgmFiles.filter((t) => !/^yt-/.test(t.id))).catch(() => {});   // 발표자·리모컨에서 확정 없이 바로 고를 수 있게
       $("bgm-msg").innerHTML = (bgmFiles.length ? `BGM 폴더에 ${bgmFiles.length}곡` : "BGM 폴더가 비어 있습니다. [📎 음악 올리기]로 넣어 주세요.") + ` <a href="${esc(r.folderUrl)}" target="_blank" rel="noopener">폴더 열기</a>`;
       renderBgm();
     } catch (e) {
