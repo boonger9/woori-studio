@@ -636,6 +636,7 @@ requireLogin($("gate"), async () => {
     await loadWeek(d);
   }
   $("date").onchange = onDate;
+  $("date").addEventListener("click", () => { try { $("date").showPicker(); } catch (e) {} });   // 날짜 칸을 누르면 달력이 바로 열림
   function applyPraise() {
     const on = $("is-praise").checked;
     $("gospel-box").hidden = !on;

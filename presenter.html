@@ -313,8 +313,16 @@ requireLogin($("gate"), (user) => {
   // 날짜를 바꾸면 잠깐(1.5초) 기다렸다가 불러옴 — 숫자를 하나씩 쳐서 고칠 때 중간 날짜로 바로 넘어가지 않게. Enter면 바로
   let dateT = null;
   const loadIfChanged = () => { clearTimeout(dateT); dateT = null; const v = $("date").value; if (/^20\d\d-\d\d-\d\d$/.test(v) && v !== deckId) $("load").click(); };
-  $("date").addEventListener("change", () => { clearTimeout(dateT); dateT = setTimeout(loadIfChanged, 1500); });
-  $("date").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadIfChanged(); } });
+  // 날짜 칸을 누르면 달력이 바로 열리고, 달력에서 날짜를 누르면 곧바로 불러옴
+  // (키보드로 숫자를 칠 때만 1.5초 기다림 — 중간 날짜로 넘어가지 않게)
+  let lastKey = 0;
+  $("date").addEventListener("click", () => { try { $("date").showPicker(); } catch (e) {} });
+  $("date").addEventListener("change", () => {
+    clearTimeout(dateT);
+    if (Date.now() - lastKey > 400) loadIfChanged();          // 달력에서 고름
+    else dateT = setTimeout(loadIfChanged, 1500);             // 숫자를 치는 중
+  });
+  $("date").addEventListener("keydown", (e) => { lastKey = Date.now(); if (e.key === "Enter") { e.preventDefault(); loadIfChanged(); } });
   $("prev").onclick = () => step(-1);
   $("nextbtn").onclick = () => step(1);
   $("m-black").onclick = () => toggle("black");
