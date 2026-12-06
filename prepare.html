@@ -16,6 +16,39 @@
     .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
   }
   .box { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: grid; gap: 12px; }
+  /* 할 일판 (왼쪽 칸 목록 + 오른쪽 고른 칸) */
+  body.dash .prep { max-width: 1500px; }
+  .dash-wrap { display: grid; gap: 16px; align-items: start; }
+  .dash-nav { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; display: grid; gap: 4px; }
+  .dash-nav .dn-head { display: flex; gap: 8px; align-items: center; padding: 2px 4px 8px; }
+  .dash-nav .dn-bar { flex: 1; height: 8px; background: #e9ecf1; border-radius: 4px; overflow: hidden; }
+  .dash-nav .dn-bar i { display: block; height: 100%; width: 0; background: #1f9d55; transition: width .3s; }
+  .dash-nav button.dn { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 10px; border-radius: 10px; font-size: 16px; }
+  .dash-nav button.dn:hover { background: #f3f6fb; }
+  .dash-nav button.dn.on { background: #e8f0fe; color: #0b4fa8; font-weight: 700; }
+  .dash-nav .dn-st { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+  .dash-nav .dn-st.todo { color: #b35c00; } .dash-nav .dn-st.ok { color: #1f7a4a; }
+  .dash-nav .dn-all { margin-top: 6px; font-size: 13px; }
+  .step-panel { display: grid; gap: 16px; min-width: 0; }
+  body.dash-one .step-panel:not(.on) { display: none; }
+  .step-next { display: flex; justify-content: space-between; gap: 8px; }
+  .dash .box h2 .n { display: none; }
+  details.more > summary { cursor: pointer; color: var(--muted); font-size: 14px; list-style: none; }
+  details.more > summary::before { content: "ⓘ "; }
+  .dash-check { display: grid; gap: 6px; font-size: 15px; }
+  .dash-check div { padding: 8px 10px; border-radius: 8px; background: #f6f7f9; }
+  .dash-check .todo { background: #fff4d6; } .dash-check .ok { background: #e7f6ee; }
+  @media (min-width: 1000px) {
+    .dash-wrap { grid-template-columns: 270px minmax(0, 1fr); }
+    .dash-nav { position: sticky; top: 12px; }
+  }
+  @media (max-width: 999px) {
+    .dash-nav { position: sticky; top: 0; z-index: 4; grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; padding: 8px; border-radius: 0 0 12px 12px; }
+    .dash-nav .dn-head, .dash-nav .dn-all { display: none; }
+    .dash-nav button.dn { grid-template-columns: auto auto auto; padding: 8px 10px; font-size: 15px; }
+    .step-panel { scroll-margin-top: 64px; }
+    .dash-nav .dn-st { display: inline-block; max-width: 1.3em; overflow: hidden; white-space: nowrap; text-overflow: clip; }
+  }
   .box h2 { margin: 0; font-size: 19px; display: flex; gap: 10px; align-items: center; }
   .box h2 .n { background: var(--navy); color: #fff; border-radius: 50%; width: 28px; height: 28px; display: inline-grid; place-items: center; font-size: 15px; flex: none; }
   .hint { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 0; }
@@ -187,7 +220,7 @@
     <h2><span class="n">2</span> <span class="only-own">원고 불러오기</span><span class="only-elder" style="display:none" id="h2-elder">설교 제목 · 본문 (원로목사님)</span></h2>
     <div class="only-elder" style="gap:10px">
       <p class="hint">이번 주는 <b>김용원 원로목사님</b>이 설교하십니다 (일반 예배 형식). 원고 없이 <b>받으신 제목과 본문만</b> 아래에 적으세요.
-        설교 후 찬송(봉헌송)을 주시면 4번의 <b>봉헌(설교 후)</b> 칸에 적으면 됩니다.</p>
+        설교 후 찬송(봉헌송)을 주시면 <b>AI 추천·찬송</b>의 <b>봉헌송(설교 후)</b> 칸에 적으면 됩니다.</p>
       <div class="kid" id="kid-box">
         <b>⚠ 교회학교 자료: 어린이 설교를 준비해야 합니다</b>
         <span class="hint" style="color:inherit">원로목사님 원고가 없으면 토요일 17:00 홈페이지 교회학교 자동화가 이번 주 자료를 만들지 못합니다.
@@ -283,7 +316,7 @@
     <label class="f">교회 소식 (주보용, 지난주 내용을 불러와 고치면 됩니다) <textarea id="notices" style="min-height:160px"></textarea></label>
     <div class="vid-box">
       <b>📺 영상 넣기 <small class="hint">(필요한 주에만)</small></b>
-      <p class="hint" style="margin:0">유튜브 주소를 붙여 넣고 넣을 자리를 고르면 그 자리에 영상 화면이 한 장 생깁니다. 예배 중 그 화면에서 발표자·리모컨의 <b>▶ 재생</b>을 누르면 소리와 함께 나오고, 켜져 있던 배경음악은 서서히 꺼집니다. (설교 중 영상은 2번 '설교 중 화면'의 [+ 유튜브 영상])</p>
+      <p class="hint" style="margin:0">유튜브 주소를 붙여 넣고 넣을 자리를 고르면 그 자리에 영상 화면이 한 장 생깁니다. 예배 중 그 화면에서 발표자·리모컨의 <b>▶ 재생</b>을 누르면 소리와 함께 나오고, 켜져 있던 배경음악은 서서히 꺼집니다. (설교 중 영상은 '설교 중 화면' 칸의 [+ 유튜브 영상])</p>
       <div class="vid-add"><input type="url" id="vid-url" placeholder="유튜브 주소 (예: https://youtu.be/…  끝에 ?t=90 이면 1분 30초부터)"><select id="vid-at"></select><button class="btn" id="vid-add" type="button">＋ 넣기</button></div>
       <div id="vid-list" class="vid-list"></div>
       <span class="hint" id="vid-msg"></span>
@@ -301,7 +334,7 @@
         <label class="f">오후 예배 제목 <span class="row" style="gap:6px;flex-wrap:nowrap"><input type="text" id="pm-title" placeholder="예: 16주(2)-하이델베르크44문" style="flex:1"><button class="btn" id="pm-heid-load" type="button" title="하이델베르크 원고 폴더에서 가장 최근 원고 이름 넣기">📖 최신 원고</button></span>
           <small class="hint" id="pm-heid-msg"></small>
           <span class="row" style="gap:6px;margin-top:4px"><a class="btn" href="print.html" target="_blank" rel="noopener" data-printroom>🖨 워크북은 인쇄방에서</a></span>
-          <small class="hint">수요기도회 워크북은 홈 → <a href="workbook.html">🖨 워크북 인쇄</a></small></label>
+          <small class="hint">수요기도회 워크북도 인쇄방에서 함께 뽑습니다.</small></label>
         <p class="hint" style="align-self:end">제목 아래에 "오후 예배 · 하이델베르크 요리문답 제<b id="pm-heid"></b>주일"이 함께 나옵니다 (아래 주보 칸의 숫자).</p>
       </div>
       <div class="row"><button class="btn" id="pm-load">찬양/악보ppt 폴더 목록 불러오기</button><span id="pm-msg" class="hint"></span></div>
@@ -641,6 +674,7 @@ requireLogin($("gate"), async () => {
     applyPraise(); applyElder();
     $("date-hint").textContent = `${koreanDate(d)} · ${isFirstSunday(d) ? "첫째 주(성찬)" : isFourthSunday(d) ? "넷째 주(찬양예배)" : isFifthSunday(d) ? "다섯째 주(원로목사님 설교 · 일반 예배)" : "일반 주일"} — 필요하면 위 칸을 직접 바꾸세요.`;
     await loadWeek(d);
+    dashRefresh();
   }
   $("date").onchange = async () => {
     if (dirty && !confirm("저장하지 않은 내용이 있습니다. 날짜를 바꾸면 지금 쓴 내용이 사라집니다.\n그래도 바꿀까요? (취소를 누르고 [임시 저장]을 먼저 누르세요)")) { $("date").value = shownDate; return; }
@@ -851,7 +885,7 @@ requireLogin($("gate"), async () => {
       $("ss-msg").textContent = note + (r.version === 2
         ? (pics ? `원고 그림 ${pics}장을 설교그림 폴더에 저장했습니다.` : "원고에 그림은 없습니다.")
         : "원고 그림까지 가져오려면 Apps Script를 새 버전으로 바꿔 주세요 (지금은 구절만).");
-      toast(note ? "고친 원고를 반영했습니다. 🆕 표시를 확인하세요." : "원고를 불러왔습니다. 설교 중 화면 목록을 확인하고, 3번 [AI 추천 받기]를 누르세요.");
+      toast(note ? "고친 원고를 반영했습니다. 🆕 표시를 확인하세요." : "원고를 불러왔습니다. 왼쪽 설교 중 화면을 확인하고, AI 추천·찬송에서 [AI 추천 받기]를 누르세요.");
     }
   }
 
@@ -1556,6 +1590,141 @@ requireLogin($("gate"), async () => {
   };
   loadLyrics();
 
+  /* ----- 할 일판: 기존 칸들을 일 단위로 묶어 왼쪽 목록에서 하나씩 (ID·저장 방식은 그대로) ----- */
+  let dashRefresh = () => {};
+  function buildDash() {
+    const topIn = (el) => { while (el && el.parentElement && !el.parentElement.classList.contains("box")) el = el.parentElement; return el; };
+    const boxOf = (id) => $(id).closest(".box");
+    const newBox = (title, nodes, hint) => {
+      const b = document.createElement("div"); b.className = "box";
+      b.innerHTML = `<h2>${title}</h2>` + (hint ? `<p class="hint" style="margin:0">${hint}</p>` : "");
+      nodes.filter(Boolean).forEach((n) => b.appendChild(n));
+      return b;
+    };
+    const cols = document.querySelector(".cols"); if (!cols) return;
+    // 떼어 낼 것부터 (원래 칸 안에서)
+    const prayerL = $("prayer").closest("label"), noticesL = topIn($("notices"));
+    const hymnGrid = topIn($("pre1"));
+    const heidL = $("b-heid").closest("label");
+    const ssRow = $("ss-passage").closest(".row"), ssWrap = $("ss-wrap");
+    const bgmB = topIn($("bgm-list")), thB = topIn($("th-list")), bulB = topIn($("b-theme")), contiB = topIn($("conti-make")), pmB = topIn($("pm-on"));
+    const vidB = topIn($("vid-url")), gosB = $("gospel-box"), lyrB = $("lyr-box");
+    const box4 = boxOf("pre1");
+    const ssNote = document.createElement("p"); ssNote.className = "hint"; ssNote.style.margin = "0";
+    ssNote.textContent = "원고를 불러오면 여기에 설교 중 화면 목록이 나옵니다 (왼쪽 날짜·원고 → 원고 찾기).";
+    const STEPS = [
+      { key: "ms", icon: "📖", label: "날짜·원고", parts: [boxOf("date"), boxOf("find")] },
+      { key: "ss", icon: "🖼", label: "설교 중 화면", parts: [newBox("설교 중 화면", [ssNote, ssRow, ssWrap])] },
+      { key: "hymn", icon: "🎵", label: "AI 추천·찬송", parts: [boxOf("ai"), newBox("예배 찬송 (AI가 먼저 채우고, 손으로 고치면 ✋로 지킴)", [hymnGrid, gosB, lyrB])] },
+      { key: "order", icon: "🙏", label: "기도·소식", parts: [newBox("대표기도 · 교회 소식", [prayerL, noticesL])] },
+      { key: "media", icon: "📺", label: "영상·음악·색", parts: [newBox("영상 · 배경음악 · 화면 색", [vidB, bgmB, thB], "필요한 주에만 고르면 됩니다.")] },
+      { key: "pm", icon: "🌇", label: "오후 예배", parts: [newBox("오후 예배", [pmB, heidL])] },
+      { key: "bul", icon: "📄", label: "주보·콘티", parts: [newBox("주보 · 콘티", [bulB, contiB])] },
+      { key: "done", icon: "✅", label: "확정", parts: [newBox("확정하기", [(() => { const d = document.createElement("div"); d.className = "dash-check"; d.id = "dash-check"; return d; })()],
+        "아래 목록이 모두 ✅면 화면 아래 <b>[확정하기]</b>를 누르세요. 고친 것만 다시 만들려면 [🖥 화면만 다시]·[📄 주보만 다시]."), $("done-box")] },
+    ];
+    // 화면 짜기
+    const wrap = document.createElement("div"); wrap.className = "dash-wrap";
+    const nav = document.createElement("nav"); nav.className = "dash-nav"; nav.setAttribute("aria-label", "이번 주 할 일");
+    nav.innerHTML = `<div class="dn-head"><b>이번 주 할 일</b><span class="dn-bar"><i id="dn-fill"></i></span><span id="dn-n" class="hint"></span></div>`
+      + STEPS.map((st) => `<button class="dn" type="button" data-step="${st.key}"><span>${st.icon}</span><span>${st.label}</span><span class="dn-st" id="dn-${st.key}"></span></button>`).join("")
+      + `<button class="btn dn-all" type="button" id="dn-all"></button>`;
+    const main = document.createElement("div"); main.style.display = "grid"; main.style.gap = "16px"; main.style.minWidth = "0";
+    STEPS.forEach((st, i) => {
+      const pnl = document.createElement("section"); pnl.className = "step-panel"; pnl.dataset.step = st.key;
+      st.parts.filter(Boolean).forEach((n) => pnl.appendChild(n));
+      const nx = document.createElement("div"); nx.className = "step-next";
+      nx.innerHTML = (i ? `<button class="btn" type="button" data-go="${STEPS[i - 1].key}">← ${STEPS[i - 1].label}</button>` : "<span></span>")
+        + (i < STEPS.length - 1 ? `<button class="btn" type="button" data-go="${STEPS[i + 1].key}">다음: ${STEPS[i + 1].label} →</button>` : "");
+      pnl.appendChild(nx);
+      main.appendChild(pnl);
+    });
+    wrap.append(nav, main);
+    cols.before(wrap);
+    if (box4 && !box4.querySelector("input, textarea, select")) box4.hidden = true;
+    cols.hidden = true;
+    // 긴 설명은 접어 두기 (ⓘ 설명 보기)
+    main.querySelectorAll("p.hint").forEach((p) => {
+      if (p.id || p.querySelector("[id]") || p.closest("details") || (p.textContent || "").length < 120) return;
+      const d = document.createElement("details"); d.className = "more";
+      d.innerHTML = "<summary>설명 보기</summary>"; p.before(d); d.appendChild(p);
+    });
+    // 한 칸씩 / 모두 펼치기
+    const KEY = "woori-studio:dash";
+    let mode = "one", cur = "ms";
+    try { const v = JSON.parse(localStorage.getItem(KEY) || "{}"); mode = v.mode || "one"; cur = v.cur || "ms"; } catch (e) {}
+    const show = (key, scroll) => {
+      cur = key;
+      main.querySelectorAll(".step-panel").forEach((x) => x.classList.toggle("on", x.dataset.step === key));
+      nav.querySelectorAll("button.dn").forEach((b) => b.classList.toggle("on", b.dataset.step === key));
+      try { localStorage.setItem(KEY, JSON.stringify({ mode, cur })); } catch (e) {}
+      const pnl = main.querySelector(`.step-panel[data-step="${key}"]`);
+      if (scroll && pnl) pnl.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    const setMode = (m) => {
+      mode = m; document.body.classList.toggle("dash-one", m === "one");
+      $("dn-all").textContent = m === "one" ? "모두 펼쳐 보기" : "한 칸씩 보기";
+      show(cur, false);
+    };
+    document.body.classList.add("dash");
+    nav.addEventListener("click", (e) => {
+      const b = e.target.closest("button.dn"); if (b) { show(b.dataset.step, mode === "all" || innerWidth < 1000); return; }
+      if (e.target.id === "dn-all") setMode(mode === "one" ? "all" : "one");
+    });
+    main.addEventListener("click", (e) => { const g = e.target.closest("button[data-go]"); if (g) { show(g.dataset.go, true); } });
+    // 다른 코드가 어떤 칸으로 스크롤하면(확정 결과 등) 그 칸을 먼저 보여 줌
+    const orig = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (...a) {
+      const pnl = this.closest && this.closest(".step-panel");
+      if (pnl && mode === "one" && pnl.dataset.step !== cur) show(pnl.dataset.step, false);
+      return orig.apply(this, a);
+    };
+    setMode(mode);
+    // 칸마다 상태
+    const STATUS = (w) => {
+      const praise = w.isPraise;
+      const hymnMiss = praise ? [!w.gospel.length && "경배와 찬양", !w.gospelAfter && "설교 후 찬양", !w.offertory && "봉헌송"]
+        : [w.prelude.length < 2 && "예배 전 찬양", !w.first && "첫 찬송", !w.hymnBefore && "설교 전 찬송", !w.offertory && "봉헌송", !w.responsive && "성시교독"];
+      const miss = hymnMiss.filter(Boolean);
+      const ss = (w.sermonSlides || []).filter((x) => x.on !== false).length;
+      const pm = w.afternoon || {};
+      const t = (ms) => { const d = new Date(ms + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`; };
+      return {
+        ms: w.sermonTitle && (w.passage || !w.isElder) ? ["ok", w.sermonTitle] : ["todo", "제목·본문"],
+        ss: ss ? ["ok", `${ss}장`] : ["opt", "없음"],
+        hymn: miss.length ? ["todo", `${miss.length}곳 남음`, miss] : ["ok", "다 채움"],
+        order: w.prayer && w.notices ? ["ok", w.prayer] : ["todo", !w.prayer ? "대표기도" : "교회 소식"],
+        media: ["opt", [w.videos.length && `영상 ${w.videos.length}`, w.bgm.length && `음악 ${w.bgm.length}`].filter(Boolean).join(" · ") || "선택"],
+        pm: !pm.on ? ["opt", "안 함"] : pm.title && pm.songs.length ? ["ok", pm.title] : ["todo", !pm.title ? "제목" : "찬양"],
+        bul: w.issueNo ? ["ok", `${w.issueNo}호`] : ["todo", "호수"],
+        done: weekConfirmedAt ? [dirty ? "todo" : "ok", dirty ? "고친 뒤 다시 확정" : "확정 " + t(weekConfirmedAt)] : ["todo", "아직"],
+      };
+    };
+    dashRefresh = () => {
+      let w; try { w = collect(); } catch (e) { return; }
+      const st = STATUS(w);
+      const req = STEPS.filter((x) => st[x.key][0] !== "opt");
+      const okN = req.filter((x) => st[x.key][0] === "ok").length;
+      STEPS.forEach((x) => {
+        const [c, text] = st[x.key];
+        const el = $("dn-" + x.key); if (!el) return;
+        el.className = "dn-st " + c; el.textContent = (c === "ok" ? "✅ " : c === "todo" ? "⬜ " : "") + text;
+        el.closest("button").title = `${x.label}: ${text}`;
+      });
+      $("dn-n").textContent = `${okN}/${req.length}`;
+      $("dn-fill").style.width = Math.round(okN / Math.max(1, req.length) * 100) + "%";
+      const probs = problems(w);
+      $("dash-check").innerHTML = STEPS.filter((x) => x.key !== "done").map((x) => {
+        const [c, text, list] = st[x.key];
+        return `<div class="${c === "todo" ? "todo" : c === "ok" ? "ok" : ""}">${c === "ok" ? "✅" : c === "todo" ? "⬜" : "➖"} <b>${x.label}</b> — ${esc(list ? list.join(", ") : text)}</div>`;
+      }).join("") + (probs.length ? `<div class="todo">⚠ 확정 전에 채울 곳: ${esc(probs.join(", "))}</div>` : `<div class="ok">👍 확정할 준비가 됐습니다</div>`);
+    };
+    let rt = null;
+    const later = () => { clearTimeout(rt); rt = setTimeout(dashRefresh, 300); };
+    $("app").addEventListener("input", later); $("app").addEventListener("change", later); $("app").addEventListener("click", later);
+    setInterval(() => { if (!document.hidden) dashRefresh(); }, 3000);
+  }
+
   /* ----- 4. 복음송가 ----- */
   function renderGospel() {
     const all = [...gospelSongs];
@@ -1704,7 +1873,8 @@ requireLogin($("gate"), async () => {
       const other = (w.sermonSlides || []).filter((x) => x.on && x.kind === "verse" && pb && x.book !== pb);
       if (other.length) p.push(`설교 중 화면이 본문(${bookName(pb)})과 다릅니다 — [본문 구절로 설교 중 화면 만들기]를 누르세요`);
     }
-    const bad = [...document.querySelectorAll(".hymn .t.bad")].filter((el) => el.offsetParent !== null);
+    const shown = (el) => { for (let x = el; x && !x.classList.contains("step-panel") && x !== document.body; x = x.parentElement) if (x.hidden || getComputedStyle(x).display === "none") return false; return true; };
+    const bad = [...document.querySelectorAll(".hymn .t.bad")].filter(shown);
     if (bad.length) p.push("빨간 표시 번호 확인");
     return p;
   }
@@ -1821,6 +1991,7 @@ requireLogin($("gate"), async () => {
     setTimeout(tick, 15000);
   }
 
+  buildDash();
   await onDate();
   // 홈 설정방에서 바로 열기: prepare.html?open=health | settings | fixed
   const openWhat = new URLSearchParams(location.search).get("open");
