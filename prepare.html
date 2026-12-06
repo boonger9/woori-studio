@@ -299,7 +299,8 @@
       <label class="row" style="gap:6px"><input type="checkbox" id="pm-on" checked> 오후 예배 슬라이드 넣기</label>
       <div class="grid2">
         <label class="f">오후 예배 제목 <span class="row" style="gap:6px;flex-wrap:nowrap"><input type="text" id="pm-title" placeholder="예: 16주(2)-하이델베르크44문" style="flex:1"><button class="btn" id="pm-heid-load" type="button" title="하이델베르크 원고 폴더에서 가장 최근 원고 이름 넣기">📖 최신 원고</button></span>
-          <small class="hint" id="pm-heid-msg"></small></label>
+          <small class="hint" id="pm-heid-msg"></small>
+          <span class="row" style="gap:6px;margin-top:4px"><button class="btn" id="pm-wb-print" type="button" title="위 제목과 같은 이름의 원고(없으면 가장 최근 원고)를 PDF로 바꿔 바로 인쇄">🖨 워크북 인쇄</button><button class="btn" id="pm-wb-open" type="button">📄 PDF로 보기</button><small class="hint" id="pm-wb-msg"></small></span></label>
         <p class="hint" style="align-self:end">제목 아래에 "오후 예배 · 하이델베르크 요리문답 제<b id="pm-heid"></b>주일"이 함께 나옵니다 (아래 주보 칸의 숫자).</p>
       </div>
       <div class="row"><button class="btn" id="pm-load">찬양/악보ppt 폴더 목록 불러오기</button><span id="pm-msg" class="hint"></span></div>
@@ -460,7 +461,7 @@ requireLogin($("gate"), async () => {
   });
 
   /* ----- 🩺 점검 ----- */
-  const EXPECTED_GAS = "2026-12-06c";   // apps-script/Code.gs의 GAS_VERSION과 같아야 함
+  const EXPECTED_GAS = "2026-12-06d";   // apps-script/Code.gs의 GAS_VERSION과 같아야 함
   const RULES_VERSION = 3;               // database.rules.json의 live/rulesVersion 값
   const GAS_RAW = "https://raw.githubusercontent.com/boonger9/woori-studio/main/apps-script/Code.gs";
   const GAS_EDIT = "https://script.google.com/home/projects/1px1c3DIOpP2Yj8Wjac0wMqL1jusvZsWDW7L2_JDlUZL1MYVpjNfxB1CK/edit";
@@ -706,6 +707,45 @@ requireLogin($("gate"), async () => {
     }
   }
   $("pm-heid-load").onclick = () => busy($("pm-heid-load"), () => loadHeidelberg());
+
+  /* ----- 오후 예배 워크북 인쇄: 하이델베르크 원고(구글 문서) → PDF → 인쇄 ----- */
+  async function workbookPdf() {
+    const msg = $("pm-wb-msg");
+    msg.textContent = "원고를 PDF로 바꾸는 중… (5~15초)";
+    // 제목 칸과 같은 이름의 원고를 찾고, 없으면 가장 최근 원고
+    const want = $("pm-title").value.trim();
+    let id = "";
+    try { const l = await callGas("listHeidelberg"); const hit = (l.files || []).find((f) => f.name === want); id = hit ? hit.id : ""; } catch (e) {}
+    const r = await callGas("heidelbergPdf", { id });
+    const bin = atob(r.base64), arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    msg.textContent = `✔ ${r.name}` + (want && r.name !== want ? " (제목 칸과 같은 이름이 없어 가장 최근 원고)" : "");
+    return { url: URL.createObjectURL(new Blob([arr], { type: "application/pdf" })), name: r.name };
+  }
+  const wbErr = (e) => {
+    $("pm-wb-msg").textContent = /알 수 없는 요청/.test(e.message)
+      ? "Apps Script를 새 버전으로 배포해야 워크북 인쇄가 켜집니다 (🩺 점검 → 고치는 법)."
+      : "⚠ " + e.message;
+  };
+  $("pm-wb-print").onclick = () => busy($("pm-wb-print"), async () => {
+    try {
+      const { url } = await workbookPdf();
+      const old = document.getElementById("wb-frame"); if (old) old.remove();
+      const fr = document.createElement("iframe");
+      fr.id = "wb-frame"; fr.style.cssText = "position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0";
+      fr.src = url;
+      fr.onload = () => setTimeout(() => {
+        try { fr.contentWindow.focus(); fr.contentWindow.print(); }
+        catch (e) { window.open(url, "_blank"); $("pm-wb-msg").textContent += " — 새 창에서 🖨 인쇄를 누르세요."; }
+      }, 500);
+      document.body.appendChild(fr);
+    } catch (e) { wbErr(e); }
+  });
+  $("pm-wb-open").onclick = () => busy($("pm-wb-open"), async () => {
+    const w = window.open("", "_blank");   // 팝업 막힘 방지: 먼저 창을 열어 둠
+    try { const { url } = await workbookPdf(); if (w) w.location.href = url; else window.open(url, "_blank"); }
+    catch (e) { if (w) w.close(); wbErr(e); }
+  });
 
   /* ----- 대표기도: 주보의 기도순서대로 다음 분 ----- */
   function nextPrayer(prevs) {

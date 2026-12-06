@@ -29,7 +29,7 @@ const CONFIG = {
 };
 
 /** 예배 스튜디오가 기대하는 Apps Script 버전 (주간 준비 ⚙ 점검에서 비교) — 코드를 바꿀 때마다 올림 */
-const GAS_VERSION = '2026-12-06c';
+const GAS_VERSION = '2026-12-06d';
 
 /** ⚙ 점검: 이 Apps Script가 할 수 있는 것과 폴더·키 상태 */
 function health_() {
@@ -89,7 +89,7 @@ function doPost(e) {
       listSermonArt: listSermonArt_, uploadSermonArt: uploadSermonArt_, listBgm: listBgm_, listHeidelberg: listHeidelberg_, saveBulletinData: saveBulletinData_, getBulletinData: getBulletinData_,
       createSchoolDoc: createSchoolDoc_, listScores: listScores_, uploadConti: uploadConti_,
       aiGenerate: aiGenerate_, updateWeekly: updateWeekly_, ping: () => ({ ok: true, now: new Date().toISOString(), version: GAS_VERSION }),
-      health: health_, shareBgm: shareBgm_, backupWeek: backupWeek_
+      health: health_, shareBgm: shareBgm_, backupWeek: backupWeek_, heidelbergPdf: heidelbergPdf_
     };
     const h = handlers[req.action];
     if (!h) return json_({ ok: false, error: '알 수 없는 요청: ' + req.action });
@@ -281,6 +281,18 @@ function listHeidelberg_() {
   }
   out.sort((a, b) => b.week - a.week || b.part - a.part || b.created - a.created);
   return { ok: true, latest: out[0] || null, files: out.slice(0, 6) };
+}
+
+/** 오후 예배 워크북 인쇄: 하이델베르크 폴더의 원고(구글 문서)를 PDF로 바꿔 돌려줌. id가 없으면 가장 최근 원고 */
+function heidelbergPdf_({ id }) {
+  if (!id) { const l = listHeidelberg_().latest; if (!l) throw new Error('하이델베르크 폴더에서 원고를 찾지 못했습니다'); id = l.id; }
+  const f = DriveApp.getFileById(id);
+  if (!isInside_(f, CONFIG.HEIDELBERG_FOLDER_ID)) throw new Error('하이델베르크 폴더 밖의 파일은 인쇄할 수 없습니다');
+  const t = f.getMimeType();
+  const blob = t === 'application/pdf' ? f.getBlob() : f.getAs('application/pdf');
+  const bytes = blob.getBytes();
+  if (bytes.length > CONFIG.MAX_PDF_BYTES) throw new Error('PDF가 너무 큽니다');
+  return { ok: true, id: id, name: f.getName(), url: f.getUrl(), base64: Utilities.base64Encode(bytes) };
 }
 
 /** 설교그림/날짜 폴더 (없으면 만듦) */
