@@ -117,6 +117,13 @@
   .ss-mv button:disabled { opacity: .3; cursor: default; }
   .ss-mv button.del { color: var(--danger); border-color: #f3c4c6; }
   .ss-mv button.to { font-size: 11px; font-weight: 700; color: var(--accent, #1a6fd6); border-color: #bcd3f5; }
+  .health-list { display: grid; gap: 6px; }
+  .health-list .hl { display: grid; grid-template-columns: 28px 1fr; gap: 4px 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  .health-list .hl.bad { border-color: #f1c4c4; background: #fff7f7; }
+  .health-list .hl.warn { border-color: #f0dca8; background: #fffaf0; }
+  .health-list .hl .ic { font-size: 18px; } .health-list .hl b { font-size: 15px; }
+  .health-list .hl .fix { grid-column: 2; font-size: 13px; color: #6b5a2a; line-height: 1.6; }
+  .health-list .hl .fix a { word-break: break-all; }
   .progress { height: 8px; background: #eef0f4; border-radius: 99px; overflow: hidden; }
   .progress > div { height: 100%; width: 0; background: var(--blue); transition: width .5s; }
 </style>
@@ -131,7 +138,15 @@
   <div class="row" style="justify-content:space-between">
     <a class="btn" href="index.html">← 홈</a>
     <strong style="font-size:20px">주간 준비</strong>
-    <button class="btn" id="open-settings">⚙ 설정</button>
+    <span class="row" style="gap:6px"><button class="btn" id="open-health">🩺 점검</button><button class="btn" id="open-settings">⚙ 설정</button></span>
+  </div>
+
+  <!-- 🩺 점검: 설정이 제대로 되어 있는지 한눈에 -->
+  <div class="box" id="health" hidden>
+    <h2>🩺 예배 스튜디오 점검 <span class="tag">설정·배포가 제대로 됐는지</span></h2>
+    <p class="hint" style="margin:0">❌가 있으면 그 줄의 [고치는 법]대로 하시면 됩니다. 고친 뒤 [다시 점검]을 누르세요.</p>
+    <div id="health-list" class="health-list"></div>
+    <div class="row"><button class="btn primary" id="health-run">다시 점검</button><span class="hint" id="health-msg"></span></div>
   </div>
 
   <!-- 설정 -->
@@ -382,9 +397,11 @@
 </div>
 
 <script type="module">
+import { watchUpdates } from "./js/update.js";
+watchUpdates();
 import { ytId, ytStart, loadYT } from "./js/video.js";
 import { parseManuscriptHead } from "./js/sermon.js";
-import { requireLogin, db, doc, getDoc, setDoc, deleteDoc, collection, query, orderBy, limit, getDocs, where } from "./js/firebase.js";
+import { requireLogin, auth, db, doc, getDoc, setDoc, deleteDoc, collection, query, orderBy, limit, getDocs, where, rtdb, ref as rref, set as rset } from "./js/firebase.js";
 import { lyricPages } from "./js/deck.js";
 import { loadBackendConfig, saveBackendConfig, callGas, loadMemberNames } from "./js/backend.js";
 import { loadCatalog, hymnTitle, responsiveTitle, fixNumberByTitle, maskNames, unmask, parseAiJson, buildUserMessage,
@@ -434,6 +451,65 @@ requireLogin($("gate"), async () => {
     const m = await loadMemberNames(); out.push(m.error ? "출석부 ❌ " + m.error : `출석부 ✅ (${m.names.length}명)`);
     $("cfg-msg").textContent = out.join(" · ");
   });
+
+  /* ----- 🩺 점검 ----- */
+  const EXPECTED_GAS = "2026-12-06b";   // apps-script/Code.gs의 GAS_VERSION과 같아야 함
+  const RULES_VERSION = 3;               // database.rules.json의 live/rulesVersion 값
+  const GAS_RAW = "https://raw.githubusercontent.com/boonger9/woori-studio/main/apps-script/Code.gs";
+  const GAS_EDIT = "https://script.google.com/home/projects/1px1c3DIOpP2Yj8Wjac0wMqL1jusvZsWDW7L2_JDlUZL1MYVpjNfxB1CK/edit";
+  const RULES_RAW = "https://raw.githubusercontent.com/boonger9/woori-studio/main/database.rules.json";
+  const RULES_EDIT = "https://console.firebase.google.com/project/gen-lang-client-0290328056/database/gen-lang-client-0290328056-default-rtdb/rules";
+  const A = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+  const GAS_FIX = `① ${A(GAS_RAW, "새 코드 열기")} → Ctrl+A, Ctrl+C ② ${A(GAS_EDIT, "Apps Script 열기")} → Code.gs 글 전체를 Ctrl+A, Ctrl+V → 💾 저장 ③ 배포 → 배포 관리 → ✏️ → 버전 '새 버전' → 배포 (허가 창은 허용)`;
+  const RULES_FIX = `① ${A(RULES_RAW, "새 규칙 열기")} → Ctrl+A, Ctrl+C ② ${A(RULES_EDIT, "Firebase 규칙 화면 열기")} → 글 상자 Ctrl+A, Ctrl+V → 게시`;
+  async function runHealth() {
+    const rows = [];
+    const add = (state, title, detail = "", fix = "") => rows.push({ state, title, detail, fix });
+    $("health-list").innerHTML = '<p class="hint">점검하는 중… (10초쯤)</p>';
+    // 1) Apps Script
+    let h = null;
+    if (!cfg.gasUrl || !cfg.secret) add("bad", "Apps Script 연결", "⚙ 설정에 주소·비밀값이 없습니다.", "오른쪽 위 ⚙ 설정에 Apps Script 주소와 비밀값을 넣고 저장하세요.");
+    else {
+      try { h = await callGas("health"); }
+      catch (e) {
+        if (/알 수 없는 요청/.test(e.message)) add("bad", "Apps Script 버전", "예전 버전이 배포되어 있습니다 (새 기능 일부가 안 됨).", GAS_FIX);
+        else add("bad", "Apps Script 연결", e.message, "⚙ 설정의 주소·비밀값을 확인하세요.");
+      }
+      if (h) {
+        if (h.version === EXPECTED_GAS) add("ok", "Apps Script 버전", `최신입니다 (${h.version})`);
+        else add("bad", "Apps Script 버전", `배포된 것 ${h.version || "알 수 없음"} · 필요한 것 ${EXPECTED_GAS}`, GAS_FIX);
+        add(h.gemini ? "ok" : "bad", "AI 추천 (Gemini 키)", h.gemini ? "키가 들어 있습니다" : "스크립트 속성에 GEMINI_API_KEY가 없습니다", h.gemini ? "" : `${A(GAS_EDIT, "Apps Script")} → ⚙ 프로젝트 설정 → 스크립트 속성에 GEMINI_API_KEY 추가`);
+        const badF = Object.entries(h.folders || {}).filter(([, v]) => !v).map(([k]) => k);
+        add(badF.length ? "bad" : "ok", "드라이브 폴더", badF.length ? `열 수 없는 폴더: ${badF.join(", ")}` : `원고·설교그림·악보·하이델베르크 폴더 모두 열립니다`, badF.length ? "폴더가 지워졌거나 옮겨졌는지 드라이브에서 확인해 주세요." : "");
+        const b = h.bgm || {};
+        if (b.error) add("warn", "BGM 폴더", b.error);
+        else if (b.unshared) add("warn", "BGM 폴더 공유", `음악 ${b.files}곡 중 ${b.unshared}곡이 링크 공유가 안 되어, 확정 전에는 송출 PC에서 재생이 안 될 수 있습니다.`, `<button class="btn" id="health-share">한 번에 공유 켜기</button>`);
+        else add("ok", "BGM 폴더 공유", `음악 ${b.files}곡 모두 송출 PC에서 바로 재생됩니다`);
+      }
+    }
+    // 2) Firebase 실시간 규칙 (폰 리모컨 · BGM · 영상 소리)
+    try { await Promise.race([rset(rref(rtdb, "live/rulesVersion"), RULES_VERSION), new Promise((_, no) => setTimeout(() => no(new Error("응답 없음 (인터넷 확인)")), 8000))]); add("ok", "Firebase 실시간 규칙", "최신입니다 (폰 리모컨·BGM·영상 소리 조절 모두 됨)"); }
+    catch (e) { add("bad", "Firebase 실시간 규칙", /permission/i.test(String(e.code || e.message)) ? "예전 규칙입니다 (폰 리모컨의 영상 소리·곡 위치 옮기기 등이 안 됨)" : e.message, RULES_FIX); }
+    // 3) 출석부 (AI에 보낼 때 이름 가리기)
+    const m = await loadMemberNames(); add(m.error ? "warn" : "ok", "출석부 연결 (성도 이름 가리기)", m.error ? m.error : `${m.names.length}명 이름을 가려서 보냅니다`, m.error ? "⚙ 설정의 출석부 DB 주소를 확인하세요." : "");
+    // 4) 이번 주 악보·그림 준비 상태
+    try {
+      const mf = await loadManifest();
+      const miss = (mf.missing || []);
+      add(miss.length ? "warn" : "ok", "악보·그림 준비 (마지막 확정)", miss.length ? `준비 안 된 것: ${miss.slice(0, 6).join(", ")}${miss.length > 6 ? " 외" : ""}` : "모두 준비되어 있습니다", miss.length ? "악보 PPT 파일 이름·폴더를 확인하고 다시 [확정하기]를 눌러 주세요." : "");
+    } catch (e) {}
+    // 5) 이 화면
+    add("ok", "로그인", `${(auth.currentUser && auth.currentUser.email) || "목사님 계정"}으로 들어와 있습니다`);
+    $("health-list").innerHTML = rows.map((r) => `<div class="hl ${r.state}"><span class="ic">${r.state === "ok" ? "✅" : r.state === "warn" ? "⚠️" : "❌"}</span><b>${r.title}</b>
+      <span class="fix" style="color:inherit">${r.detail}</span>${r.fix ? `<span class="fix">고치는 법: ${r.fix}</span>` : ""}</div>`).join("");
+    const bad = rows.filter((r) => r.state === "bad").length, warn = rows.filter((r) => r.state === "warn").length;
+    $("health-msg").textContent = bad ? `❌ ${bad}개를 고쳐 주세요` : warn ? `⚠️ ${warn}개 확인해 보세요` : "✅ 모두 정상입니다";
+    const sh = document.getElementById("health-share");
+    if (sh) sh.onclick = () => busy(sh, async () => { try { const r = await callGas("shareBgm"); toast(`${r.shared}곡 공유를 켰습니다.`); runHealth(); } catch (e) { toast(e.message, true); } });
+    return { bad, warn };
+  }
+  $("open-health").onclick = () => { $("health").hidden = !$("health").hidden; if (!$("health").hidden) busy($("health-run"), runHealth); };
+  $("health-run").onclick = () => busy($("health-run"), runHealth);
 
   /* ----- 찬송 번호 → 제목 표시 ----- */
   function refreshTitles() {

@@ -63,6 +63,9 @@ jobs:
         run: |
           mkdir -p _site
           rsync -a --exclude '.git' --exclude '.github' --exclude '_site' --exclude '_hymnlib' --exclude 'tools' --exclude 'apps-script' ./ _site/
+          # 새 버전 알림용: 화면 코드(html·js·css)가 바뀔 때만 바뀌는 지문
+          V=$(cd _site && find . -path ./media -prune -o \( -name '*.html' -o -name '*.js' -o -name '*.css' \) -type f -print0 | sort -z | xargs -0 cat | sha1sum | cut -c1-12)
+          echo "{\"v\":\"$V\"}" > _site/version.json
 
       - name: 악보 PPT → 그림 변환 (찬송·교독문·복음송가)
         run: |

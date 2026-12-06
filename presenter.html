@@ -93,6 +93,8 @@
 </div>
 
 <script type="module">
+import { watchUpdates } from "./js/update.js";
+watchUpdates();
 import { requireLogin } from "./js/firebase.js";
 import { mountStage, preloadSlides, slideLabel } from "./js/render.js";
 import { watchDeck, expandItems, sectionsOf, saveDeck, nextSunday, isPastDeck, sampleDeck, stressDeck,

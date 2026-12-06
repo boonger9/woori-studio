@@ -113,6 +113,11 @@
         "pos": {
           ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 36000"
         }
+      },
+      "rulesVersion": {
+        ".read": true,
+        ".write": "auth != null && auth.token.email_verified == true && auth.token.email == 'boonger235@gmail.com'",
+        ".validate": "newData.isNumber() && newData.val() == 3"
       }
     }
   }

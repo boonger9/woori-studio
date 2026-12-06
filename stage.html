@@ -70,6 +70,8 @@
 </div>
 
 <script type="module">
+import { watchUpdates } from "./js/update.js";
+watchUpdates();
 import { mountStage, slideLabel, preloadSlides } from "./js/render.js";
 import { watchDeck, expandItems } from "./js/deck.js";
 import { createLive, keepAwake } from "./js/live.js";

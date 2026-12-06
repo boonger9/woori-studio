@@ -68,6 +68,8 @@
 </div>
 
 <script type="module">
+import { watchUpdates } from "./js/update.js";
+watchUpdates();
 import { auth, login, logout, isAllowed, db, doc, getDoc } from "./js/firebase.js";
 import { nextSunday } from "./js/deck.js";
 import { isFifthSunday, koreanDate } from "./js/worship.js";

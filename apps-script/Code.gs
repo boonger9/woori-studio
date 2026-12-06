@@ -28,6 +28,41 @@ const CONFIG = {
   SEARCH_DAYS: 21
 };
 
+/** 예배 스튜디오가 기대하는 Apps Script 버전 (주간 준비 ⚙ 점검에서 비교) — 코드를 바꿀 때마다 올림 */
+const GAS_VERSION = '2026-12-06b';
+
+/** ⚙ 점검: 이 Apps Script가 할 수 있는 것과 폴더·키 상태 */
+function health_() {
+  const props = PropertiesService.getScriptProperties();
+  const out = { ok: true, version: GAS_VERSION, gemini: !!props.getProperty('GEMINI_API_KEY'), folders: {}, bgm: { files: 0, unshared: 0 } };
+  const check = (name, id) => { try { DriveApp.getFolderById(id).getName(); out.folders[name] = true; } catch (e) { out.folders[name] = false; } };
+  check('생명의삶(원고)', CONFIG.MANUSCRIPT_ROOT_ID);
+  check('설교그림', CONFIG.SERMON_ART_FOLDER_ID);
+  check('찬양/악보ppt', CONFIG.GOSPEL_FOLDER_ID);
+  check('찬양/악보', CONFIG.SCORE_FOLDER_ID);
+  check('하이델베르크', CONFIG.HEIDELBERG_FOLDER_ID);
+  try {
+    const it = bgmFolder_().getFiles();
+    while (it.hasNext()) {
+      const f = it.next();
+      if (!/^audio\//.test(f.getMimeType()) && !/\.(mp3|m4a|aac|wav|ogg)$/i.test(f.getName())) continue;
+      out.bgm.files++;
+      if (f.getSharingAccess() !== DriveApp.Access.ANYONE_WITH_LINK) out.bgm.unshared++;
+    }
+  } catch (e) { out.bgm.error = String(e.message || e); }
+  return out;
+}
+/** BGM 폴더 음악 파일을 '링크가 있는 사람 보기'로 (송출 PC가 확정 없이 바로 재생할 수 있게) */
+function shareBgm_() {
+  const it = bgmFolder_().getFiles(); let n = 0;
+  while (it.hasNext()) {
+    const f = it.next();
+    if (!/^audio\//.test(f.getMimeType()) && !/\.(mp3|m4a|aac|wav|ogg)$/i.test(f.getName())) continue;
+    if (f.getSharingAccess() !== DriveApp.Access.ANYONE_WITH_LINK) { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); n++; }
+  }
+  return { ok: true, shared: n };
+}
+
 function doPost(e) {
   try {
     const req = JSON.parse(e.postData.contents);
@@ -39,7 +74,8 @@ function doPost(e) {
       listGospel: listGospel_, getGospelFile: getGospelFile_, getMediaFile: getGospelFile_,
       listSermonArt: listSermonArt_, uploadSermonArt: uploadSermonArt_, listBgm: listBgm_, listHeidelberg: listHeidelberg_, saveBulletinData: saveBulletinData_, getBulletinData: getBulletinData_,
       createSchoolDoc: createSchoolDoc_, listScores: listScores_, uploadConti: uploadConti_,
-      aiGenerate: aiGenerate_, updateWeekly: updateWeekly_, ping: () => ({ ok: true, now: new Date().toISOString() })
+      aiGenerate: aiGenerate_, updateWeekly: updateWeekly_, ping: () => ({ ok: true, now: new Date().toISOString(), version: GAS_VERSION }),
+      health: health_, shareBgm: shareBgm_
     };
     const h = handlers[req.action];
     if (!h) return json_({ ok: false, error: '알 수 없는 요청: ' + req.action });
