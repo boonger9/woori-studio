@@ -1822,6 +1822,12 @@ requireLogin($("gate"), async () => {
   }
 
   await onDate();
+  // 홈 설정방에서 바로 열기: prepare.html?open=health | settings | fixed
+  const openWhat = new URLSearchParams(location.search).get("open");
+  const goTo = (el) => { if (el) setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 200); };
+  if (openWhat === "health") { $("open-health").click(); goTo($("health")); }
+  else if (openWhat === "settings") { $("settings").hidden = false; goTo($("settings")); }
+  else if (openWhat === "fixed") { $("b-fixed-box").open = true; goTo($("b-fixed-box")); }
 });
 </script>
 </body>

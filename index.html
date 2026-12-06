@@ -9,6 +9,21 @@
 <meta name="apple-mobile-web-app-title" content="예배 스튜디오">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
+<style>
+  .room-h { font-size: 19px; margin: 26px 0 10px; display: flex; gap: 10px; align-items: baseline; }
+  .room-h small { font-size: 14px; color: var(--muted); font-weight: 400; }
+  .cards.small { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .cards.small .card { padding: 16px; }
+  .cards.small .card h2 { font-size: 17px; }
+  .card.big { border-width: 2px; }
+  .wk { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 10px; }
+  .wk-head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .wk-bar { flex: 1; min-width: 120px; height: 8px; background: #e9ecf1; border-radius: 4px; overflow: hidden; }
+  .wk-bar i { display: block; height: 100%; width: 0; background: #1f9d55; transition: width .4s; }
+  .wk-steps { display: flex; gap: 6px; flex-wrap: wrap; }
+  .wk-steps a { font-size: 14px; padding: 5px 10px; border-radius: 999px; background: #f1f3f6; color: var(--muted); text-decoration: none; }
+  .wk-steps a.ok { background: #e7f6ee; color: var(--ok); }
+</style>
 </head>
 <body>
 <div class="page">
@@ -23,52 +38,69 @@
   <p style="margin:0 0 22px; color:var(--muted)">주보와 예배 슬라이드를 준비하고, 예배당 화면을 PC나 폰으로 넘깁니다.</p>
 
   <div class="notice" id="kid-alert" hidden style="margin-bottom:16px;background:#fff4e5;border:1px solid #f0c36a;border-radius:12px;padding:14px 16px;line-height:1.7"></div>
+  <div class="wk" id="wk" hidden>
+    <div class="wk-head"><b id="wk-title">이번 주 준비</b><span class="wk-bar"><i id="wk-fill"></i></span><span id="wk-n"></span></div>
+    <div class="wk-steps" id="wk-steps"></div>
+  </div>
+
+  <h2 class="room-h">✏️ 준비방 <small>매주 고르고 쓰는 곳</small></h2>
+  <div class="cards">
+    <a class="card big" href="prepare.html">
+      <span class="tag">목사님 · 매주</span>
+      <h2>주간 준비</h2>
+      <p>원고 → 찬송·기도·소식 → 오후 예배 → 확정. 확정하면 예배 화면·악보·주보 PDF·콘티가 저절로 만들어집니다.</p>
+    </a>
+  </div>
+
+  <h2 class="room-h">🖨 인쇄방 <small>뽑는 곳 (고치지 않음)</small></h2>
+  <div class="cards">
+    <a class="card big" href="print.html">
+      <span class="tag">PC·폰 어디서나</span>
+      <h2>인쇄방</h2>
+      <p>주보·콘티·수요/오후 워크북을 한 목록에서. 쪽과 몇 부를 정해 <b>이 기기</b>나 <b>사무실 PC·노트북</b>으로 한꺼번에 보냅니다.</p>
+    </a>
+    <a class="card" href="print-station.html">
+      <span class="tag">사무실 PC · 내 노트북</span>
+      <h2>인쇄 대기</h2>
+      <p>이 화면을 켜 둔 컴퓨터가 인쇄방에서 보낸 인쇄를 받아 바로 프린터로 보냅니다.</p>
+    </a>
+  </div>
+
+  <h2 class="room-h">⛪ 예배방 <small>주일에 쓰는 화면</small></h2>
   <div class="cards">
     <a class="card" href="presenter.html">
-      <span class="tag">방송 담당자 · 예배당 PC</span>
-      <h2>발표자 모드</h2>
-      <p>현재·다음 화면, 순서 목록, 타이머를 보며 넘깁니다. 키보드와 무선 클리커를 쓸 수 있고, 인터넷이 끊겨도 같은 PC 송출은 계속됩니다.</p>
+      <span class="tag">방송석 PC</span>
+      <h2>발표자 화면</h2>
+      <p>지금·다음 화면, 전체 화면 줄, 배경음악·영상, 설교 타이머. 🎭 연습 모드와 ⏱ 예배 시간 기록.</p>
     </a>
     <a class="card" href="remote.html">
-      <span class="tag">담당자 부재 시 · 목사님 폰</span>
+      <span class="tag">목사님 폰</span>
       <h2>폰 리모컨</h2>
-      <p>폰에서 다음·이전, 순서 바로가기, 검은 화면, 로고를 누릅니다. 송출 화면이 켜져 있는지도 보여 줍니다.</p>
+      <p>폰으로 다음·이전, 순서 바로가기, 검은 화면·로고, 배경음악.</p>
     </a>
     <a class="card" href="display.html">
-      <span class="tag">프로젝터 화면</span>
+      <span class="tag">프로젝터</span>
       <h2>송출 화면</h2>
-      <p>예배당 PC에서 이 화면만 열어 두고 한 번 클릭하면 전체 화면이 됩니다. 로그인하지 않아도 됩니다.</p>
+      <p>예배당 PC에서 열어 두고 한 번 클릭하면 전체 화면. 로그인 없이 됩니다.</p>
     </a>
     <a class="card" href="stage.html">
-      <span class="tag">설교자 · 강단 태블릿</span>
+      <span class="tag">강단 태블릿</span>
       <h2>설교자 화면</h2>
-      <p>지금·다음 화면, 현재 시각, 설교 타이머(남은 시간), 방송석에서 보낸 메시지를 크게 보여 줍니다. 로그인하지 않아도 됩니다.</p>
+      <p>지금·다음 화면, 시각, 설교 타이머, 방송석 메시지를 크게.</p>
     </a>
     <a class="card" href="overlay.html">
       <span class="tag">유튜브 생중계 · OBS</span>
       <h2>생중계 자막</h2>
-      <p>그냥 열면 설정 칸이 나옵니다: 글자 크기, 악보·그림을 작은 창/전체 화면/자막 중 어떻게 보일지 고르고 [OBS용 주소 복사] → OBS '브라우저 소스'에 붙여 넣으세요. 바탕은 투명합니다.</p>
+      <p>크롬에서 열어 글자 크기·악보 보이는 방식을 고르고 [OBS용 주소 복사].</p>
     </a>
-    <a class="card" href="prepare.html">
-      <span class="tag">목사님 · 매주 금~토요일</span>
-      <h2>주간 준비</h2>
-      <p>원고 불러오기 → AI 추천(설교 요약·설교 전후 찬송·성시교독) → 묵도기원·첫 찬송·기도자·광고 입력 → 확정하면 예배 슬라이드와 악보가 준비됩니다.</p>
-    </a>
-    <a class="card" href="print.html">
-      <span class="tag">PC·폰 어디서나</span>
-      <h2>🖨 인쇄방</h2>
-      <p>주보·콘티·수요/오후 워크북을 한 곳에서. 쪽과 몇 부를 정해 <b>이 기기</b>나 <b>사무실 PC·노트북</b>(인쇄 대기)으로 한꺼번에 보냅니다.</p>
-    </a>
-    <a class="card" href="workbook.html">
-      <span class="tag">수요기도회 · 주일 오후</span>
-      <h2>🖨 워크북 인쇄</h2>
-      <p>드라이브 원고 폴더에서 <b>가장 최근 원고</b>를 찾아 확인하고 바로 인쇄합니다. 성경이 바뀌면 폴더 링크만 바꾸면 됩니다.</p>
-    </a>
-    <a class="card" href="print-station.html">
-      <span class="tag">교회 PC · 사무실 노트북</span>
-      <h2>인쇄 대기</h2>
-      <p>이 화면을 켜 둔 컴퓨터가 폰에서 보낸 주보 인쇄를 받아 프린터로 보냅니다. 처음 한 번 자동 인쇄 바로가기를 만들어 두세요.</p>
-    </a>
+  </div>
+
+  <h2 class="room-h">⚙ 설정방 <small>가끔 만지는 것</small></h2>
+  <div class="cards small">
+    <a class="card" href="prepare.html?open=health"><h2>🩺 점검</h2><p>Apps Script 버전·폴더·규칙이 제대로 됐는지. 💾 백업 받기도 여기.</p></a>
+    <a class="card" href="prepare.html?open=settings"><h2>🔗 연결 설정</h2><p>Apps Script 주소·비밀값·출석부 주소.</p></a>
+    <a class="card" href="prepare.html?open=fixed"><h2>📄 주보 고정 내용</h2><p>교회 소개·모임 안내·일꾼·기도순서·헌금위원.</p></a>
+    <a class="card" href="workbook.html"><h2>📁 워크북 폴더</h2><p>수요기도회·오후 예배 원고 폴더 바꾸기, 칸 추가.</p></a>
   </div>
 </div>
 
@@ -76,11 +108,35 @@
 import { watchUpdates } from "./js/update.js";
 watchUpdates();
 import { auth, login, logout, isAllowed, db, doc, getDoc } from "./js/firebase.js";
-import { nextSunday } from "./js/deck.js";
+import { nextSunday, upcomingSunday } from "./js/deck.js";
 import { isFifthSunday, koreanDate } from "./js/worship.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 
 const who = document.getElementById("who"), btn = document.getElementById("auth-btn");
+
+/** 이번 주 진행 띠: 다가오는 주일 준비가 어디까지 됐는지 */
+async function weekProgress() {
+  const d = upcomingSunday();
+  let w = {}, m = {};
+  try { const s = await getDoc(doc(db, "weeks", d)); w = s.exists() ? s.data() : {}; } catch (e) {}
+  try { m = await (await fetch("media/manifest.json", { cache: "no-store" })).json(); } catch (e) {}
+  const hymnsOk = w.isPraise ? (w.gospel || []).length > 0 : (w.prelude || []).length >= 2 && !!w.first && !!w.hymnBefore;
+  const steps = [
+    ["원고", !!w.sermonTitle, "prepare.html"],
+    ["찬송", hymnsOk && !!w.offertory, "prepare.html"],
+    ["기도·소식", !!w.prayer, "prepare.html"],
+    ["오후 예배", !!(w.afternoon && (w.afternoon.title || w.afternoon.on === false)), "prepare.html"],
+    ["확정", !!w.confirmedAt, "prepare.html"],
+    ["주보 PDF", !!(m.bulletin && m.bulletin.date === d && m.bulletin.ok), "print.html?date=" + d],
+    ["콘티", !!w.contiDoc, "print.html?date=" + d],
+  ];
+  const n = steps.filter((x) => x[1]).length;
+  document.getElementById("wk-title").textContent = `${koreanDate(d)} 준비`;
+  document.getElementById("wk-n").textContent = `${n} / ${steps.length}`;
+  document.getElementById("wk-fill").style.width = Math.round(n / steps.length * 100) + "%";
+  document.getElementById("wk-steps").innerHTML = steps.map(([t, ok, href]) => `<a class="${ok ? "ok" : ""}" href="${href}">${ok ? "✅" : "⬜"} ${t}</a>`).join("");
+  document.getElementById("wk").hidden = false;
+}
 
 
 onAuthStateChanged(auth, (user) => {
@@ -89,6 +145,7 @@ onAuthStateChanged(auth, (user) => {
   who.className = "pill " + (isAllowed(user) ? "ok" : "warn");
   who.textContent = isAllowed(user) ? user.email : `${user.email} (권한 없음)`;
   btn.textContent = "로그아웃"; btn.onclick = () => logout();
+  if (isAllowed(user)) weekProgress();
   // 다섯째 주(원로목사님 설교)가 다가오면 어린이 설교 준비 알림
   if (isAllowed(user)) {
     const d = nextSunday();

@@ -188,6 +188,9 @@ export function nextSunday(from = new Date()) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+/** 준비할 주일: 주일 저녁 6시가 지나면 다음 주일 */
+export const upcomingSunday = () => nextSunday(new Date(Date.now() + 6 * 3600e3));
+
 /** 1단계 시험용 샘플 예배 (2단계에서는 주간 준비 화면이 이 자리를 채움) */
 export function sampleDeck(date) {
   return {
