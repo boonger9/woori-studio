@@ -9,6 +9,12 @@
 <script src="assets/vendor/jspdf.umd.min.js" defer></script>
 <style>
   .prep { max-width: 860px; margin: 0 auto; padding: 20px 16px 120px; display: grid; gap: 16px; }
+  .cols, .col { display: grid; gap: 16px; align-content: start; min-width: 0; }
+  /* 넓은 노트북·모니터: 왼쪽(1 날짜·2 원고·설교 중 화면) | 오른쪽(3 AI 추천·4 나머지) */
+  @media (min-width: 1300px) {
+    .prep { max-width: 1760px; padding-left: 24px; padding-right: 24px; }
+    .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  }
   .box { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; display: grid; gap: 12px; }
   .box h2 { margin: 0; font-size: 19px; display: flex; gap: 10px; align-items: center; }
   .box h2 .n { background: var(--navy); color: #fff; border-radius: 50%; width: 28px; height: 28px; display: inline-grid; place-items: center; font-size: 15px; flex: none; }
@@ -64,6 +70,12 @@
   .ss-thumb .bd.warn { left: 4px; right: auto; background: #c0262d; }
   .ss-thumb:hover { outline: 3px solid #1a6fd6; }
   @media (max-width: 640px) { .ss-thumb { width: 120px; } .ss-list label { grid-template-columns: 22px 1fr auto; } .ss-list label .ss-mv { grid-column: 2 / 4; justify-self: end; } }
+  .vid-box { display: grid; gap: 8px; padding: 12px; border: 1px dashed #c9b27a; border-radius: 12px; background: #fffaf0; }
+  .vid-add { display: flex; gap: 6px; flex-wrap: wrap; }
+  .vid-add input { flex: 1 1 240px; min-width: 0; } .vid-add select { flex: 0 1 200px; }
+  .vid-list { display: grid; gap: 6px; }
+  .vid-list .it { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  .vid-list .it span { flex: 1; min-width: 0; } .vid-list .it select { max-width: 190px; }
   .bgm-pick { display: grid; gap: 6px; }
   .bgm-pick label { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
   .bgm-pick label.on { border-color: #b07a1c; background: #fff8ea; }
@@ -134,6 +146,7 @@
     </div>
   </div>
 
+  <div class="cols"><div class="col">
   <!-- 1. 날짜 -->
   <div class="box">
     <h2><span class="n">1</span> 예배 날짜</h2>
@@ -202,6 +215,7 @@
     </div>
   </div>
 
+  </div><div class="col">
   <!-- 3. AI 추천 -->
   <div class="box">
     <h2><span class="n">3</span> AI 추천 (설교 요약 · 예배 전 찬양 · 첫 찬송 · 설교 전후 찬송 · 성시교독)</h2>
@@ -244,6 +258,13 @@
         <small class="hint" id="prayer-note"></small></label>
     </div>
     <label class="f">교회 소식 (주보용, 지난주 내용을 불러와 고치면 됩니다) <textarea id="notices" style="min-height:160px"></textarea></label>
+    <div class="vid-box">
+      <b>📺 영상 넣기 <small class="hint">(필요한 주에만)</small></b>
+      <p class="hint" style="margin:0">유튜브 주소를 붙여 넣고 넣을 자리를 고르면 그 자리에 영상 화면이 한 장 생깁니다. 예배 중 그 화면에서 발표자·리모컨의 <b>▶ 재생</b>을 누르면 소리와 함께 나오고, 켜져 있던 배경음악은 서서히 꺼집니다. (설교 중 영상은 2번 '설교 중 화면'의 [+ 유튜브 영상])</p>
+      <div class="vid-add"><input type="url" id="vid-url" placeholder="유튜브 주소 (예: https://youtu.be/…  끝에 ?t=90 이면 1분 30초부터)"><select id="vid-at"></select><button class="btn" id="vid-add" type="button">＋ 넣기</button></div>
+      <div id="vid-list" class="vid-list"></div>
+      <span class="hint" id="vid-msg"></span>
+    </div>
     <div id="gospel-box" hidden style="display:grid;gap:8px">
       <b>경배와 찬양 곡 고르기 (누른 순서대로 부릅니다)</b>
       <div class="row"><button class="btn" id="load-gospel">찬양/악보ppt 폴더 목록 불러오기</button><span id="gospel-msg" class="hint"></span></div>
@@ -325,6 +346,7 @@
     </div>
   </div>
 
+  </div></div>
   <!-- 실제 화면 미리보기 -->
   <div class="pv-modal" id="pv" hidden>
     <div class="pv-top"><span id="pv-sec"></span><span id="pv-label"></span><span id="pv-count"></span><button type="button" id="pv-close">✕ 닫기 (Esc)</button></div>
@@ -375,7 +397,8 @@ import { mountStage, slideLabel } from "./js/render.js";
 import { expandItems } from "./js/deck.js";
 import { sermonItems } from "./js/sermon.js";
 import { SLIDE_THEMES, resolveSlideTheme, applySlideTheme } from "./js/themes.js";
-import { addToLibrary } from "./js/bgm.js";
+import { VIDEO_SPOTS } from "./js/worship.js";
+import { addToLibrary, ytInfo } from "./js/bgm.js";
 
 const $ = (id) => document.getElementById(id);
 let manuscriptInfo = null, maskMap = [], gospelSongs = [], gospelPicked = [], gospelAfter = null, sermonSlides = [], schoolDoc = null, pmSongs = [null, null], scoresCache = null, contiDoc = null;
@@ -647,6 +670,7 @@ requireLogin($("gate"), async () => {
       v("b-issue", defaultIssueNo(d)); v("b-heid", defaultHeidelberg(d)); setTheme(""); slideThemeChoice = "";
     }
     bgmPicked = (w && Array.isArray(w.bgm) ? w.bgm : prevs.find((p) => Array.isArray(p.bgm))?.bgm) || [];   // 지난주 곡 그대로 이어짐
+    videoList = (w && Array.isArray(w.videos) ? w.videos : []).map((v) => ({ ...v })); renderVideos(); $("vid-msg").textContent = "";
     renderBgm(); if (!bgmFiles.length) loadBgm(true);
     refreshTitles(); renderPm(); renderThemePicker();
     showSavedBulletin(d);
@@ -907,6 +931,30 @@ requireLogin($("gate"), async () => {
     $("b-publish").hidden = false;
     $("b-publish").onclick = publishHandler(date, $("is-praise").checked);
   }
+
+  /* ----- 📺 영상 넣기 (교회 소식 앞·뒤, 예배 시작 전·마친 뒤) ----- */
+  let videoList = [];
+  const spotOpts = (at) => VIDEO_SPOTS.map((x) => `<option value="${x.at}"${x.at === at ? " selected" : ""}>${x.label}</option>`).join("");
+  $("vid-at").innerHTML = spotOpts("before-notice");
+  const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  function renderVideos() {
+    $("vid-list").innerHTML = videoList.map((v, i) => `<div class="it"><span>▶ ${esc(v.title)}${v.dur ? ` <small class="hint">(${mmss(v.dur)})</small>` : ""}</span>
+      <select data-vat="${i}" aria-label="넣을 자리">${spotOpts(v.at)}</select>
+      <a href="https://youtu.be/${encodeURIComponent(v.yt)}${v.start ? "?t=" + v.start : ""}" target="_blank" rel="noopener">보기</a>
+      <button type="button" class="btn" data-vdel="${i}" title="빼기">✕</button></div>`).join("");
+  }
+  $("vid-list").addEventListener("change", (e) => { const i = e.target.dataset.vat; if (i != null) videoList[+i].at = e.target.value; });
+  $("vid-list").addEventListener("click", (e) => { const b = e.target.closest("[data-vdel]"); if (b) { videoList.splice(+b.dataset.vdel, 1); renderVideos(); } });
+  $("vid-add").onclick = () => busy($("vid-add"), async () => {
+    const url = $("vid-url").value.trim(), id = ytId(url);
+    if (!id) { $("vid-msg").textContent = "유튜브 주소를 알아보지 못했습니다. 주소 전체를 붙여 넣어 주세요."; return; }
+    $("vid-msg").textContent = "영상을 확인하는 중…";
+    let info = { title: "", dur: 0 };
+    try { info = await ytInfo(id); } catch (e) { $("vid-msg").textContent = "⚠ " + e.message; return; }
+    videoList.push({ yt: id, title: (info.title || "영상").slice(0, 80), start: ytStart(url) || 0, dur: info.dur || 0, at: $("vid-at").value });
+    $("vid-url").value = ""; renderVideos();
+    $("vid-msg").textContent = `✔ 넣었습니다: ${info.title || "영상"} — [확정하기]를 누르면 예배 화면에 들어갑니다.`;
+  });
 
   /* ----- 배경음악 (BGM) ----- */
   let bgmPicked = [], bgmFiles = [];
@@ -1228,14 +1276,13 @@ requireLogin($("gate"), async () => {
     if (url == null) return;
     const id = ytId(url);
     if (!id) { $("ss-msg").textContent = "유튜브 주소가 아닙니다. 주소 전체를 다시 붙여 넣어 주세요."; return; }
-    let title = "";
-    try {   // 영상 제목 자동으로 (실패하면 직접 적기)
-      const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent("https://www.youtube.com/watch?v=" + id)}`);
-      if (r.ok) title = (await r.json()).title || "";
-    } catch (e) {}
+    let title = "", dur = 0;
+    $("ss-msg").textContent = "영상을 확인하는 중…";
+    try { const info = await ytInfo(id); title = info.title || ""; dur = info.dur || 0; }   // 제목·길이 자동으로 (실패하면 직접 적기)
+    catch (e) { $("ss-msg").textContent = "⚠ " + e.message; }
     title = prompt("화면 목록에 보일 영상 이름", title || "영상");
     if (title == null) return;
-    sermonSlides = [...sermonSlides, { kind: "video", id: "yt-" + id + "-" + Date.now().toString(36), yt: id, start: ytStart(url), label: title.trim() || "영상", on: true, mine: true }];
+    sermonSlides = [...sermonSlides, { kind: "video", id: "yt-" + id + "-" + Date.now().toString(36), yt: id, start: ytStart(url), label: title.trim() || "영상", on: true, mine: true, ...(dur ? { dur } : {}) }];
     renderSermonSlides();
     $("ss-msg").textContent = "영상을 맨 뒤에 붙였습니다. ▲▼로 원하는 자리로 옮기세요.";
   };
@@ -1499,7 +1546,7 @@ requireLogin($("gate"), async () => {
       gospel: $("is-praise").checked ? gospelPicked.map(freshSong) : [],
       gospelAfter: $("is-praise").checked ? freshSong(gospelAfter) : null,
       sermonSlides: sermonSlides.map(({ isNew, ...x }) => x), sermonGone: [...ssGone].slice(-200), manuscript: manuscriptInfo, updatedAt: Date.now(),
-      bulletinTheme: themeValue(), slideTheme: slideThemeChoice, bgm: bgmPicked, issueNo: num("b-issue"), heidelberg: num("b-heid"),
+      bulletinTheme: themeValue(), slideTheme: slideThemeChoice, bgm: bgmPicked, videos: videoList, issueNo: num("b-issue"), heidelberg: num("b-heid"),
       pinned: [...pinned], pinV: 2, contiDoc,
       afternoon: { on: $("pm-on").checked, title: $("pm-title").value.trim(), songs: pmSongs.filter(Boolean).map(freshSong) },
     };

@@ -189,7 +189,7 @@ export function sermonItems(list, section) {
     ? { section, type: "external", title: s.label || "강의 PPT", sermon: true }
     : s.kind === "video"
     ? { section, type: "video", title: s.label || "영상", sermon: true,
-        ...(s.yt ? { yt: s.yt, start: s.start || 0 } : { fileId: s.fileId || s.id }) }
+        ...(s.yt ? { yt: s.yt, start: s.start || 0 } : { fileId: s.fileId || s.id }), ...(s.dur ? { dur: s.dur } : {}) }
     : { section, type: "text", title: s.ref, body: s.text || "", sermon: true });
 }
 

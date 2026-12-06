@@ -134,6 +134,16 @@ export function afternoonItems(w) {
   ];
 }
 
+/** 📺 주간 준비에서 넣은 유튜브 영상: 자리(at)마다 영상 화면 한 장 */
+export const VIDEO_SPOTS = [
+  { at: "start", label: "예배 시작 전 (첫 화면 뒤)" },
+  { at: "before-notice", label: "교회 소식(광고) 앞" },
+  { at: "after-notice", label: "교회 소식(광고) 뒤" },
+  { at: "end", label: "예배 마친 뒤 (축도 뒤)" },
+];
+const videoAt = (w, at, section) => (w.videos || []).filter((v) => v && v.yt && v.at === at)
+  .map((v) => ({ section, type: "video", title: v.title || "영상", yt: v.yt, start: v.start || 0, ...(v.dur ? { dur: v.dur } : {}) }));
+
 const H = (section, no, extra = {}) => ({ section, type: "hymn", no: Number(no), title: hymnTitle(no), ...extra });
 /** 복음송가 한 곡: 악보 PPT(드라이브) 또는 가사로 만든 곡(lyrics) */
 export const G = (section, g, fallback = "") => g.lyrics
@@ -147,6 +157,7 @@ const CREED = [
 /** 주일 낮 예배 (8월 2일 주보 순서 기준) */
 function buildSundayItems(w) {
   const items = [{ section: "예배 전", type: "cover", title: "주일 낮 예배", subtitle: koreanDate(w.date) }];
+  items.push(...videoAt(w, "start", "예배 전"));
   // 주보에는 '묵도기원' 옆에 적지만 실제로는 예배 전 찬양 → 두 곡을 부른 뒤 묵도기원
   (w.prelude || []).filter(Boolean).forEach((n) => items.push(H("예배 전 찬양", n)));
   items.push({ section: "묵도기원", type: "title", title: "묵도기원" });
@@ -163,9 +174,12 @@ function buildSundayItems(w) {
     items.push({ section: "성찬", type: "title", title: "성찬식" });
     items.push(H("성찬", COMMUNION_HYMN.no, { note: COMMUNION_HYMN.note, firstVerseOnly: true }));
   }
+  items.push(...videoAt(w, "before-notice", "교회 소식"));
   items.push({ section: "교회 소식", type: "title", title: "교회 소식" });
+  items.push(...videoAt(w, "after-notice", "교회 소식"));
   items.push(H("폐회 찬송", CLOSING_HYMN.no));
   items.push({ section: "축도", type: "title", title: "축도", subtitle: w.preacher || "" });
+  items.push(...videoAt(w, "end", "예배 후"));
   items.push({ section: "예배 후", type: "logo" });
   return items;
 }
@@ -173,9 +187,12 @@ function buildSundayItems(w) {
 /** 온 세대 찬양예배 (넷째 주): 경배와 찬양(복음송가) → 신앙고백 → 광고 → 봉헌 → 대표기도 → 성경봉독 → 설교 → 설교 후 찬양 → 축도 */
 function buildPraiseItems(w) {
   const items = [{ section: "예배 전", type: "cover", title: "온 세대 찬양예배", subtitle: koreanDate(w.date) }];
+  items.push(...videoAt(w, "start", "예배 전"));
   (w.gospel || []).forEach((g) => items.push(G("경배와 찬양", g)));
   items.push(...CREED);
+  items.push(...videoAt(w, "before-notice", "광고"));
   items.push({ section: "광고", type: "title", title: "교회 소식" });
+  items.push(...videoAt(w, "after-notice", "광고"));
   if (w.offertory && w.offertory.no) items.push(H("봉헌", w.offertory.no));
   items.push({ section: "대표기도", type: "title", title: "대표기도", subtitle: w.prayer || "" });
   if (w.passage) items.push({ section: "성경봉독", type: "title", title: "성경봉독", subtitle: w.passage });
@@ -183,6 +200,7 @@ function buildPraiseItems(w) {
   items.push(...sermonItems(w.sermonSlides, "설교"));
   if (w.gospelAfter && w.gospelAfter.id) items.push(G("설교 후 찬양", w.gospelAfter));
   items.push({ section: "축도", type: "title", title: "축도", subtitle: w.preacher || "" });
+  items.push(...videoAt(w, "end", "예배 후"));
   items.push({ section: "예배 후", type: "logo" });
   return items;
 }

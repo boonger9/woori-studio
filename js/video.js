@@ -39,7 +39,8 @@ export function videoControls(live, getSlide, go) {
     return { key: key(), playing: false, pos: (s && s.start) || 0, at: live.now() };
   };
   const pos = () => videoPos(cur(), live.now());
-  const set = (playing, p) => go({ video: { key: key(), playing, pos: Math.max(0, p), at: live.now() } });
+  const volOf = () => { const v = cur().vol; return v == null ? null : v; };
+  const set = (playing, p, vol = volOf()) => go({ video: { key: key(), playing, pos: Math.max(0, p), at: live.now(), ...(vol == null ? {} : { vol: Math.round(vol) }) } });
   return {
     isVideo: () => { const s = getSlide(); return !!(s && s.type === "video" && live.state.mode === "slide"); },
     playing: () => !!cur().playing,
@@ -49,6 +50,11 @@ export function videoControls(live, getSlide, go) {
     toggle: () => set(!cur().playing, pos()),
     restart: () => set(cur().playing, (getSlide() && getSlide().start) || 0),
     back10: () => set(cur().playing, pos() - 10),
+    fwd10: () => set(cur().playing, pos() + 10),
+    seek: (p) => set(cur().playing, p),
+    vol: () => { const v = volOf(); return v == null ? 100 : v; },
+    setVol: (v) => set(cur().playing, pos(), Math.max(0, Math.min(100, v))),
+    dur: () => { const s = getSlide(); return (s && s.dur) || 0; },
   };
 }
 
@@ -117,8 +123,10 @@ export function createVideoPlayer({ now, onSound = () => {}, onError = () => {} 
     cur.state = state || { playing: false, pos: (cur.slide && cur.slide.start) || 0, at: now() };
     if (!cur.ready) return;
     const st = cur.state, want = videoPos(st, now()), playing = !!st.playing;
+    const vol = st.vol == null ? 100 : st.vol;
     if (cur.yt) {
       const p = cur.yt;
+      try { p.setVolume(vol); } catch (e) {}
       const t = (p.getCurrentTime && p.getCurrentTime()) || 0;
       if (Math.abs(t - want) > 1.5) p.seekTo(want, true);
       if (playing) {
@@ -132,6 +140,7 @@ export function createVideoPlayer({ now, onSound = () => {}, onError = () => {} 
       } else p.pauseVideo();
     } else if (cur.video) {
       const v = cur.video;
+      v.volume = Math.max(0, Math.min(1, vol / 100));
       if (Math.abs(v.currentTime - want) > 1.5) { try { v.currentTime = want; } catch (e) {} }
       if (playing) {
         v.muted = false;

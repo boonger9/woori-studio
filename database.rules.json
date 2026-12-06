@@ -38,6 +38,9 @@
           },
           "$other": {
             ".validate": false
+          },
+          "vol": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
           }
         },
         "$other": {

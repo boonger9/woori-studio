@@ -38,10 +38,14 @@
   </details>
   <div style="display:grid; gap:10px">
     <div class="v-ctl" id="vctl" hidden>
-      <button class="btn next" id="v-play">▶ 재생</button>
-      <button class="btn" id="v-back">⏪ 10초</button>
-      <button class="btn" id="v-restart">⏮ 처음</button>
-      <span class="v-time" id="v-time">0:00</span>
+      <div class="v-row">
+        <button class="btn next" id="v-play">▶ 재생</button>
+        <button class="btn" id="v-back">⏪ 10초</button>
+        <button class="btn" id="v-fwd">10초 ⏩</button>
+        <button class="btn" id="v-restart">⏮</button>
+      </div>
+      <div class="v-row"><span class="v-time" id="v-time">0:00</span><input type="range" id="v-seek" min="0" max="600" step="1" value="0" aria-label="영상 위치"><span class="v-dur" id="v-dur">-:--</span></div>
+      <div class="v-row"><span class="v-vic">🔊</span><input type="range" id="v-vol" min="0" max="100" step="1" value="100" aria-label="영상 소리 크기"><span class="v-volv" id="v-volv">100</span></div>
     </div>
     <details class="rm-stage" id="stage-box">
       <summary>📣 설교자에게 <span id="st-timer"></span></summary>
@@ -68,7 +72,7 @@ import { createLive, clamp, keepAwake, watchDisplayPresence } from "./js/live.js
 import { loadManifest } from "./js/media.js";
 import { videoControls, fmtTime } from "./js/video.js";
 import { watchStage, startTimer, sendMessage, timerView, QUICK_MESSAGES } from "./js/stage.js";
-import { mountBgmControls } from "./js/bgm.js";
+import { mountBgmControls, stopBgmForVideo } from "./js/bgm.js";
 
 const manifest = await loadManifest(); // 이번 주 악보 PPT 그림 목록
 
@@ -143,24 +147,44 @@ requireLogin($("gate"), () => {
     const c = document.querySelector("#rstrip button.cur"); if (c) c.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 
+  let oldVideoRules = false;
   async function go(patch) {
     buzz();
-    try { await live.update(patch); } catch (e) { alert(e.message); }
+    if (oldVideoRules && patch.video && "vol" in patch.video) { const { vol, ...v } = patch.video; patch = { ...patch, video: v }; }
+    try { await live.update(patch); }
+    catch (e) {
+      if (patch.video && "vol" in patch.video && /permission/i.test(String(e && (e.code || e.message)))) {   // Firebase 규칙이 옛것: 소리 크기 빼고 다시
+        oldVideoRules = true; const { vol, ...v } = patch.video;
+        $("now").textContent = "Firebase 규칙을 새로 게시해야 영상 소리 조절이 됩니다";
+        try { await live.update({ ...patch, video: v }); } catch (e2) { alert(e2.message); }
+      } else alert(e.message);
+    }
   }
   const step = (d) => go({ index: clamp((live.state.index || 0) + d, 0, Math.max(0, slides.length - 1)), mode: "slide" });
   const toggle = (m) => go({ mode: live.state.mode === m ? "slide" : m });
 
   // 영상 화면: 재생·멈춤·10초 뒤로·처음부터
   const vc = videoControls(live, () => slides[live.state.index || 0], go);
+  let vSeekDrag = false, vVolDrag = false, vVolT = null;
   function renderVideo() {
     const on = vc.isVideo();
     $("vctl").hidden = !on;
     if (!on) return;
     $("v-play").textContent = vc.playing() ? "⏸ 멈춤" : "▶ 재생";
-    $("v-time").textContent = fmtTime(vc.pos());
+    const d = vc.dur(), p = vc.pos();
+    $("v-seek").parentElement.hidden = !d;
+    $("v-dur").textContent = d ? fmtTime(d) : "-:--";
+    $("v-seek").max = String(Math.max(1, Math.floor(d || 600)));
+    if (!vSeekDrag) { $("v-seek").value = String(Math.floor(p)); $("v-time").textContent = fmtTime(p); }
+    if (!vVolDrag) { $("v-vol").value = String(vc.vol()); $("v-volv").textContent = String(vc.vol()); }
   }
-  $("v-play").onclick = () => vc.toggle();
+  $("v-play").onclick = () => { if (!vc.playing()) stopBgmForVideo(live.now(), "remote"); vc.toggle(); };   // 영상을 틀면 배경음악은 서서히 꺼짐
   $("v-back").onclick = () => vc.back10();
+  $("v-fwd").onclick = () => vc.fwd10();
+  $("v-seek").addEventListener("input", () => { vSeekDrag = true; $("v-time").textContent = fmtTime(+$("v-seek").value); });
+  $("v-seek").addEventListener("change", () => { vSeekDrag = false; vc.seek(+$("v-seek").value); });
+  $("v-vol").addEventListener("input", () => { vVolDrag = true; $("v-volv").textContent = $("v-vol").value; if (!vVolT) vVolT = setTimeout(() => { vVolT = null; vc.setVol(+$("v-vol").value); }, 250); });
+  $("v-vol").addEventListener("change", () => { clearTimeout(vVolT); vVolT = null; vc.setVol(+$("v-vol").value); setTimeout(() => { vVolDrag = false; }, 400); });
   $("v-restart").onclick = () => vc.restart();
   setInterval(renderVideo, 500);
 

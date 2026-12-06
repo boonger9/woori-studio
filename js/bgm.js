@@ -64,6 +64,13 @@ export async function setBgm(patch, now, who = "") {
   }
 }
 
+/** 영상이 재생될 때: 배경음악이 켜져 있으면 서서히 끄기 (끈 자리 기억) */
+export function stopBgmForVideo(now, who) {
+  const t = Math.round(now || Date.now());
+  if (!isOn(last, t)) return Promise.resolve();
+  return setBgm({ playing: false, pos: bgmPos(last, t, 0) + FADE_OUT / 1000 }, t, who).catch(() => {});
+}
+
 /* ---------- BGM 곡 목록 (확정하지 않아도 발표자·리모컨에서 바로 고름) : Firestore config/bgm ---------- */
 export const driveAudioUrl = (id) => `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`;
 export function watchLibrary(fn) {
