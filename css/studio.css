@@ -236,7 +236,7 @@ body.presenter { background: #0f1523; color: #e8ecf5; height: 100vh; overflow: h
 @media (max-width: 900px) { .pr-main { grid-template-columns: 1fr; overflow: auto; } body.presenter { overflow: auto; } }
 
 /* ---------- 폰 리모컨 ---------- */
-body.remote { background: #0f1523; color: #e8ecf5; min-height: 100vh; overscroll-behavior: none; }
+body.remote { background: #0f1523; color: #e8ecf5; min-height: 100vh; overscroll-behavior: none; overflow-x: hidden; }
 .rm { display: flex; flex-direction: column; gap: 12px; padding: 12px 12px calc(16px + env(safe-area-inset-bottom)); min-height: 100vh; }
 .rm > :last-child { margin-top: auto; } /* 이전·다음 버튼은 늘 맨 아래 */
 .rm-home { padding: 4px 12px; font-size: 13px; min-height: 0; }
@@ -307,14 +307,15 @@ body.display .sl-external .ext-note { display: none; }
   font-weight: 700; line-height: 1.5; word-break: keep-all; overflow: hidden; text-shadow: var(--sl-shadow); }
 
 /* 배경음악 🎵 단추 (발표자·리모컨) */
-.bgm-ctl { display: grid; gap: 6px; padding: 8px 10px; border-radius: 12px; background: #161e31; color: #e8ecf5; }
+.bgm-ctl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px 10px; border-radius: 12px; background: #161e31; color: #e8ecf5; max-width: 100%; box-sizing: border-box; }
+.bgm-ctl > *, .bgm-ctl .bgm-top > *, .bgm-ctl .bgm-row > *, .bgm-ctl .bgm-prog > * { min-width: 0; }
 .bgm-ctl[hidden] { display: none; }
 .bgm-ctl .bgm-top, .bgm-ctl .bgm-row { display: flex; align-items: center; gap: 6px; }
 .bgm-ctl .bgm-empty { display: none; font-size: 13px; color: #9fb0d0; line-height: 1.5; }
 .bgm-ctl.empty .bgm-empty { display: block; }
 .bgm-ctl.empty .bgm-top, .bgm-ctl.empty .bgm-row { display: none; }
 .bgm-ctl .bgm-ic { font-size: 20px; }
-.bgm-ctl .bgm-sel { flex: 1; min-width: 0; padding: 8px; border-radius: 8px; border: 1px solid #2c3a5e; background: #0f1628; color: #e8ecf5; font: inherit; font-size: 14px; }
+.bgm-ctl .bgm-sel { flex: 1; min-width: 0; width: 100%; text-overflow: ellipsis; padding: 8px; border-radius: 8px; border: 1px solid #2c3a5e; background: #0f1628; color: #e8ecf5; font: inherit; font-size: 14px; }
 .bgm-ctl .btn { padding: 8px 12px; font-size: 14px; }
 .bgm-ctl .bgm-play { flex: 1; }
 .bgm-ctl .bgm-play.on { background: #7a4b00; border-color: #b07a1c; color: #fff; }
@@ -331,4 +332,9 @@ body.display .sl-external .ext-note { display: none; }
 @media (max-width: 1250px) {
   .pr-side .bgm-ctl { grid-template-columns: 1fr; }
   .pr-side .bgm-ctl .bgm-top, .pr-side .bgm-ctl .bgm-row { grid-column: 1; }
+}
+
+/* 폰: 글씨 16px 미만인 칸을 누르면 아이폰이 화면을 확대해 버려서 잘려 보임 → 16px로 */
+@media (max-width: 700px) {
+  .bgm-ctl .bgm-sel, .bgm-ctl .bgm-yt { font-size: 16px; }
 }
