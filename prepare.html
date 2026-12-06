@@ -375,6 +375,7 @@ import { mountStage, slideLabel } from "./js/render.js";
 import { expandItems } from "./js/deck.js";
 import { sermonItems } from "./js/sermon.js";
 import { SLIDE_THEMES, resolveSlideTheme, applySlideTheme } from "./js/themes.js";
+import { addToLibrary } from "./js/bgm.js";
 
 const $ = (id) => document.getElementById(id);
 let manuscriptInfo = null, maskMap = [], gospelSongs = [], gospelPicked = [], gospelAfter = null, sermonSlides = [], schoolDoc = null, pmSongs = [null, null], scoresCache = null, contiDoc = null;
@@ -928,6 +929,7 @@ requireLogin($("gate"), async () => {
     try {
       const r = await callGas("listBgm");
       bgmFiles = r.files.map((f) => ({ id: f.id, title: f.title }));
+      addToLibrary(bgmFiles).catch(() => {});   // 발표자·리모컨에서 확정 없이 바로 고를 수 있게
       $("bgm-msg").innerHTML = (bgmFiles.length ? `BGM 폴더에 ${bgmFiles.length}곡` : "BGM 폴더가 비어 있습니다. [📎 음악 올리기]로 넣어 주세요.") + ` <a href="${esc(r.folderUrl)}" target="_blank" rel="noopener">폴더 열기</a>`;
       renderBgm();
     } catch (e) {
@@ -970,6 +972,7 @@ requireLogin($("gate"), async () => {
       const t = { id: "yt-" + v, title: (info.title || "유튜브 " + v).slice(0, 80), ...(info.dur ? { dur: info.dur } : {}) };
       bgmFiles = [...bgmFiles.filter((x) => x.id !== t.id), t];
       bgmPicked = [...bgmPicked.filter((x) => x.id !== t.id), t];
+      addToLibrary([t]).catch(() => {});
       $("bgm-yt").value = "";
       $("bgm-msg").textContent = `✔ 유튜브 곡을 이번 주 곡으로 넣었습니다: ${t.title}`;
       renderBgm();
@@ -984,6 +987,7 @@ requireLogin($("gate"), async () => {
         const r = await callGas("uploadSermonArt", { to: "bgm", name: f.name, mimeType: f.type || "audio/mpeg", base64: await fileB64(f) });
         bgmFiles = [...bgmFiles.filter((x) => x.id !== r.file.id), { id: r.file.id, title: r.file.title }];
         bgmPicked = [...bgmPicked, { id: r.file.id, title: r.file.title }];
+        addToLibrary([{ id: r.file.id, title: r.file.title }]).catch(() => {});
         $("bgm-msg").textContent = `✔ ${f.name}을 올리고 이번 주 곡으로 체크했습니다.`;
       } catch (e) {
         $("bgm-msg").textContent = /알 수 없는 요청|날짜가 없습니다/.test(e.message) ? "Apps Script를 새 버전으로 배포해야 음악을 올릴 수 있습니다." : `${f.name}: ${e.message}`;

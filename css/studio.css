@@ -182,7 +182,17 @@ body.presenter { background: #0f1523; color: #e8ecf5; height: 100vh; overflow: h
 .pr-cur, .pr-side { display: grid; gap: 10px; min-height: 0; }
 .pr-cur { grid-template-rows: auto 1fr auto; }
 .pr-side { display: flex; flex-direction: column; }
-.pr-side > .pr-list { flex: 1 1 0; }
+.pr-side > .pr-list { flex: 1 1 0; min-height: 150px; }
+.pr-side { overflow-y: auto; }
+.pr-side .pr-next { width: min(100%, calc(21vh * 16 / 9)); margin: 0 auto; }
+.pr-side > div:first-child, .pr-side .pr-modes, .pr-side .pr-stage { flex: none; }
+.pr-side .pr-timer { flex: none; font-size: 34px; }
+.pr-side { gap: 8px; }
+.pr-side .bgm-ctl { padding: 6px 8px; gap: 4px; }
+.pr-side .bgm-ctl { flex: none; grid-template-columns: minmax(0, 1fr) auto; }
+.pr-side .bgm-ctl .bgm-top { grid-column: 1; } .pr-side .bgm-ctl .bgm-row { grid-column: 2; }
+.pr-side .bgm-ctl .bgm-prog, .pr-side .bgm-ctl .bgm-add, .pr-side .bgm-ctl .bgm-empty { grid-column: 1 / -1; }
+.pr-side .bgm-ctl .bgm-play { white-space: nowrap; }
 .pr-label { font-size: 14px; color: #8f9bb8; display: flex; justify-content: space-between; }
 .pr-cur .stage-wrap { border-radius: 10px; outline: 3px solid #e0483e; }
 .pr-next { aspect-ratio: 16/9; border-radius: 10px; }
@@ -312,4 +322,13 @@ body.display .sl-external .ext-note { display: none; }
 .bgm-ctl.empty .bgm-prog { display: none; }
 .bgm-ctl .bgm-prog .btn { padding: 4px 10px; }
 .bgm-ctl .bgm-seek { flex: 1; min-width: 60px; height: 22px; accent-color: #d6a03a; cursor: pointer; }
+.bgm-ctl .bgm-add summary { cursor: pointer; font-size: 13px; color: #9fb0d0; }
+.bgm-ctl.empty .bgm-add { display: block; }
+.bgm-ctl .bgm-addrow { display: flex; gap: 6px; margin-top: 6px; }
+.bgm-ctl .bgm-yt { flex: 1; min-width: 0; padding: 8px; border-radius: 8px; border: 1px solid #2c3a5e; background: #0f1628; color: #e8ecf5; font: inherit; font-size: 13px; }
+.bgm-ctl .bgm-addmsg { font-size: 12px; color: #f0c36a; margin-top: 4px; }
 .bgm-ctl .bgm-vol { min-width: 42px; text-align: center; font-variant-numeric: tabular-nums; font-size: 14px; }
+@media (max-width: 1250px) {
+  .pr-side .bgm-ctl { grid-template-columns: 1fr; }
+  .pr-side .bgm-ctl .bgm-top, .pr-side .bgm-ctl .bgm-row { grid-column: 1; }
+}

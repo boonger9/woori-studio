@@ -3,7 +3,7 @@
 //   지금 위치 = pos + (켜져 있으면 at 이후 흐른 시간)  ← 송출 화면과 발표자 화면이 같은 셈을 함
 //   id가 "yt-…"이면 유튜브 영상(소리만), 아니면 드라이브 BGM 폴더의 음악 파일
 //   같은 PC 안에서는 인터넷이 끊겨도 BroadcastChannel로 바로 전달
-import { rtdb, ref, onValue, set } from "./firebase.js";
+import { rtdb, ref, onValue, set, db, doc, onSnapshot, getDoc, setDoc } from "./firebase.js";
 import { loadYT } from "./video.js";
 
 const PATH = "live/bgm";
@@ -45,7 +45,10 @@ export function watchBgm(fn) {
 let oldRules = false;   // Firebase 규칙이 옛것이면 위치(pos) 없이 보냄
 /** 상태 바꾸기 (now: 서버 기준 시각) */
 export async function setBgm(patch, now, who = "") {
-  const next = { id: "", title: "", playing: false, vol: DEFAULT_VOL, pos: 0, ...(last || {}), ...patch, at: Math.round(now || Date.now()), by: who.slice(0, 40) };
+  const t = Math.round(now || Date.now());
+  const keep = !("pos" in patch) && last && isOn(last, t) && (!("id" in patch) || patch.id === last.id)
+    ? { pos: bgmPos(last, t, 0) } : {};   // 소리 크기만 바꿀 때: 지금 위치 그대로 (처음으로 돌아가지 않게)
+  const next = { id: "", title: "", playing: false, vol: DEFAULT_VOL, pos: 0, ...(last || {}), ...keep, ...patch, at: t, by: who.slice(0, 40) };
   next.pos = Math.max(0, Math.round((+next.pos || 0) * 10) / 10);
   emit(next);
   if (bc) bc.postMessage(next);
@@ -59,6 +62,46 @@ export async function setBgm(patch, now, who = "") {
     await send(noPos);
     throw new Error("Firebase 규칙을 새로 게시해야 폰 리모컨에서 '곡 위치 옮기기'가 됩니다 (켜기·끄기는 됩니다)");
   }
+}
+
+/* ---------- BGM 곡 목록 (확정하지 않아도 발표자·리모컨에서 바로 고름) : Firestore config/bgm ---------- */
+export const driveAudioUrl = (id) => `https://drive.usercontent.google.com/download?id=${encodeURIComponent(id)}&export=download&confirm=t`;
+export function watchLibrary(fn) {
+  return onSnapshot(doc(db, "config", "bgm"), (s) => fn((s.exists() && s.data().tracks) || []), () => fn([]));
+}
+/** 곡 넣기·고치기 (같은 id는 새 것으로) */
+export async function addToLibrary(items) {
+  const ref0 = doc(db, "config", "bgm");
+  const cur = ((await getDoc(ref0)).data() || {}).tracks || [];
+  const map = new Map(cur.map((t) => [t.id, t]));
+  for (const t of items) if (t && t.id) map.set(t.id, { ...(map.get(t.id) || {}), id: t.id, title: String(t.title || "배경음악").slice(0, 80), ...(t.dur ? { dur: Math.round(t.dur) } : {}) });
+  await setDoc(ref0, { tracks: [...map.values()].slice(-100), updatedAt: Date.now() });
+}
+/** 유튜브 영상의 제목·길이 (화면 밖 작은 재생기로, 소리 없이) */
+export async function ytInfo(v) {
+  await loadYT();
+  const host = document.createElement("div");
+  host.style.cssText = "position:fixed;left:-9999px;top:0;width:200px;height:113px";
+  document.body.appendChild(host);
+  const d = document.createElement("div"); host.appendChild(d);
+  try {
+    return await new Promise((res, rej) => {
+      const to = setTimeout(() => rej(new Error("유튜브에서 답이 없습니다")), 15000);
+      const pl = new window.YT.Player(d, { width: 200, height: 113, videoId: v, playerVars: { controls: 0 },
+        events: {
+          onReady: () => {
+            pl.mute(); pl.playVideo();
+            const t0 = Date.now();
+            const iv = setInterval(() => {
+              const dur = pl.getDuration ? pl.getDuration() : 0;
+              const title = (pl.getVideoData && pl.getVideoData().title) || "";
+              if ((dur > 0 && title) || Date.now() - t0 > 12000) { clearInterval(iv); clearTimeout(to); pl.stopVideo(); res({ dur: Math.round(dur), title }); }
+            }, 300);
+          },
+          onError: (e) => { clearTimeout(to); rej(new Error(e.data === 101 || e.data === 150 ? "이 영상은 다른 사이트에서 재생할 수 없게 막혀 있습니다. 다른 영상을 골라 주세요." : "영상을 열 수 없습니다 (주소 확인)")); },
+        } });
+    });
+  } finally { setTimeout(() => host.remove(), 500); }
 }
 
 /* ---------- 송출 화면: 실제로 소리 내기 ---------- */
@@ -221,12 +264,14 @@ export function mountBgmControls(el, { tracks, now, who, srcOf = () => null, onE
     <div class="bgm-row"><button type="button" class="btn bgm-play">▶ 서서히 켜기</button>
     <button type="button" class="btn bgm-dn" aria-label="소리 작게">－</button><span class="bgm-vol">40%</span><button type="button" class="btn bgm-up" aria-label="소리 크게">＋</button></div>
     <div class="bgm-prog"><button type="button" class="btn bgm-rew" title="처음부터">⏮</button><span class="bgm-t">0:00</span>
-    <input type="range" class="bgm-seek" min="0" max="100" step="1" value="0" aria-label="곡 위치 (끌어서 옮기기)"><span class="bgm-d">-:--</span></div>`;
+    <input type="range" class="bgm-seek" min="0" max="100" step="1" value="0" aria-label="곡 위치 (끌어서 옮기기)"><span class="bgm-d">-:--</span></div>
+    <details class="bgm-add"><summary>＋ 유튜브 곡 추가</summary><div class="bgm-addrow"><input type="url" class="bgm-yt" placeholder="유튜브 주소 붙여넣기"><button type="button" class="btn bgm-ytadd">추가</button></div><div class="bgm-addmsg"></div></details>`;
   const q = (c) => el.querySelector(c);
   let st = null, dragging = false;
   const durs = new Map();   // 곡 id → 길이(초)
   const send = (patch) => setBgm(patch, now(), who).catch((e) => onError(e && e.message ? e.message : "배경음악 단추가 전달되지 않았습니다"));
-  const list = () => tracks() || [];
+  let lib = [];   // 확정 없이 넣은 곡들 (config/bgm)
+  const list = () => { const a = tracks() || []; return [...a, ...lib.filter((t) => !a.some((x) => x.id === t.id))]; };
   const selId = () => q(".bgm-sel").value;
   const curTrack = () => list().find((t) => t.id === selId()) || list()[0];
   const durOf = (id) => durs.get(id) || (list().find((t) => t.id === id) || {}).dur || 0;
@@ -236,7 +281,7 @@ export function mountBgmControls(el, { tracks, now, who, srcOf = () => null, onE
     if (!t || durs.has(t.id) || t.dur || ytOf(t.id)) return;
     durs.set(t.id, 0);
     try {
-      const url = await srcOf(t.id); if (!url) { durs.delete(t.id); return; }
+      const url = (await srcOf(t.id)) || driveAudioUrl(t.id);
       const a = new Audio(); a.preload = "metadata"; a.muted = true;
       a.onloadedmetadata = () => { if (isFinite(a.duration)) { durs.set(t.id, a.duration); tick(); } a.removeAttribute("src"); a.load(); };
       a.onerror = () => durs.delete(t.id);
@@ -294,9 +339,23 @@ export function mountBgmControls(el, { tracks, now, who, srcOf = () => null, onE
     send({ id: t.id, title: t.title || "", pos: +seek.value, playing: isOn(st, now()) && st.id === t.id });
   });
   const vol = (d) => send({ vol: Math.max(0, Math.min(100, ((st && st.vol) ?? DEFAULT_VOL) + d)) });
+  q(".bgm-ytadd").onclick = async () => {
+    const m = q(".bgm-yt").value.trim().match(/(?:youtu\.be\/|v=|\/shorts\/|\/live\/|\/embed\/)([\w-]{11})/) || q(".bgm-yt").value.trim().match(/^([\w-]{11})$/);
+    if (!m) { q(".bgm-addmsg").textContent = "유튜브 주소를 알아보지 못했습니다."; return; }
+    q(".bgm-addmsg").textContent = "확인하는 중…"; q(".bgm-ytadd").disabled = true;
+    try {
+      const info = await ytInfo(m[1]);
+      const t = { id: "yt-" + m[1], title: info.title || "유튜브 " + m[1], dur: info.dur };
+      await addToLibrary([t]);
+      q(".bgm-yt").value = ""; q(".bgm-addmsg").textContent = "✔ 추가했습니다: " + t.title;
+      setTimeout(() => { q(".bgm-sel").value = t.id; tick(); }, 300);
+    } catch (e) { q(".bgm-addmsg").textContent = "⚠ " + (e && e.message || e); }
+    finally { q(".bgm-ytadd").disabled = false; }
+  };
   q(".bgm-dn").onclick = () => vol(-10);
   q(".bgm-up").onclick = () => vol(10);
   watchBgm((s) => { st = s; render(); });
+  watchLibrary((l) => { lib = l; render(); });
   render();
   return { render };
 }

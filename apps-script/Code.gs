@@ -182,6 +182,7 @@ function uploadSermonArt_({ date, name, mimeType, base64, to }) {
     if (!/^audio\//.test(mimeType || '') && !/\.(mp3|m4a|aac|wav|ogg)$/i.test(name || '')) throw new Error('음악 파일(mp3·m4a·wav)만 올릴 수 있습니다: ' + name);
     const bf = bgmFolder_();
     const b = bf.createFile(Utilities.newBlob(Utilities.base64Decode(base64), mimeType || 'audio/mpeg', String(name || 'bgm.mp3').replace(/[\\/]/g, '_')));
+    try { b.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
     return { ok: true, file: { id: b.getId(), name: b.getName(), title: b.getName().replace(/\.[^.]+$/, ''), mimeType: b.getMimeType(), size: b.getSize() }, folderUrl: bf.getUrl() };
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) throw new Error('날짜가 없습니다');
@@ -208,7 +209,10 @@ function listBgm_() {
   const files = folder.getFiles();
   while (files.hasNext()) {
     const f = files.next(), t = f.getMimeType(), n = f.getName();
-    if (/^audio\//.test(t) || /\.(mp3|m4a|aac|wav|ogg)$/i.test(n)) out.push({ id: f.getId(), name: n, title: n.replace(/\.[^.]+$/, ''), mimeType: t, size: f.getSize() });
+    if (/^audio\//.test(t) || /\.(mp3|m4a|aac|wav|ogg)$/i.test(n)) {
+      try { if (f.getSharingAccess() !== DriveApp.Access.ANYONE_WITH_LINK) f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+      out.push({ id: f.getId(), name: n, title: n.replace(/\.[^.]+$/, ''), mimeType: t, size: f.getSize() });
+    }
   }
   out.sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }));
   return { ok: true, folderUrl: folder.getUrl(), files: out };

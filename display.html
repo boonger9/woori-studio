@@ -26,7 +26,7 @@ import { watchDeck, expandItems } from "./js/deck.js";
 import { createLive, announceDisplay, keepAwake } from "./js/live.js";
 import { loadManifest } from "./js/media.js";
 import { createVideoPlayer } from "./js/video.js";
-import { createBgmPlayer, watchBgm } from "./js/bgm.js";
+import { createBgmPlayer, watchBgm, driveAudioUrl } from "./js/bgm.js";
 
 let manifest = await loadManifest(); // 이번 주 악보 PPT 그림 목록
 
@@ -52,7 +52,7 @@ const bgm = createBgmPlayer({
   srcOf: async (id) => {
     if (!(manifest.bgm || {})[id]) manifest = await loadManifest();   // 확정 뒤 새로 만들어진 곡
     const f = (manifest.bgm || {})[id];
-    return f ? "media/" + f : null;
+    return f ? "media/" + f : driveAudioUrl(id);   // 확정 전에 고른 곡은 드라이브에서 바로 (링크 공유된 BGM 폴더)
   },
   onBlocked: (b) => { vSound.hidden = !b; if (b) vSound.textContent = "🔇 소리가 막혔습니다 — 여기를 한 번 누르세요"; },
   onError: (msg) => { vErr.textContent = "⚠ " + msg; vErr.hidden = false; setTimeout(() => { vErr.hidden = true; }, 10000); },
