@@ -208,5 +208,7 @@ export async function buildContiPdf({ date, sections, getGospelScores, onProgres
     pg.forEach((x) => pdf.addImage(x.pic.data, "JPEG", x.x, x.y, x.w, x.h, undefined, "FAST"));
   });
   const base64 = pdf.output("datauristring").split(",")[1];
-  return { base64, pages: pages.length, missing, count };
+  // 쪽마다 어느 예배 순서인지 (인쇄방에서 "오후 예배 쪽만" 고를 때 씀)
+  const pageMap = pages.map((pg, i) => ({ page: i + 1, secs: [...new Set(pg.map((x) => x.pic.sec))], labels: [...new Set(pg.map((x) => x.pic.label))] }));
+  return { base64, pages: pages.length, missing, count, pageMap };
 }

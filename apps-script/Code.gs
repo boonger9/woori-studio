@@ -29,7 +29,7 @@ const CONFIG = {
 };
 
 /** 예배 스튜디오가 기대하는 Apps Script 버전 (주간 준비 ⚙ 점검에서 비교) — 코드를 바꿀 때마다 올림 */
-const GAS_VERSION = '2026-12-06e';
+const GAS_VERSION = '2026-12-07a';
 
 /** ⚙ 점검: 이 Apps Script가 할 수 있는 것과 폴더·키 상태 */
 function health_() {
@@ -90,7 +90,7 @@ function doPost(e) {
       createSchoolDoc: createSchoolDoc_, listScores: listScores_, uploadConti: uploadConti_,
       aiGenerate: aiGenerate_, updateWeekly: updateWeekly_, ping: () => ({ ok: true, now: new Date().toISOString(), version: GAS_VERSION }),
       health: health_, shareBgm: shareBgm_, backupWeek: backupWeek_, heidelbergPdf: heidelbergPdf_,
-      listWorkbook: listWorkbook_, workbookPdf: workbookPdf_
+      listWorkbook: listWorkbook_, workbookPdf: workbookPdf_, printPdf: printPdf_
     };
     const h = handlers[req.action];
     if (!h) return json_({ ok: false, error: '알 수 없는 요청: ' + req.action });
@@ -327,6 +327,30 @@ function workbookPdf_({ folderId, id }) {
   const bytes = blob.getBytes();
   if (bytes.length > CONFIG.MAX_PDF_BYTES) throw new Error('PDF가 너무 큽니다');
   return { ok: true, id: id, name: f.getName(), url: f.getUrl(), base64: Utilities.base64Encode(bytes) };
+}
+
+/** 인쇄방·인쇄 대기 PC용: 인쇄할 PDF 하나를 돌려줌
+ *  kind=bulletin(date) 확정 주보(검토본 → 없으면 게시본) · conti(date) 콘티 · workbook(folderId, fileId) 워크북 */
+function printPdf_({ kind, date, folderId, fileId }) {
+  if (kind === 'workbook') return workbookPdf_({ folderId: folderId, id: fileId });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) throw new Error('날짜가 올바르지 않습니다');
+  let file = null;
+  if (kind === 'bulletin') {
+    const review = subFolder_(DriveApp.getFolderById(CONFIG.BULLETIN_PARENT_ID), CONFIG.REVIEW_FOLDER_NAME);
+    const pub = DriveApp.getFolderById(CONFIG.BULLETIN_FOLDER_ID);
+    for (const folder of [review, pub]) for (const praise of [false, true]) {
+      if (file) break;
+      const it = folder.getFilesByName(bulletinName_(date, praise)); if (it.hasNext()) file = it.next();
+    }
+    if (!file) throw new Error(date + ' 주보 PDF가 아직 없습니다. 주간 준비에서 [확정하기] 뒤 4~6분 기다려 주세요.');
+  } else if (kind === 'conti') {
+    const it = DriveApp.getFolderById(CONFIG.CONTI_FOLDER_ID).getFilesByName(toYymmdd_(date) + ' 콘티.pdf');
+    if (!it.hasNext()) throw new Error(date + ' 콘티가 아직 없습니다. 주간 준비에서 [확정하기] 또는 [콘티 만들기]를 눌러 주세요.');
+    file = it.next();
+  } else throw new Error('알 수 없는 인쇄 종류: ' + kind);
+  const bytes = file.getBlob().getBytes();
+  if (bytes.length > 40 * 1024 * 1024) throw new Error('PDF가 너무 큽니다 (40MB 넘음)');
+  return { ok: true, name: file.getName(), url: file.getUrl(), id: file.getId(), updated: file.getLastUpdated().getTime(), base64: Utilities.base64Encode(bytes) };
 }
 
 /** 설교그림/날짜 폴더 (없으면 만듦) */

@@ -300,7 +300,7 @@
       <div class="grid2">
         <label class="f">오후 예배 제목 <span class="row" style="gap:6px;flex-wrap:nowrap"><input type="text" id="pm-title" placeholder="예: 16주(2)-하이델베르크44문" style="flex:1"><button class="btn" id="pm-heid-load" type="button" title="하이델베르크 원고 폴더에서 가장 최근 원고 이름 넣기">📖 최신 원고</button></span>
           <small class="hint" id="pm-heid-msg"></small>
-          <span class="row" style="gap:6px;margin-top:4px"><button class="btn" id="pm-wb-print" type="button" title="위 제목과 같은 이름의 원고(없으면 가장 최근 원고)를 PDF로 바꿔 바로 인쇄">🖨 워크북 인쇄</button><button class="btn" id="pm-wb-open" type="button">📄 PDF로 보기</button><small class="hint" id="pm-wb-msg"></small></span>
+          <span class="row" style="gap:6px;margin-top:4px"><a class="btn" href="print.html" target="_blank" rel="noopener" data-printroom>🖨 워크북은 인쇄방에서</a></span>
           <small class="hint">수요기도회 워크북은 홈 → <a href="workbook.html">🖨 워크북 인쇄</a></small></label>
         <p class="hint" style="align-self:end">제목 아래에 "오후 예배 · 하이델베르크 요리문답 제<b id="pm-heid"></b>주일"이 함께 나옵니다 (아래 주보 칸의 숫자).</p>
       </div>
@@ -351,7 +351,7 @@
         <label class="f">주보 호수 (제 ○호) <input type="number" id="b-issue"></label>
         <label class="f">오후 예배 하이델베르크 요리문답 (제 ○주일) <input type="number" id="b-heid" min="1" max="52"></label>
       </div>
-      <div class="row"><button class="btn" id="b-preview">주보 미리보기 (새 창)</button><button class="btn primary" id="b-print">🖨 주보 인쇄</button><span class="hint">확정하면 이 모양 그대로 PDF가 만들어져 드라이브 '주보pdf_검토' 폴더에 올라갑니다.</span></div>
+      <div class="row"><button class="btn" id="b-preview">주보 미리보기 (새 창)</button><button class="btn primary" id="b-print">🖨 인쇄방 열기</button><span class="hint">확정하면 이 모양 그대로 PDF가 만들어져 드라이브 '주보pdf_검토' 폴더에 올라갑니다.</span></div>
       <details id="b-fixed-box">
         <summary>주보 고정 내용 고치기 (모임 안내 · 일꾼 · 헌금위원 · 기도순서 등, 가끔 바뀌는 것)</summary>
         <div style="display:grid;gap:8px;margin-top:10px">
@@ -392,8 +392,8 @@
       <div class="row">
         <a class="btn" id="b-open" target="_blank" rel="noopener" hidden>① 검토본 PDF 열어 보기</a>
         <button class="btn primary" id="b-publish" hidden>② 홈페이지에 올리기</button>
-        <button class="btn" id="b-print2">🖨 주보 인쇄</button>
-        <a class="btn" id="b-remote" href="print.html">📱 다른 컴퓨터로 인쇄 보내기</a>
+        <button class="btn" id="b-print2">🖨 인쇄방 열기 (주보·콘티·워크북)</button>
+        <a class="btn" id="b-remote" href="print.html" hidden>인쇄방</a>
       </div>
     </div>
   </div>
@@ -429,6 +429,7 @@ import { VIDEO_SPOTS } from "./js/worship.js";
 import { addToLibrary, removeFromLibrary, getLibrary, ytInfo } from "./js/bgm.js";
 
 const $ = (id) => document.getElementById(id);
+let weekConfirmedAt = null, dirty = false;
 let manuscriptInfo = null, maskMap = [], gospelSongs = [], gospelPicked = [], gospelAfter = null, sermonSlides = [], schoolDoc = null, pmSongs = [null, null], scoresCache = null, contiDoc = null;
 
 function toast(msg, isErr) {
@@ -462,7 +463,7 @@ requireLogin($("gate"), async () => {
   });
 
   /* ----- 🩺 점검 ----- */
-  const EXPECTED_GAS = "2026-12-06e";   // apps-script/Code.gs의 GAS_VERSION과 같아야 함
+  const EXPECTED_GAS = "2026-12-07a";   // apps-script/Code.gs의 GAS_VERSION과 같아야 함
   const RULES_VERSION = 3;               // database.rules.json의 live/rulesVersion 값
   const GAS_RAW = "https://raw.githubusercontent.com/boonger9/woori-studio/main/apps-script/Code.gs";
   const GAS_EDIT = "https://script.google.com/home/projects/1px1c3DIOpP2Yj8Wjac0wMqL1jusvZsWDW7L2_JDlUZL1MYVpjNfxB1CK/edit";
@@ -623,13 +624,17 @@ requireLogin($("gate"), async () => {
       setPrintLabels(PRINT_LABEL); toast("인쇄용 PDF를 만들지 못했습니다: " + (e && e.message || e), true);
     } finally { iosBusy = false; }
   }
-  $("b-print").onclick = () => (IOS ? iosPrint() : openBulletin(true));
-  $("b-print2").onclick = () => (IOS ? iosPrint() : openBulletin(true));
+  // 인쇄는 인쇄방 한 곳에서 (확정 PDF 그대로 인쇄 → 화면·검토본·인쇄물이 같음)
+  const openPrintRoom = () => window.open("print.html?date=" + $("date").value, "_blank");
+  $("b-print").onclick = openPrintRoom;
+  $("b-print2").onclick = openPrintRoom;
+  document.querySelectorAll("[data-printroom]").forEach((el) => el.addEventListener("click", () => { el.href = "print.html?date=" + $("date").value; }));
 
   /* ----- 1. 날짜 ----- */
   $("date").value = nextSunday();
+  let shownDate = "";
   async function onDate() {
-    const d = $("date").value;
+    const d = $("date").value; shownDate = d;
     $("is-communion").checked = isFirstSunday(d);
     $("is-praise").checked = isFourthSunday(d);
     $("is-elder").checked = isFifthSunday(d);
@@ -637,7 +642,14 @@ requireLogin($("gate"), async () => {
     $("date-hint").textContent = `${koreanDate(d)} · ${isFirstSunday(d) ? "첫째 주(성찬)" : isFourthSunday(d) ? "넷째 주(찬양예배)" : isFifthSunday(d) ? "다섯째 주(원로목사님 설교 · 일반 예배)" : "일반 주일"} — 필요하면 위 칸을 직접 바꾸세요.`;
     await loadWeek(d);
   }
-  $("date").onchange = onDate;
+  $("date").onchange = async () => {
+    if (dirty && !confirm("저장하지 않은 내용이 있습니다. 날짜를 바꾸면 지금 쓴 내용이 사라집니다.\n그래도 바꿀까요? (취소를 누르고 [임시 저장]을 먼저 누르세요)")) { $("date").value = shownDate; return; }
+    dirty = false; await onDate();
+  };
+  // 고친 내용이 있는데 저장하지 않고 나가려 하면 경고
+  $("app").addEventListener("input", (e) => { if (e.target.id !== "date" && !e.target.closest("#settings, #health, #pv")) dirty = true; });
+  $("app").addEventListener("change", (e) => { if (e.target.id !== "date" && !e.target.closest("#settings, #health, #pv")) dirty = true; });
+  window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
   $("date").addEventListener("click", () => { try { $("date").showPicker(); } catch (e) {} });   // 날짜 칸을 누르면 달력이 바로 열림
   function applyPraise() {
     const on = $("is-praise").checked;
@@ -709,48 +721,6 @@ requireLogin($("gate"), async () => {
   }
   $("pm-heid-load").onclick = () => busy($("pm-heid-load"), () => loadHeidelberg());
 
-  /* ----- 오후 예배 워크북 인쇄: 하이델베르크 원고(구글 문서) → PDF → 인쇄 ----- */
-  async function workbookPdf() {
-    const msg = $("pm-wb-msg");
-    msg.textContent = "원고를 PDF로 바꾸는 중… (5~15초)";
-    // 제목 칸과 같은 이름의 원고를 찾고, 없으면 가장 최근 원고
-    const want = $("pm-title").value.trim();
-    let id = "";
-    try { const l = await callGas("listHeidelberg"); const hit = (l.files || []).find((f) => f.name === want); id = hit ? hit.id : ""; } catch (e) {}
-    const r = await callGas("heidelbergPdf", { id });
-    const bin = atob(r.base64), arr = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-    msg.textContent = `✔ ${r.name}` + (want && r.name !== want ? " (제목 칸과 같은 이름이 없어 가장 최근 원고)" : "");
-    return { url: URL.createObjectURL(new Blob([arr], { type: "application/pdf" })), name: r.name };
-  }
-  const wbErr = (e) => {
-    $("pm-wb-msg").textContent = /알 수 없는 요청/.test(e.message)
-      ? "Apps Script를 새 버전으로 배포해야 워크북 인쇄가 켜집니다 (🩺 점검 → 고치는 법)."
-      : "⚠ " + e.message;
-  };
-  $("pm-wb-print").onclick = () => busy($("pm-wb-print"), async () => {
-    try {
-      const { url } = await workbookPdf();
-      const old = document.getElementById("wb-frame"); if (old) old.remove();
-      const fr = document.createElement("iframe");
-      fr.id = "wb-frame"; fr.style.cssText = "position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0";
-      fr.src = url;
-      let done = false;
-      const fallback = setTimeout(() => { if (done) return; done = true; $("pm-wb-msg").innerHTML = `인쇄 창이 안 뜨면 → <a href="${url}" target="_blank" rel="noopener"><b>여기를 눌러 PDF 열기</b></a> → 🖨 아이콘`; }, 8000);
-      fr.onload = () => setTimeout(() => {
-        if (done) return; done = true; clearTimeout(fallback);
-        try { fr.contentWindow.focus(); fr.contentWindow.print(); }
-        catch (e) { window.open(url, "_blank"); $("pm-wb-msg").textContent += " — 새 창에서 🖨 인쇄를 누르세요."; }
-      }, 500);
-      document.body.appendChild(fr);
-    } catch (e) { wbErr(e); }
-  });
-  $("pm-wb-open").onclick = () => busy($("pm-wb-open"), async () => {
-    const w = window.open("", "_blank");   // 팝업 막힘 방지: 먼저 창을 열어 둠
-    try { const { url } = await workbookPdf(); if (w) w.location.href = url; else window.open(url, "_blank"); }
-    catch (e) { if (w) w.close(); wbErr(e); }
-  });
-
   /* ----- 대표기도: 주보의 기도순서대로 다음 분 ----- */
   function nextPrayer(prevs) {
     const order = ($("bf-prayerOrder").value || FIXED_DEFAULT.prayerOrder || "").split(/[\s,·]+/).filter(Boolean);
@@ -773,6 +743,7 @@ requireLogin($("gate"), async () => {
     const withTitle = (n) => prevs.map((p) => String(p.prayer || "").trim()).find((p) => p.replace(/\s/g, "").startsWith(n)) || n;
     $("prayer-list").innerHTML = [...new Set([...prevs.map((p) => p.prayer).filter(Boolean), ...order.map(withTitle)])].map((p) => `<option value="${String(p).replace(/"/g, "&quot;")}">`).join("");
     const w = snap && snap.exists() ? snap.data() : null;
+    weekConfirmedAt = (w && w.confirmedAt) || null;   // 임시 저장해도 "확정했음" 기록이 남도록 기억
     const v = (id, val) => { $(id).value = val ?? ""; };
     if (w) {
       v("sermon-title", w.sermonTitle); v("passage", w.passage); v("sum-full", w.summaryFull); v("sum-short", w.summaryShort);
@@ -1652,7 +1623,7 @@ requireLogin($("gate"), async () => {
     });
     $("conti-msg").textContent = `PDF ${r.pages}쪽을 콘티 폴더에 올리는 중…`;
     const up = await callGas("uploadConti", { date: $("date").value, base64: r.base64 });
-    contiDoc = { url: up.url, name: up.name, missing: r.missing, at: Date.now() };
+    contiDoc = { url: up.url, name: up.name, missing: r.missing, at: Date.now(), pages: r.pages, pageMap: r.pageMap || [] };
     showContiDoc();
     return { ...r, ...up };
   }
@@ -1707,7 +1678,7 @@ requireLogin($("gate"), async () => {
       gospelAfter: $("is-praise").checked ? freshSong(gospelAfter) : null,
       sermonSlides: sermonSlides.map(({ isNew, ...x }) => x), sermonGone: [...ssGone].slice(-200), manuscript: manuscriptInfo, updatedAt: Date.now(),
       bulletinTheme: themeValue(), slideTheme: slideThemeChoice, bgm: bgmPicked, videos: videoList, issueNo: num("b-issue"), heidelberg: num("b-heid"),
-      pinned: [...pinned], pinV: 2, contiDoc,
+      pinned: [...pinned], pinV: 2, contiDoc, ...(weekConfirmedAt ? { confirmedAt: weekConfirmedAt } : {}),
       afternoon: { on: $("pm-on").checked, title: $("pm-title").value.trim(), songs: pmSongs.filter(Boolean).map(freshSong) },
     };
   }
@@ -1738,7 +1709,7 @@ requireLogin($("gate"), async () => {
     return p;
   }
   $("save-draft").onclick = () => busy($("save-draft"), async () => {
-    try { const w = collect(); await setDoc(doc(db, "weeks", w.date), w); toast("임시 저장했습니다."); } catch (e) { toast("저장 실패: " + e.message, true); }
+    try { const w = collect(); await setDoc(doc(db, "weeks", w.date), { ...w, savedAt: Date.now() }); dirty = false; toast("임시 저장했습니다."); } catch (e) { toast("저장 실패: " + e.message, true); }
   });
 
   $("confirm").onclick = () => busy($("confirm"), () => runConfirm("all"));
@@ -1754,7 +1725,9 @@ requireLogin($("gate"), async () => {
     if (mode === "all" && w.isElder && !w.kidReady && !confirm("이번 주는 원로목사님 설교 주일입니다.\n어린이 설교를 아직 '준비 완료'로 표시하지 않았습니다.\n\n그래도 확정할까요? (확정은 되고, 어린이 설교 알림은 계속 남습니다)")) return;
     try {
       // 1) 주간 자료 저장 (3단계 주보에서 사용)
-      await setDoc(doc(db, "weeks", w.date), { ...w, confirmedAt: Date.now() });
+      weekConfirmedAt = Date.now();
+      await setDoc(doc(db, "weeks", w.date), { ...w, confirmedAt: weekConfirmedAt });
+      dirty = false;
       const items = buildWorshipItems(w);
       let weekly;
       try { weekly = await fetch("weekly.json", { cache: "no-cache" }).then((r) => r.json()); } catch (e) { weekly = {}; }

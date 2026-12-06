@@ -3,130 +3,348 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>주보 인쇄 · 예배 스튜디오</title>
+<title>인쇄방 · 예배 스튜디오</title>
 <link rel="icon" href="assets/icon-192.png">
 <link rel="stylesheet" href="css/studio.css">
-<style>
-  .wrap { max-width: 560px; margin: 0 auto; padding: 18px 14px 80px; display: grid; gap: 14px; }
-  .box { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 12px; }
-  .box h2 { margin: 0; font-size: 18px; }
-  .hint { color: var(--muted); font-size: 14px; line-height: 1.7; margin: 0; }
-  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  input[type=date], input[type=number] { font: inherit; padding: 10px 12px; border: 1px solid #d5d9e0; border-radius: 10px; }
-  input[type=number] { width: 90px; }
-  .st { display: grid; gap: 8px; }
-  .st label { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; padding: 14px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; font-size: 17px; }
-  .st label.off { opacity: .5; }
-  .st small { color: var(--muted); font-size: 13px; }
-  .pill.on { background: #e7f6ee; color: var(--ok); }
-  .send { width: 100%; padding: 16px; font-size: 18px; }
-  .status { font-size: 16px; font-weight: 700; padding: 12px; border-radius: 10px; background: #f6f7f9; }
-  .status.ok { background: #e7f6ee; color: var(--ok); }
-  .status.err { background: #fdecea; color: var(--danger); }
-</style>
 <meta name="apple-mobile-web-app-title" content="예배 스튜디오">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
+<style>
+  .wrap { max-width: 980px; margin: 0 auto; padding: 18px 14px 120px; display: grid; gap: 14px; }
+  .box { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 12px; }
+  .box h2 { margin: 0; font-size: 18px; display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .hint { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 0; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  input[type=date], input[type=number], input[type=text], select { font: inherit; font-size: 16px; padding: 8px 10px; border: 1px solid #d5d9e0; border-radius: 10px; background: #fff; }
+  .items { display: grid; gap: 8px; }
+  .it { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; }
+  .it.off { opacity: .55; }
+  .it.extra { margin-left: 26px; border-style: dashed; }
+  .it .top { display: flex; gap: 10px; align-items: center; }
+  .it .top input[type=checkbox] { width: 20px; height: 20px; flex: none; }
+  .it .name { font-weight: 800; font-size: 17px; }
+  .it .st { font-size: 13px; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+  .st.ok { background: #e7f6ee; color: var(--ok); } .st.warn { background: #fff4d6; color: #8a5a00; } .st.no { background: #f1f3f6; color: var(--muted); } .st.err { background: #fdecea; color: var(--danger); }
+  .it .sub { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+  .it .ctl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .it .ctl label { display: flex; gap: 6px; align-items: center; font-size: 14px; color: var(--muted); }
+  .it .pages { width: 120px; } .it .copies { width: 76px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font-size: 13px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: #f6f7f9; cursor: pointer; }
+  .chip.on { background: #e8f0fe; border-color: #1a6fd6; color: #1a6fd6; }
+  .grow { flex: 1; }
+  .dest { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+  .dest label { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; font-size: 16px; }
+  .dest label.off { opacity: .5; }
+  .dest small { color: var(--muted); font-size: 13px; display: block; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); display: flex; gap: 10px; justify-content: center; align-items: center; z-index: 5; flex-wrap: wrap; }
+  .bar .go { min-width: 260px; font-size: 18px; padding: 14px 18px; }
+  .jobs { display: grid; gap: 6px; font-size: 15px; }
+  .jobs div { padding: 8px 10px; border-radius: 8px; background: #f6f7f9; display: flex; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
+  .jobs .ok { background: #e7f6ee; } .jobs .err { background: #fdecea; } .jobs .busy { background: #fff4d6; }
+  details summary { cursor: pointer; font-weight: 700; }
+  @media (max-width: 600px) { .it.extra { margin-left: 10px; } .bar .go { min-width: 0; flex: 1; } }
+</style>
 </head>
 <body>
 <div class="gate" id="gate" hidden></div>
 <div class="wrap" id="app" hidden>
-  <div class="row" style="justify-content:space-between"><a class="btn" href="index.html">← 홈</a><b>주보 인쇄</b><span></span></div>
+  <div class="row" style="justify-content:space-between"><a class="btn" href="index.html">← 홈</a><b style="font-size:20px">🖨 인쇄방</b><a class="btn" href="workbook.html" title="워크북 폴더 바꾸기·원고 확인">⚙ 워크북 폴더</a></div>
 
   <div class="box">
-    <div class="row">
-      <label>주보 날짜 <input type="date" id="date"></label>
-      <label>매수 <input type="number" id="copies" min="1" max="50" value="1"></label>
-    </div>
-    <p class="hint" id="week-msg"></p>
+    <h2><span>무엇을 인쇄할까요?</span><label class="hint" style="font-weight:400">주일 <input type="date" id="date"></label></h2>
+    <p class="hint">☑ 고르고 → <b>쪽</b>(비우면 전체, 예: 1-4, 2,5)과 <b>몇 부</b>를 정하세요. 같은 것을 다르게 뽑으려면 <b>＋ 한 줄 더</b> (예: 콘티 전체 1부 + 오후 쪽만 2부). 정한 값은 다음에도 기억합니다.</p>
+    <div class="items" id="items"><p class="hint">불러오는 중…</p></div>
   </div>
 
   <div class="box">
-    <h2>① 다른 컴퓨터로 보내기 (원격 인쇄)</h2>
-    <p class="hint">'주보 인쇄 대기' 화면을 켜 둔 컴퓨터가 받아서 그 컴퓨터의 프린터로 인쇄합니다. 🟢는 지금 켜져 있는 컴퓨터입니다.</p>
-    <div class="st" id="stations"><p class="hint">컴퓨터 목록을 불러오는 중…</p></div>
-    <button class="btn primary send" id="send" disabled>🖨 이 컴퓨터로 인쇄 보내기</button>
-    <div class="status" id="status" hidden></div>
+    <h2>어디로 보낼까요?</h2>
+    <div class="dest" id="dest"></div>
+    <p class="hint">'인쇄 대기' 컴퓨터는 그 컴퓨터에서 홈 → <b>인쇄 대기</b> 화면(자동 인쇄 바로가기)을 켜 두면 🟢로 보입니다.</p>
   </div>
 
-  <div class="box">
-    <h2>② 이 폰에서 직접 인쇄</h2>
-    <p class="hint">지금 있는 곳의 <b>와이파이 프린터</b>로 인쇄합니다 (폰과 프린터가 같은 와이파이). 주보 PDF가 열리면 아이폰은 <b>공유(□↑) → 프린트</b>, 안드로이드는 <b>⋮ → 인쇄</b>.</p>
-    <a class="btn" id="pdf" target="_blank" rel="noopener">주보 PDF 열기</a>
+  <div class="box" id="jobs-box" hidden>
+    <h2>진행 상황</h2>
+    <div class="jobs" id="jobs"></div>
   </div>
+
+  <details class="box" id="hist-box">
+    <summary>최근 인쇄 기록</summary>
+    <div class="jobs" id="hist"><p class="hint">불러오는 중…</p></div>
+  </details>
+</div>
+<div class="bar" id="bar" hidden>
+  <span class="hint" id="bar-msg"></span>
+  <button class="btn primary go" id="go">🖨 인쇄하기</button>
 </div>
 
 <script type="module">
-import { requireLogin, db, doc, getDoc, setDoc, onSnapshot, collection, getDocs } from "./js/firebase.js";
+import { watchUpdates } from "./js/update.js";
+watchUpdates();
+import { requireLogin, db, doc, getDoc, setDoc, onSnapshot, collection, getDocs, query, orderBy, limit } from "./js/firebase.js";
 import { nextSunday } from "./js/deck.js";
+import { callGas } from "./js/backend.js";
+import { printSource, openSource, sendJob, parsePages } from "./js/printkit.js";
 
 const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const ONLINE_MS = 90e3;
-let manifest = {}, stations = [], picked = null, stopWatch = null;
+const md = (t) => { const d = new Date(t + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
+const hm = (t) => { const d = new Date(t + 9 * 3600e3); return `${md(t)} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`; };
+const KIND = { bulletin: "주보", conti: "콘티", workbook: "워크북" };
+const DEFAULT_WB = [
+  { key: "wed", name: "수요기도회", folderId: "1W2b5_3ciBQPPA_14VW1V7VzMQMI7g6il" },
+  { key: "pm", name: "주일 오후 예배", folderId: "1ltbtygfGq3fY8v0JScKGsuF7XUnnV38y" },
+];
+const gasMsg = (e) => /알 수 없는 요청/.test(e.message) ? "Apps Script를 새 버전으로 배포해야 합니다 (주간 준비 → 🩺 점검)" : e.message;
 
-async function loadStations() {
-  const r = await getDocs(collection(db, "printStations"));
-  stations = r.docs.map((d) => d.data()).filter((s) => s && s.id)
-    .sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
-  const now = Date.now();
-  if (!stations.length) {
-    $("stations").innerHTML = `<p class="hint">아직 '주보 인쇄 대기'를 켠 컴퓨터가 없습니다. 교회 PC나 노트북에서 홈 → <b>주보 인쇄 대기</b>를 한 번 열어 주세요.</p>`;
-  } else {
-    $("stations").innerHTML = stations.map((s) => {
-      const on = now - (s.lastSeen || 0) < ONLINE_MS;
-      const ago = Math.round((now - (s.lastSeen || 0)) / 60e3);
-      return `<label class="${on ? "" : "off"}"><input type="radio" name="st" value="${s.id}" ${picked === s.id ? "checked" : ""} ${on ? "" : "disabled"}>
-        <span>${String(s.name).replace(/</g, "&lt;")}<br><small>${on ? (s.busy ? "인쇄 중" : "대기 중") : `꺼져 있음 (${ago < 60 ? ago + "분" : Math.round(ago / 60) + "시간"} 전 마지막 연결)`}</small></span>
-        <span class="pill ${on ? "on" : ""}">${on ? "🟢" : "⚪"}</span></label>`;
-    }).join("");
-    if (!picked) { const first = stations.find((s) => now - (s.lastSeen || 0) < ONLINE_MS); if (first) { picked = first.id; const r2 = document.querySelector(`input[value="${first.id}"]`); if (r2) r2.checked = true; } }
-  }
-  $("send").disabled = !picked;
-}
-
-async function checkWeek() {
-  const d = $("date").value;
-  const w = await getDoc(doc(db, "weeks", d)).catch(() => null);
-  $("week-msg").textContent = w && w.exists() ? `✅ ${d} 주보 자료가 저장되어 있습니다.` : `⚠ ${d} 주보 자료가 아직 없습니다. 주간 준비에서 저장·확정해야 인쇄할 수 있습니다.`;
-  const b = manifest.bulletin;
-  $("pdf").hidden = !(b && b.ok && b.url && b.date === d);
-  if (b && b.url) $("pdf").href = b.url;
-}
+let manifest = {}, week = null, workbooks = DEFAULT_WB, wbFiles = {}, stations = [];
+let prefs = { rows: {}, extra: [], dest: "local" };
+let rows = [];   // 화면의 줄들
 
 requireLogin($("gate"), async () => {
-  $("app").hidden = false;
+  $("app").hidden = false; $("bar").hidden = false;
   try { manifest = await (await fetch("media/manifest.json", { cache: "no-store" })).json(); } catch (e) {}
+  try { const p = await getDoc(doc(db, "config", "printroom")); if (p.exists()) prefs = { ...prefs, ...p.data() }; } catch (e) {}
+  try { const s = await getDoc(doc(db, "config", "workbooks")); if (s.exists() && Array.isArray(s.data().list) && s.data().list.length) workbooks = s.data().list; } catch (e) {}
+  try { const d = localStorage.getItem("woori-studio:print-dest"); if (d) prefs.dest = d; } catch (e) {}
   const qd = new URLSearchParams(location.search).get("date");
-  $("date").value = qd || (manifest.bulletin && manifest.bulletin.date) || nextSunday();
-  $("date").onchange = checkWeek;
-  await checkWeek();
-  await loadStations();
-  setInterval(loadStations, 20e3);
-  $("stations").onchange = (e) => { if (e.target.name === "st") { picked = e.target.value; $("send").disabled = false; } };
-
-  $("send").onclick = async () => {
-    if (!picked) return;
-    const st = stations.find((s) => s.id === picked) || {};
-    const job = { id: "job-" + Date.now(), date: $("date").value, copies: Math.max(1, Math.min(50, +$("copies").value || 1)),
-                  status: "pending", at: Date.now(), by: "phone" };
-    $("send").disabled = true;
-    $("status").hidden = false; $("status").className = "status"; $("status").textContent = `'${st.name}'(으)로 보내는 중…`;
-    await setDoc(doc(db, "printJobs", picked), job);
-    if (stopWatch) stopWatch();
-    const timer = setTimeout(() => { $("status").className = "status err"; $("status").textContent = "1분이 지나도 응답이 없습니다. 그 컴퓨터가 켜져 있고 '주보 인쇄 대기' 화면이 열려 있는지 확인해 주세요."; $("send").disabled = false; }, 60e3);
-    stopWatch = onSnapshot(doc(db, "printJobs", picked), (s) => {
-      const j = s.exists() ? s.data() : null;
-      if (!j || j.id !== job.id) return;
-      const msg = { pending: "보냈습니다. 컴퓨터가 받기를 기다리는 중…", printing: `'${st.name}'에서 인쇄 중…`,
-        done: `✅ 인쇄를 보냈습니다 (${j.copies}부).` + (j.message ? ` ⚠ ${j.message}` : ""),
-        failed: `❌ 인쇄 실패: ${j.message || ""}`, expired: "⏱ 너무 늦게 받아 인쇄하지 않았습니다." }[j.status];
-      $("status").textContent = msg || j.status;
-      $("status").className = "status" + (j.status === "done" ? " ok" : j.status === "failed" || j.status === "expired" ? " err" : "");
-      if (["done", "failed", "expired"].includes(j.status)) { clearTimeout(timer); $("send").disabled = false; }
-      else if (j.status === "printing") clearTimeout(timer);
-    });
-  };
+  $("date").value = qd || (manifest.bulletin && manifest.bulletin.date >= nextSunday() ? manifest.bulletin.date : nextSunday());
+  $("date").onchange = async () => { await loadWeek(); render(); };
+  await loadWeek();
+  buildRows(); render();
+  workbooks.forEach((w) => loadWorkbook(w));
+  await loadStations(); setInterval(loadStations, 20e3);
+  loadHistory();
+  $("hist-box").addEventListener("toggle", () => { if ($("hist-box").open) loadHistory(); });
 });
+
+async function loadWeek() {
+  week = null;
+  try { const w = await getDoc(doc(db, "weeks", $("date").value)); week = w.exists() ? w.data() : null; } catch (e) {}
+}
+async function loadWorkbook(w) {
+  try {
+    const r = await callGas("listWorkbook", { folderId: w.folderId });
+    wbFiles[w.key] = r.files || [];
+  } catch (e) { wbFiles[w.key] = { error: gasMsg(e) }; }
+  render();
+}
+
+/** 기본 줄 + 지난번에 더해 둔 줄 */
+function buildRows() {
+  const base = [
+    { key: "bulletin", kind: "bulletin", name: "주일 주보" },
+    { key: "conti", kind: "conti", name: "콘티 (악보)" },
+    ...workbooks.map((w) => ({ key: "wb:" + w.key, kind: "workbook", name: w.name + " 워크북", wb: w })),
+  ];
+  rows = [];
+  base.forEach((b) => {
+    const p = prefs.rows[b.key] || {};
+    rows.push({ ...b, id: b.key, checked: p.checked ?? (b.kind !== "workbook"), pages: p.pages || "", copies: p.copies || 1 });
+    (prefs.extra || []).filter((x) => x.base === b.key).forEach((x, i) =>
+      rows.push({ ...b, id: `${b.key}#${i}`, extra: true, checked: x.checked ?? true, pages: x.pages || "", copies: x.copies || 1 }));
+  });
+}
+let saveT = null;
+function savePrefs() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    const r = {}, extra = [];
+    rows.forEach((x) => { const v = { checked: x.checked, pages: x.pages, copies: x.copies }; if (x.extra) extra.push({ base: x.key, ...v }); else r[x.key] = v; });
+    prefs.rows = r; prefs.extra = extra;
+    setDoc(doc(db, "config", "printroom"), { rows: r, extra, updatedAt: Date.now() }).catch(() => {});
+  }, 600);
+}
+
+/** 줄마다 상태 (준비됨 / 없음 / 경고) */
+function status(r) {
+  const d = $("date").value;
+  if (r.kind === "bulletin") {
+    const b = manifest.bulletin;
+    if (b && b.date === d && b.ok) return { cls: "ok", text: "확정 PDF 준비됨", sub: b.name || "" };
+    if (week && week.confirmedAt) return { cls: "warn", text: "PDF 만드는 중이거나 확인 필요", sub: `확정 ${hm(week.confirmedAt)} · 4~6분 뒤 새로 고침` };
+    if (week) return { cls: "warn", text: "아직 확정 전", sub: "주간 준비에서 [확정하기]를 눌러야 PDF가 생깁니다" };
+    return { cls: "no", text: "이 주일 자료 없음", sub: "" };
+  }
+  if (r.kind === "conti") {
+    const c = week && week.contiDoc;
+    if (!c) return { cls: "no", text: "콘티 없음", sub: "주간 준비에서 확정하면 함께 만들어집니다" };
+    const miss = c.missing && c.missing.length ? ` · 악보 없음: ${c.missing.join(", ")}` : "";
+    return { cls: miss ? "warn" : "ok", text: c.pages ? `${c.pages}쪽` : "준비됨", sub: (c.name || "") + miss };
+  }
+  const f = wbFiles[r.wb.key];
+  if (!f) return { cls: "no", text: "원고 찾는 중…", sub: "" };
+  if (f.error) return { cls: "err", text: "폴더를 읽지 못함", sub: f.error };
+  if (!f.length) return { cls: "no", text: "원고 없음", sub: "폴더에 구글 문서·PDF가 없습니다" };
+  const cur = f.find((x) => x.id === r.fileId) || f[0];
+  const last = r.wb.last;
+  if (last && last.id === cur.id && Date.now() - last.at > 3 * 86400e3 && cur.id === f[0].id) return { cls: "warn", text: "지난번에 인쇄한 원고와 같음", sub: `${cur.name} · 새 원고를 올렸는지 확인` };
+  return { cls: "ok", text: cur.id === f[0].id ? "최신 원고" : "예전 원고", sub: cur.name };
+}
+/** 콘티: 예배 순서별 쪽 고르기 단추 */
+function contiChips(r) {
+  const map = (week && week.contiDoc && week.contiDoc.pageMap) || [];
+  if (!map.length) return "";
+  const secs = [...new Set(map.flatMap((p) => p.secs))];
+  const spec = (sec) => { const ps = map.filter((p) => p.secs.includes(sec)).map((p) => p.page); return ps.length ? compact(ps) : ""; };
+  const chips = [{ t: "전체", v: "" }, ...secs.map((s) => ({ t: s + " 쪽만", v: spec(s) }))];
+  return `<div class="chips">${chips.map((c) => `<span class="chip ${r.pages === c.v ? "on" : ""}" data-chip="${esc(c.v)}">${esc(c.t)}${c.v ? ` (${c.v})` : ""}</span>`).join("")}</div>`;
+}
+const compact = (ps) => { const out = []; let a = ps[0], b = ps[0]; for (const p of ps.slice(1).concat([null])) { if (p === b + 1) { b = p; continue; } out.push(a === b ? `${a}` : `${a}-${b}`); a = b = p; } return out.join(","); };
+
+function render() {
+  $("items").innerHTML = rows.map((r) => {
+    const st = status(r);
+    const files = r.kind === "workbook" && Array.isArray(wbFiles[r.wb.key]) ? wbFiles[r.wb.key] : null;
+    return `<div class="it ${r.checked ? "" : "off"} ${r.extra ? "extra" : ""}" data-id="${esc(r.id)}">
+      <div class="top"><input type="checkbox" data-f="checked" ${r.checked ? "checked" : ""} aria-label="${esc(r.name)} 고르기">
+        <span class="name">${esc(r.name)}${r.extra ? ' <small class="hint">(한 줄 더)</small>' : ""}</span><span class="grow"></span><span class="st ${st.cls}">${esc(st.text)}</span></div>
+      ${st.sub ? `<div class="sub">${esc(st.sub)}</div>` : ""}
+      ${files && files.length > 1 && !r.extra ? `<select data-f="fileId" aria-label="원고 고르기">${files.map((f, i) => `<option value="${f.id}" ${(r.fileId || files[0].id) === f.id ? "selected" : ""}>${i === 0 ? "★ 최신 · " : ""}${esc(f.name)} (만든 날 ${md(f.created)})</option>`).join("")}</select>` : ""}
+      ${r.kind === "conti" ? contiChips(r) : ""}
+      <div class="ctl">
+        <label>쪽 <input type="text" class="pages" data-f="pages" value="${esc(r.pages)}" placeholder="전체" inputmode="numeric"></label>
+        <label>몇 부 <input type="number" class="copies" data-f="copies" min="1" max="300" value="${r.copies}"></label>
+        <span class="grow"></span>
+        <button class="btn" data-act="view" type="button">👀 보기</button>
+        ${r.extra ? `<button class="btn" data-act="del" type="button">✕</button>` : `<button class="btn" data-act="more" type="button">＋ 한 줄 더</button>`}
+      </div></div>`;
+  }).join("");
+  updateBar();
+}
+function updateBar() {
+  const n = rows.filter((r) => r.checked).length;
+  const dest = prefs.dest === "local" ? "이 기기" : ((stations.find((s) => s.id === prefs.dest) || {}).name || "대기 PC");
+  $("go").textContent = n ? `🖨 고른 ${n}가지 → ${dest}` : "🖨 인쇄할 것을 고르세요";
+  $("go").disabled = !n;
+}
+const rowOf = (el) => rows.find((r) => r.id === el.closest(".it").dataset.id);
+const sourceOf = (r) => {
+  if (r.kind === "workbook") {
+    const files = wbFiles[r.wb.key];
+    const main = rows.find((x) => x.key === r.key && !x.extra);
+    const fileId = (main && main.fileId) || (Array.isArray(files) && files[0] ? files[0].id : "");
+    return { kind: "workbook", folderId: r.wb.folderId, fileId };
+  }
+  return { kind: r.kind, date: $("date").value };
+};
+
+$("items").addEventListener("input", (e) => {
+  const f = e.target.dataset.f; if (!f) return;
+  const r = rowOf(e.target);
+  if (f === "checked") { r.checked = e.target.checked; e.target.closest(".it").classList.toggle("off", !r.checked); updateBar(); }
+  else if (f === "pages") r.pages = e.target.value.trim();
+  else if (f === "copies") r.copies = Math.max(1, Math.min(300, +e.target.value || 1));
+  else if (f === "fileId") { r.fileId = e.target.value; render(); }
+  savePrefs();
+});
+$("items").addEventListener("click", async (e) => {
+  const chip = e.target.closest("[data-chip]");
+  if (chip) { const r = rowOf(chip); r.pages = chip.dataset.chip; savePrefs(); render(); return; }
+  const b = e.target.closest("button[data-act]"); if (!b) return;
+  const r = rowOf(b);
+  if (b.dataset.act === "more") {
+    const i = rows.indexOf(r); let j = i + 1; while (rows[j] && rows[j].extra && rows[j].key === r.key) j++;
+    rows.splice(j, 0, { ...r, id: `${r.key}#${Date.now()}`, extra: true, checked: true, pages: "", copies: 1 });
+    savePrefs(); render();
+  } else if (b.dataset.act === "del") { rows = rows.filter((x) => x !== r); savePrefs(); render(); }
+  else if (b.dataset.act === "view") {
+    b.disabled = true; const t = b.textContent; b.textContent = "여는 중…";
+    try { await openSource(sourceOf(r)); } catch (er) { alert("열지 못했습니다: " + gasMsg(er)); }
+    finally { b.disabled = false; b.textContent = t; }
+  }
+});
+
+/* ----- 보낼 곳 ----- */
+async function loadStations() {
+  try {
+    const r = await getDocs(collection(db, "printStations"));
+    stations = r.docs.map((d) => d.data()).filter((s) => s && s.id).sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
+  } catch (e) {}
+  const now = Date.now();
+  $("dest").innerHTML = `<label><input type="radio" name="dest" value="local" ${prefs.dest === "local" ? "checked" : ""}><span>이 기기에서 바로<small>인쇄 창이 열립니다 (프린터·양면 직접 선택)</small></span><span>🖥</span></label>`
+    + stations.map((s) => {
+      const on = now - (s.lastSeen || 0) < ONLINE_MS;
+      const ago = Math.round((now - (s.lastSeen || 0)) / 60e3);
+      return `<label class="${on ? "" : "off"}"><input type="radio" name="dest" value="${s.id}" ${prefs.dest === s.id ? "checked" : ""} ${on ? "" : "disabled"}>
+        <span>${esc(s.name)}<small>${on ? (s.busy ? "인쇄 중" : "대기 중 · 자동 인쇄") : `꺼져 있음 (${ago < 60 ? ago + "분" : Math.round(ago / 60) + "시간"} 전)`}</small></span><span>${on ? "🟢" : "⚪"}</span></label>`;
+    }).join("");
+  if (prefs.dest !== "local" && !stations.some((s) => s.id === prefs.dest && now - (s.lastSeen || 0) < ONLINE_MS)) {
+    if (prefs.dest && stations.some((s) => s.id === prefs.dest)) $("bar-msg").textContent = "⚠ 고른 대기 PC가 꺼져 있습니다";
+  } else $("bar-msg").textContent = "";
+  updateBar();
+}
+$("dest").addEventListener("change", (e) => {
+  if (e.target.name !== "dest") return;
+  prefs.dest = e.target.value; try { localStorage.setItem("woori-studio:print-dest", prefs.dest); } catch (er) {}
+  $("bar-msg").textContent = ""; updateBar();
+});
+
+/* ----- 인쇄 ----- */
+function jobLine(id, text, cls = "") {
+  $("jobs-box").hidden = false;
+  let el = document.getElementById("job-" + id);
+  if (!el) { el = document.createElement("div"); el.id = "job-" + id; $("jobs").prepend(el); }
+  el.className = cls; el.innerHTML = text;
+}
+async function markWorkbook(r, src) {
+  if (r.kind !== "workbook") return;
+  const files = wbFiles[r.wb.key]; const f = Array.isArray(files) && files.find((x) => x.id === src.fileId);
+  if (!f) return;
+  r.wb.last = { id: f.id, name: f.name, at: Date.now() };
+  try { await setDoc(doc(db, "config", "workbooks"), { list: workbooks, updatedAt: Date.now() }); } catch (e) {}
+}
+$("go").onclick = async () => {
+  const pick = rows.filter((r) => r.checked);
+  if (!pick.length) return;
+  for (const r of pick) {   // 쪽 번호를 먼저 확인 (틀리면 아무것도 보내지 않음)
+    try { if (r.pages) parsePages(r.pages, 9999); } catch (e) { alert(`${r.name}: ${e.message}`); return; }
+  }
+  $("go").disabled = true;
+  try {
+    if (prefs.dest === "local") {
+      for (const [k, r] of pick.entries()) {
+        const id = "l" + Date.now() + k, label = `${esc(r.name)} ${r.copies}부${r.pages ? ` (${esc(r.pages)}쪽)` : ""}`;
+        const src = sourceOf(r);
+        try {
+          const res = await printSource(src, { pages: r.pages, copies: r.copies, oneJob: true, onStep: (t) => jobLine(id, `<span>${label}</span><span>${esc(t)}</span>`, "busy") });
+          jobLine(id, `<span>${label}</span><span>✅ 인쇄 창 열림 (${res.pages}쪽 × ${r.copies}부)</span>`, "ok");
+          await markWorkbook(r, src);
+          await setDoc(doc(db, "printQueue", "local-" + id), { id: "local-" + id, station: "local", kind: r.kind, title: r.name, date: $("date").value, pages: r.pages, copies: r.copies, status: "done", at: Date.now(), by: "이 기기" }).catch(() => {});
+        } catch (e) { jobLine(id, `<span>${label}</span><span>❌ ${esc(gasMsg(e))}</span>`, "err"); }
+      }
+    } else {
+      const st = stations.find((s) => s.id === prefs.dest) || { name: "대기 PC" };
+      for (const r of pick) {
+        const src = sourceOf(r);
+        const j = await sendJob(prefs.dest, { ...src, title: r.name, pages: r.pages, copies: r.copies, by: navigator.userAgent.includes("Mobile") ? "폰" : "PC" });
+        const label = `${esc(r.name)} ${r.copies}부${r.pages ? ` (${esc(r.pages)}쪽)` : ""} → ${esc(st.name)}`;
+        jobLine(j.id, `<span>${label}</span><span>보냄 · 받기를 기다리는 중…</span>`, "busy");
+        await markWorkbook(r, src);
+        const stop = onSnapshot(doc(db, "printQueue", j.id), (s) => {
+          const x = s.exists() ? s.data() : null; if (!x) return;
+          const msg = { pending: "보냄 · 받기를 기다리는 중…", printing: "인쇄 중…", done: "✅ 인쇄 보냄" + (x.message ? ` ⚠ ${esc(x.message)}` : ""),
+            failed: "❌ " + esc(x.message || "실패"), expired: "⏱ 너무 늦게 받아 인쇄하지 않음" }[x.status] || x.status;
+          jobLine(j.id, `<span>${label}</span><span>${msg}</span>`, x.status === "done" ? "ok" : ["failed", "expired"].includes(x.status) ? "err" : "busy");
+          if (["done", "failed", "expired"].includes(x.status)) stop();
+        });
+      }
+    }
+  } finally { $("go").disabled = false; updateBar(); }
+};
+
+async function loadHistory() {
+  try {
+    const r = await getDocs(query(collection(db, "printQueue"), orderBy("at", "desc"), limit(20)));
+    const st = Object.fromEntries(stations.map((s) => [s.id, s.name]));
+    const list = r.docs.map((d) => d.data());
+    $("hist").innerHTML = list.length ? list.map((x) => `<div class="${x.status === "done" ? "ok" : ["failed", "expired"].includes(x.status) ? "err" : "busy"}">
+      <span>${hm(x.at)} · ${esc(x.title || KIND[x.kind] || "")} ${x.copies || 1}부${x.pages ? ` (${esc(x.pages)}쪽)` : ""}</span>
+      <span>${esc(x.station === "local" ? (x.by || "이 기기") : (st[x.station] || "대기 PC"))} · ${{ done: "완료", failed: "실패", expired: "시간 지남", printing: "인쇄 중", pending: "대기" }[x.status] || x.status}</span></div>`).join("")
+      : '<p class="hint">아직 기록이 없습니다.</p>';
+  } catch (e) { $("hist").innerHTML = `<p class="hint">기록을 불러오지 못했습니다: ${esc(e.message)}</p>`; }
+}
 </script>
 </body>
 </html>
