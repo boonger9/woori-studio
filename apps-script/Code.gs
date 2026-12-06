@@ -29,7 +29,7 @@ const CONFIG = {
 };
 
 /** 예배 스튜디오가 기대하는 Apps Script 버전 (주간 준비 ⚙ 점검에서 비교) — 코드를 바꿀 때마다 올림 */
-const GAS_VERSION = '2026-12-06d';
+const GAS_VERSION = '2026-12-06e';
 
 /** ⚙ 점검: 이 Apps Script가 할 수 있는 것과 폴더·키 상태 */
 function health_() {
@@ -89,7 +89,8 @@ function doPost(e) {
       listSermonArt: listSermonArt_, uploadSermonArt: uploadSermonArt_, listBgm: listBgm_, listHeidelberg: listHeidelberg_, saveBulletinData: saveBulletinData_, getBulletinData: getBulletinData_,
       createSchoolDoc: createSchoolDoc_, listScores: listScores_, uploadConti: uploadConti_,
       aiGenerate: aiGenerate_, updateWeekly: updateWeekly_, ping: () => ({ ok: true, now: new Date().toISOString(), version: GAS_VERSION }),
-      health: health_, shareBgm: shareBgm_, backupWeek: backupWeek_, heidelbergPdf: heidelbergPdf_
+      health: health_, shareBgm: shareBgm_, backupWeek: backupWeek_, heidelbergPdf: heidelbergPdf_,
+      listWorkbook: listWorkbook_, workbookPdf: workbookPdf_
     };
     const h = handlers[req.action];
     if (!h) return json_({ ok: false, error: '알 수 없는 요청: ' + req.action });
@@ -290,6 +291,39 @@ function heidelbergPdf_({ id }) {
   if (!isInside_(f, CONFIG.HEIDELBERG_FOLDER_ID)) throw new Error('하이델베르크 폴더 밖의 파일은 인쇄할 수 없습니다');
   const t = f.getMimeType();
   const blob = t === 'application/pdf' ? f.getBlob() : f.getAs('application/pdf');
+  const bytes = blob.getBytes();
+  if (bytes.length > CONFIG.MAX_PDF_BYTES) throw new Error('PDF가 너무 큽니다');
+  return { ok: true, id: id, name: f.getName(), url: f.getUrl(), base64: Utilities.base64Encode(bytes) };
+}
+
+/* ---------- 워크북 인쇄 (수요기도회·오후 예배 등) : 폴더는 예배 스튜디오에서 링크를 붙여 넣어 바꿈 ---------- */
+const WB_TYPES_ = ['application/vnd.google-apps.document', 'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+/** 폴더 안 원고 목록 (만든 날짜 최신순, 지침·안내 문서는 뺌) */
+function listWorkbook_({ folderId }) {
+  if (!/^[-_A-Za-z0-9]{15,}$/.test(folderId || '')) throw new Error('폴더 주소가 올바르지 않습니다');
+  const folder = DriveApp.getFolderById(folderId);
+  const it = folder.getFiles(), out = [];
+  while (it.hasNext()) {
+    const f = it.next();
+    if (WB_TYPES_.indexOf(f.getMimeType()) < 0) continue;
+    if (/지침|안내|guide|readme|템플릿|template/i.test(f.getName())) continue;
+    out.push({ id: f.getId(), name: f.getName().replace(/\.(pdf|docx)$/i, ''), url: f.getUrl(), type: f.getMimeType(),
+      created: f.getDateCreated().getTime(), updated: f.getLastUpdated().getTime() });
+  }
+  out.sort((a, b) => b.created - a.created);
+  return { ok: true, folder: { id: folderId, name: folder.getName(), url: folder.getUrl() }, files: out.slice(0, 12) };
+}
+/** 원고 하나를 PDF로 (그 폴더 안 파일만) */
+function workbookPdf_({ folderId, id }) {
+  if (!id) { const l = listWorkbook_({ folderId: folderId }).files[0]; if (!l) throw new Error('폴더에 원고가 없습니다'); id = l.id; }
+  const f = DriveApp.getFileById(id);
+  if (!isInside_(f, folderId)) throw new Error('고른 폴더 밖의 파일은 인쇄할 수 없습니다');
+  const t = f.getMimeType();
+  let blob;
+  if (t === 'application/pdf') blob = f.getBlob();
+  else if (t === 'application/vnd.google-apps.document') blob = f.getAs('application/pdf');
+  else throw new Error('워드(.docx) 파일은 구글 문서로 열어 [파일 → 구글 문서로 저장]한 뒤 인쇄해 주세요');
   const bytes = blob.getBytes();
   if (bytes.length > CONFIG.MAX_PDF_BYTES) throw new Error('PDF가 너무 큽니다');
   return { ok: true, id: id, name: f.getName(), url: f.getUrl(), base64: Utilities.base64Encode(bytes) };
