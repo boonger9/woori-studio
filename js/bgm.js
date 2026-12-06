@@ -8,7 +8,7 @@ import { loadYT } from "./video.js";
 
 const PATH = "live/bgm";
 const bc = "BroadcastChannel" in self ? new BroadcastChannel("woori-bgm") : null;
-const FADE_IN = 3000, FADE_OUT = 4000, FADE_SWAP = 1500, FADE_VOL = 800;
+const FADE_IN = 150, FADE_OUT = 4000, FADE_SWAP = 1500, FADE_VOL = 800;   // 켤 때는 바로(딸깍 소리만 없게 0.15초), 끌 때만 서서히
 const STALE = 3 * 3600 * 1000;   // 3시간 넘게 지난 '켜기'는 지난 예배 것 → 꺼진 것으로 봄
 export const DEFAULT_VOL = 40;
 export const ytOf = (id) => (/^yt-/.test(String(id || "")) ? String(id).slice(3) : "");
@@ -241,7 +241,7 @@ export function createBgmPlayer({ srcOf, now = () => Date.now(), onBlocked = () 
       if (Math.abs(eng.time() - target) > 2) {   // 위치 옮기기: 잠깐 줄였다가 옮기고 다시 키움
         await ramp(0, 300); if (my !== token) return;
         eng.seek(bgmPos(st, now(), eng.dur()));
-        await ramp(vol, 700);
+        await ramp(vol, 200);
       } else await ramp(vol, FADE_VOL);
     }
   }
@@ -261,7 +261,7 @@ export function createBgmPlayer({ srcOf, now = () => Date.now(), onBlocked = () 
  */
 export function mountBgmControls(el, { tracks, now, who, srcOf = () => null, onError = () => {} }) {
   el.innerHTML = `<div class="bgm-empty">🎵 배경음악 — 이번 주에 고른 곡이 없습니다. 주간 준비 4번 칸 <b>🎵 배경음악</b>에서 곡을 체크하고 [확정하기]를 누르세요.</div><div class="bgm-top"><span class="bgm-ic">🎵</span><select class="bgm-sel" aria-label="배경음악 고르기"></select></div>
-    <div class="bgm-row"><button type="button" class="btn bgm-play">▶ 서서히 켜기</button>
+    <div class="bgm-row"><button type="button" class="btn bgm-play">▶ 켜기</button>
     <button type="button" class="btn bgm-dn" aria-label="소리 작게">－</button><span class="bgm-vol">40%</span><button type="button" class="btn bgm-up" aria-label="소리 크게">＋</button></div>
     <div class="bgm-prog"><button type="button" class="btn bgm-rew" title="처음부터">⏮</button><span class="bgm-t">0:00</span>
     <input type="range" class="bgm-seek" min="0" max="100" step="1" value="0" aria-label="곡 위치 (끌어서 옮기기)"><span class="bgm-d">-:--</span></div>
@@ -298,7 +298,7 @@ export function mountBgmControls(el, { tracks, now, who, srcOf = () => null, onE
     const want = st && ts.some((t) => t.id === st.id) ? st.id : cur && ts.some((t) => t.id === cur) ? cur : (ts[0] || {}).id;
     if (want) q(".bgm-sel").value = want;
     const playing = isOn(st, now());
-    q(".bgm-play").textContent = playing ? "⏸ 서서히 끄기" : "▶ 서서히 켜기";
+    q(".bgm-play").textContent = playing ? "⏸ 서서히 끄기" : "▶ 켜기";
     q(".bgm-play").classList.toggle("on", playing);
     q(".bgm-vol").textContent = `${st ? st.vol ?? DEFAULT_VOL : DEFAULT_VOL}%`;
     probe(curTrack());
