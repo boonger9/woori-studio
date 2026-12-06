@@ -65,6 +65,9 @@
 
   <div class="box" id="jobs-box" hidden>
     <h2>진행 상황</h2>
+    <div class="notice" id="ios-help" hidden style="background:#eef5ff;border:1px solid #b9d3fb;border-radius:12px;padding:12px 14px;line-height:1.8;font-size:15px">
+      <b>📱 아이폰 인쇄 순서</b><br>① 아래 <b>[📤 인쇄하기]</b> 누르기 → ② 나온 메뉴에서 <b>프린트</b> → ③ <b>프린터</b> 고르기 (교회 와이파이에 연결돼 있어야 보임)
+      → ④ 주보는 <b>양면</b> 켜기 → ⑤ <b>매수는 1 그대로</b> (몇 부는 이미 파일에 들어 있음) → ⑥ 오른쪽 위 <b>프린트</b></div>
     <div class="jobs" id="jobs"></div>
   </div>
 
@@ -84,7 +87,7 @@ watchUpdates();
 import { requireLogin, db, doc, getDoc, setDoc, onSnapshot, collection, getDocs, query, orderBy, limit } from "./js/firebase.js";
 import { upcomingSunday as nextSunday } from "./js/deck.js";
 import { callGas } from "./js/backend.js";
-import { printSource, openSource, sendJob, parsePages } from "./js/printkit.js";
+import { printSource, openSource, sendJob, parsePages, makePrintFile, sharePrintFile, IS_IOS, IS_PHONE } from "./js/printkit.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -215,7 +218,7 @@ function render() {
 }
 function updateBar() {
   const n = rows.filter((r) => r.checked).length;
-  const dest = prefs.dest === "local" ? "이 기기" : ((stations.find((s) => s.id === prefs.dest) || {}).name || "대기 PC");
+  const dest = prefs.dest === "local" ? (IS_PHONE ? "이 폰" : "이 기기") : ((stations.find((s) => s.id === prefs.dest) || {}).name || "대기 PC");
   $("go").textContent = n ? `🖨 고른 ${n}가지 → ${dest}` : "🖨 인쇄할 것을 고르세요";
   $("go").disabled = !n;
 }
@@ -263,7 +266,7 @@ async function loadStations() {
     stations = r.docs.map((d) => d.data()).filter((s) => s && s.id).sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
   } catch (e) {}
   const now = Date.now();
-  $("dest").innerHTML = `<label><input type="radio" name="dest" value="local" ${prefs.dest === "local" ? "checked" : ""}><span>이 기기에서 바로<small>인쇄 창이 열립니다 (프린터·양면 직접 선택)</small></span><span>🖥</span></label>`
+  $("dest").innerHTML = `<label><input type="radio" name="dest" value="local" ${prefs.dest === "local" ? "checked" : ""}><span>${IS_PHONE ? "이 폰에서 바로" : "이 기기에서 바로"}<small>${IS_IOS ? "컴퓨터 없이 · 같은 와이파이의 프린터로 (공유 → 프린트)" : IS_PHONE ? "컴퓨터 없이 · 같은 와이파이의 프린터로" : "인쇄 창이 열립니다 (프린터·양면 직접 선택)"}</small></span><span>${IS_PHONE ? "📱" : "🖥"}</span></label>`
     + stations.map((s) => {
       const on = now - (s.lastSeen || 0) < ONLINE_MS;
       const ago = Math.round((now - (s.lastSeen || 0)) / 60e3);
@@ -282,6 +285,14 @@ $("dest").addEventListener("change", (e) => {
 });
 
 /* ----- 인쇄 ----- */
+const readyFiles = {};
+$("jobs").addEventListener("click", async (e) => {
+  const b = e.target.closest("button[data-share]"); if (!b) return;
+  const f = readyFiles[b.dataset.share]; if (!f) return;
+  const how = await sharePrintFile(f);   // 누른 순간에 바로 공유 (아이폰 규칙)
+  if (how === "shared") b.textContent = "✅ 보냄 · 다시 인쇄";
+  else if (how === "opened") b.textContent = "PDF가 열리면 공유(□↑) → 프린트";
+});
 function jobLine(id, text, cls = "") {
   $("jobs-box").hidden = false;
   let el = document.getElementById("job-" + id);
@@ -303,7 +314,22 @@ $("go").onclick = async () => {
   }
   $("go").disabled = true;
   try {
-    if (prefs.dest === "local") {
+    if (prefs.dest === "local" && IS_IOS) {
+      // 아이폰·아이패드: 원본 그대로의 PDF 파일을 만들고 → [📤 인쇄하기]를 누르면 공유 → 프린트 (작아지거나 밀리지 않음)
+      $("ios-help").hidden = false;
+      for (const [k, r] of pick.entries()) {
+        const id = "i" + Date.now() + k, label = `${esc(r.name)} ${r.copies}부${r.pages ? ` (${esc(r.pages)}쪽)` : ""}`;
+        const src = sourceOf(r);
+        try {
+          const fname = `${r.name.replace(/\s+/g, "")}_${$("date").value}`;
+          const res = await makePrintFile(src, { pages: r.pages, copies: r.copies, fileName: fname, onStep: (t) => jobLine(id, `<span>${label}</span><span>${esc(t)}</span>`, "busy") });
+          readyFiles[id] = res.file;
+          jobLine(id, `<span>${label} · ${res.total}쪽</span><button class="btn primary" type="button" data-share="${id}">📤 인쇄하기</button>`, "ok");
+          await markWorkbook(r, src);
+          await setDoc(doc(db, "printQueue", "local-" + id), { id: "local-" + id, station: "local", kind: r.kind, title: r.name, date: $("date").value, pages: r.pages, copies: r.copies, status: "done", at: Date.now(), by: "이 폰" }).catch(() => {});
+        } catch (e) { jobLine(id, `<span>${label}</span><span>❌ ${esc(gasMsg(e))}</span>`, "err"); }
+      }
+    } else if (prefs.dest === "local") {
       for (const [k, r] of pick.entries()) {
         const id = "l" + Date.now() + k, label = `${esc(r.name)} ${r.copies}부${r.pages ? ` (${esc(r.pages)}쪽)` : ""}`;
         const src = sourceOf(r);

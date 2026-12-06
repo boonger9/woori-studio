@@ -134,6 +134,63 @@ export async function openSource(source) {
   } catch (e) { if (win) win.close(); throw e; }
 }
 
+/* ---------- 폰(특히 아이폰)용: 진짜 PDF 파일을 만들어 휴대폰의 '프린트'로 ----------
+ * 아이폰 사파리는 웹페이지를 인쇄하면 여백·머리글이 붙어 작아지거나 밀림 → PDF 파일 그대로 공유 → 프린트하면 원본 크기 그대로 나옴 */
+export const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+export const IS_ANDROID = /Android/i.test(navigator.userAgent);
+export const IS_PHONE = IS_IOS || IS_ANDROID;
+
+let pdfLibP = null;
+function loadPdfLib() {
+  if (window.PDFLib) return Promise.resolve(window.PDFLib);
+  if (!pdfLibP) pdfLibP = new Promise((res, rej) => {
+    const s = document.createElement("script");
+    s.src = new URL("./vendor/pdf-lib.min.js", import.meta.url).href;
+    s.onload = () => res(window.PDFLib);
+    s.onerror = () => { pdfLibP = null; rej(new Error("PDF 도구를 불러오지 못했습니다")); };
+    document.head.appendChild(s);
+  });
+  return pdfLibP;
+}
+/** 원본 PDF에서 고른 쪽만, 부수만큼 이어 붙인 새 PDF (글자·그림은 원본 그대로, 홀수 쪽이면 양면 인쇄용 빈 쪽) */
+export async function buildPrintPdf(bytes, pagesSpec, copies = 1) {
+  const { PDFDocument } = await loadPdfLib();
+  const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const pages = parsePages(pagesSpec, src.getPageCount()).map((p) => p - 1);
+  const out = await PDFDocument.create();
+  const n = Math.max(1, Math.min(300, copies | 0 || 1));
+  for (let c = 0; c < n; c++) {
+    const copied = await out.copyPages(src, pages);
+    copied.forEach((pg) => out.addPage(pg));
+    if (n > 1 && pages.length % 2 === 1 && c < n - 1) {
+      const { width, height } = copied[copied.length - 1].getSize();
+      out.addPage([width, height]);
+    }
+  }
+  return { bytes: await out.save(), pages: pages.length, total: out.getPageCount() };
+}
+/** 원본 → 인쇄용 PDF 파일 (File) */
+export async function makePrintFile(source, { pages = "", copies = 1, fileName = "인쇄", onStep = () => {} } = {}) {
+  onStep("PDF 받는 중…");
+  const { bytes, name } = await fetchPdf(source);
+  onStep("쪽 고르는 중…");
+  const r = await buildPrintPdf(bytes, pages, copies);
+  const safe = String(fileName || name || "인쇄").replace(/[\\/:*?"<>|]/g, "_");
+  return { file: new File([r.bytes], safe.endsWith(".pdf") ? safe : safe + ".pdf", { type: "application/pdf" }), pages: r.pages, total: r.total };
+}
+/** (사용자가 누른 순간에 불러야 함) 휴대폰의 공유 → 프린트, 안 되면 PDF를 새 탭으로 */
+export async function sharePrintFile(file) {
+  if (IS_IOS && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return "shared"; }
+    catch (e) { if (e && e.name === "AbortError") return "cancel"; }
+  }
+  const url = URL.createObjectURL(file);
+  const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener";
+  if (IS_ANDROID) a.download = file.name;   // 안드로이드: 받은 PDF를 열어 ⋮ → 인쇄
+  document.body.appendChild(a); a.click(); a.remove();
+  return "opened";
+}
+
 /* ---------- 인쇄 대기 PC로 보내기 (요청마다 문서 하나 → 겹쳐도 사라지지 않음) ---------- */
 export async function sendJob(stationId, job) {
   const id = "pj-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
