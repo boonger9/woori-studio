@@ -178,12 +178,13 @@ body.presenter { background: #0f1523; color: #e8ecf5; height: 100vh; overflow: h
 .pr-top .grow { flex: 1; }
 .pr-top .btn { background: #222c45; color: #e8ecf5; border-color: #2b3755; }
 .pr-top .btn.primary { background: var(--blue); border-color: var(--blue); }
-.pr-main { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; padding: 14px; min-height: 0; }
+.pr-main { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; padding: 14px; min-height: 0; }
 .pr-cur, .pr-side { display: grid; gap: 10px; min-height: 0; }
 .pr-cur { grid-template-rows: auto 1fr auto; }
 .pr-side { display: flex; flex-direction: column; }
 .pr-side > .pr-list { flex: 1 1 0; min-height: 150px; }
-.pr-side { overflow-y: auto; }
+.pr-side { overflow-y: auto; overflow-x: hidden; min-width: 0; }
+.pr-side > * { min-width: 0; max-width: 100%; }
 .pr-side .pr-next { width: min(100%, calc(21vh * 16 / 9)); margin: 0 auto; }
 .pr-side > div:first-child, .pr-side .pr-modes, .pr-side .pr-stage { flex: none; }
 .pr-side .pr-timer { flex: none; font-size: 34px; }
