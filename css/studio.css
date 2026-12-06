@@ -173,6 +173,8 @@ body.display.moved { cursor: default; }
 /* ---------- 발표자 화면 ---------- */
 body.presenter { background: #0f1523; color: #e8ecf5; height: 100vh; overflow: hidden; }
 .pr { display: grid; grid-template-rows: auto 1fr auto; height: 100vh; }
+body.rehearsing .pr { grid-template-rows: auto auto 1fr auto; }
+.pr > .pr-rehearse[hidden] { display: none; }
 .pr-top { display: flex; gap: 10px; align-items: center; padding: 10px 14px; background: #161e31; flex-wrap: wrap; }
 .pr-top input[type="date"] { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid #2b3755; background: #0f1523; color: #fff; }
 .pr-top .grow { flex: 1; }
@@ -201,7 +203,7 @@ body.presenter { background: #0f1523; color: #e8ecf5; height: 100vh; overflow: h
 .pr-vstrip button > span { font-size: 12px; padding: 3px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pr-vstrip button.vs > span { font-weight: 700; }
 .pr-vstrip button.rf > span { color: #f0c36a; }
-.pr-side { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; min-height: 0; min-width: 0; }
+.pr-side { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 8px; min-height: 0; min-width: 0; }
 .pr-side-head { display: flex; align-items: center; justify-content: space-between; font-size: 14px; color: #b9c3da; }
 .pr-side-head .btn, .pr-side-tab { background: #222c45; color: #e8ecf5; border: 1px solid #2b3755; border-radius: 8px; padding: 5px 10px; font-size: 13px; cursor: pointer; }
 .pr-side-tab { position: absolute; right: 0; top: 12px; border-radius: 8px 0 0 8px; writing-mode: vertical-rl; padding: 12px 6px; z-index: 5; }
@@ -320,6 +322,11 @@ body.remote { background: #0f1523; color: #e8ecf5; min-height: 100vh; overscroll
 .rm-sermon { background: #151c30; border: 1px solid #2b3755; border-radius: 14px; padding: 10px 12px; color: #e8ecf5; }
 .rm-sermon summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
 .rm-sermon .rm-secs { margin-top: 8px; max-height: 40vh; overflow: auto; }
+.rm-fold { min-width: 0; }
+.rm-fold-cur { font-weight: 400; color: #9fb0d4; font-size: 14px; display: inline-block; max-width: calc(100% - 9em); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+/* 폰: 이전·다음 단추는 화면 아래에 늘 붙어 있게 */
+.remote .rm-pad { position: sticky; bottom: 0; z-index: 4; background: #0f1523; padding: 8px 0 calc(4px + env(safe-area-inset-bottom)); margin-bottom: calc(-16px - env(safe-area-inset-bottom)); }
+@media (max-height: 760px) { .remote .rm-pad .btn { padding: 20px 10px; } }
 .rm-pad { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
 .rm-pad .btn { padding: 30px 10px; font-size: 24px; border-radius: 18px; background: #222c45; color: #fff; border-color: #2b3755; }
 .rm-pad .btn.next { background: var(--blue); border-color: var(--blue); font-size: 30px; }
@@ -387,3 +394,15 @@ body.display .sl-external .ext-note { display: none; }
 @media (max-width: 700px) {
   .bgm-ctl .bgm-sel, .bgm-ctl .bgm-yt { font-size: 16px; }
 }
+
+/* 🎭 연습 모드 (발표자 화면) */
+.pr-rehearse { background: #7a4b00; color: #fff; padding: 8px 14px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 15px; }
+.pr-rehearse .btn { padding: 6px 12px; background: #fff; color: #7a4b00; border-color: #fff; font-weight: 700; }
+#rehearse.on { background: #c77800; border-color: #c77800; color: #fff; }
+body.rehearsing #cur.stage-wrap { outline-color: #f0a020 !important; }
+/* ⏱ 예배 시간 기록 */
+.pr-timing { display: grid; gap: 2px; font-size: 14px; max-height: 30vh; overflow: auto; }
+.pr-timing > div { display: grid; grid-template-columns: 3.2em 1fr auto; gap: 8px; padding: 3px 4px; border-bottom: 1px solid #222c45; }
+.pr-timing .t { color: #9fb0d4; font-variant-numeric: tabular-nums; }
+.pr-timing .d { font-variant-numeric: tabular-nums; font-weight: 700; }
+.pr-timing .sum { border-bottom: 0; color: #ffd27a; }

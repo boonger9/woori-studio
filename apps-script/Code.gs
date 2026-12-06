@@ -29,7 +29,7 @@ const CONFIG = {
 };
 
 /** 예배 스튜디오가 기대하는 Apps Script 버전 (주간 준비 ⚙ 점검에서 비교) — 코드를 바꿀 때마다 올림 */
-const GAS_VERSION = '2026-12-06b';
+const GAS_VERSION = '2026-12-06c';
 
 /** ⚙ 점검: 이 Apps Script가 할 수 있는 것과 폴더·키 상태 */
 function health_() {
@@ -51,6 +51,20 @@ function health_() {
     }
   } catch (e) { out.bgm.error = String(e.message || e); }
   return out;
+}
+/** 확정할 때마다 그 주 준비 내용·예배 화면을 드라이브 '예배스튜디오_백업' 폴더에 날짜.json으로 보관 (같은 날짜는 덮어씀) */
+function backupWeek_({ date, week, deck }) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) throw new Error('날짜 형식이 잘못되었습니다');
+  const parent = DriveApp.getFolderById(CONFIG.BULLETIN_PARENT_ID);
+  const it = parent.getFoldersByName('예배스튜디오_백업');
+  const folder = it.hasNext() ? it.next() : parent.createFolder('예배스튜디오_백업');
+  const text = JSON.stringify({ date: date, savedAt: new Date().toISOString(), week: week || null, deck: deck || null }, null, 1);
+  if (text.length > 5 * 1024 * 1024) throw new Error('백업이 너무 큽니다');
+  const name = date + '.json';
+  const old = folder.getFilesByName(name);
+  if (old.hasNext()) { const f = old.next(); f.setContent(text); return { ok: true, id: f.getId(), url: f.getUrl(), folder: folder.getUrl() }; }
+  const f = folder.createFile(name, text, 'application/json');
+  return { ok: true, id: f.getId(), url: f.getUrl(), folder: folder.getUrl() };
 }
 /** BGM 폴더 음악 파일을 '링크가 있는 사람 보기'로 (송출 PC가 확정 없이 바로 재생할 수 있게) */
 function shareBgm_() {
@@ -75,7 +89,7 @@ function doPost(e) {
       listSermonArt: listSermonArt_, uploadSermonArt: uploadSermonArt_, listBgm: listBgm_, listHeidelberg: listHeidelberg_, saveBulletinData: saveBulletinData_, getBulletinData: getBulletinData_,
       createSchoolDoc: createSchoolDoc_, listScores: listScores_, uploadConti: uploadConti_,
       aiGenerate: aiGenerate_, updateWeekly: updateWeekly_, ping: () => ({ ok: true, now: new Date().toISOString(), version: GAS_VERSION }),
-      health: health_, shareBgm: shareBgm_
+      health: health_, shareBgm: shareBgm_, backupWeek: backupWeek_
     };
     const h = handlers[req.action];
     if (!h) return json_({ ok: false, error: '알 수 없는 요청: ' + req.action });

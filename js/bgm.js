@@ -285,7 +285,8 @@ export function mountBgmControls(el, { tracks, now, who, srcOf = () => null, onE
     <span class="bgm-vic">🔈</span><input type="range" class="bgm-volr" min="0" max="100" step="1" value="40" aria-label="소리 크기 (끌어서 조절)"><span class="bgm-vol">40</span></div>
     <div class="bgm-prog"><button type="button" class="btn bgm-rew" title="처음부터">⏮</button><span class="bgm-t">0:00</span>
     <input type="range" class="bgm-seek" min="0" max="100" step="1" value="0" aria-label="곡 위치 (끌어서 옮기기)"><span class="bgm-d">-:--</span></div>
-    <details class="bgm-add"><summary>＋ 유튜브 곡 추가</summary><div class="bgm-addrow"><input type="url" class="bgm-yt" placeholder="유튜브 주소 붙여넣기"><button type="button" class="btn bgm-ytadd">추가</button></div><div class="bgm-addmsg"></div></details>`;
+    <details class="bgm-add"><summary>＋ 곡 추가 · 빼기</summary><div class="bgm-addrow"><input type="url" class="bgm-yt" placeholder="유튜브 주소 붙여넣기"><button type="button" class="btn bgm-ytadd">추가</button></div>
+    <div class="bgm-addrow"><button type="button" class="btn bgm-rm">✕ 지금 고른 곡을 목록에서 빼기</button></div><div class="bgm-addmsg"></div></details>`;
   const q = (c) => el.querySelector(c);
   let st = null, dragging = false, volDrag = false, volTimer = null;
   const durs = new Map();   // 곡 id → 길이(초)
@@ -320,6 +321,8 @@ export function mountBgmControls(el, { tracks, now, who, srcOf = () => null, onE
     const playing = isOn(st, now());
     q(".bgm-play").textContent = playing ? "⏸ 서서히 끄기" : "▶ 켜기";
     q(".bgm-play").classList.toggle("on", playing);
+    el.classList.toggle("playing", playing);
+    el.dataset.title = playing ? ((ts.find((t) => t.id === st.id) || {}).title || "") : "";
     if (!volDrag) { const v = st ? st.vol ?? DEFAULT_VOL : DEFAULT_VOL; q(".bgm-volr").value = String(v); q(".bgm-vol").textContent = String(v); }
     probe(curTrack());
     tick();
@@ -364,6 +367,13 @@ export function mountBgmControls(el, { tracks, now, who, srcOf = () => null, onE
   vr.addEventListener("pointerdown", () => { volDrag = true; });
   vr.addEventListener("input", () => { volDrag = true; q(".bgm-vol").textContent = vr.value; if (!volTimer) volTimer = setTimeout(() => { volTimer = null; sendVol(); }, 250); });
   vr.addEventListener("change", () => { clearTimeout(volTimer); volTimer = null; sendVol(); setTimeout(() => { volDrag = false; }, 400); });
+  q(".bgm-rm").onclick = async () => {
+    const t = curTrack(); if (!t) return;
+    if (isOn(st, now()) && st.id === t.id) { q(".bgm-addmsg").textContent = "지금 나오는 곡은 먼저 끈 뒤에 빼세요."; return; }
+    if (!confirm(`'${t.title}'을(를) 배경음악 목록에서 뺄까요?\n(드라이브 파일은 지우지 않습니다)`)) return;
+    try { await removeFromLibrary(t.id); q(".bgm-addmsg").textContent = "✔ 뺐습니다: " + t.title; }
+    catch (e) { q(".bgm-addmsg").textContent = "⚠ " + (e && e.message || e); }
+  };
   q(".bgm-ytadd").onclick = async () => {
     const m = q(".bgm-yt").value.trim().match(/(?:youtu\.be\/|v=|\/shorts\/|\/live\/|\/embed\/)([\w-]{11})/) || q(".bgm-yt").value.trim().match(/^([\w-]{11})$/);
     if (!m) { q(".bgm-addmsg").textContent = "유튜브 주소를 알아보지 못했습니다."; return; }

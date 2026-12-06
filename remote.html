@@ -31,7 +31,10 @@
     <div class="rm-vbtns" id="vbtns"></div>
     <div class="rm-strip" id="rstrip"></div>
   </div>
-  <div class="rm-secs" id="secs" aria-label="순서 바로가기"></div>
+  <details class="rm-sermon rm-fold" id="secs-box" open>
+    <summary>순서 바로가기 <span class="rm-fold-cur" id="secs-cur"></span></summary>
+    <div class="rm-secs" id="secs" aria-label="순서 바로가기"></div>
+  </details>
   <details class="rm-sermon" id="sermon-box" hidden>
     <summary>설교 중 화면 바로가기 <span id="sermon-n"></span></summary>
     <div class="rm-secs" id="sermon" aria-label="설교 중 화면 바로가기"></div>
@@ -52,7 +55,10 @@
       <div class="rm-stage-btns" id="st-quick"></div>
       <div class="rm-stage-btns"><button class="btn" id="st-start">⏱ 타이머 0부터</button><button class="btn" id="st-clear">메시지 지우기</button></div>
     </details>
-    <div class="bgm-ctl empty" id="bgm"></div>
+    <details class="rm-sermon rm-fold" id="bgm-box">
+      <summary>🎵 배경음악 <span class="rm-fold-cur" id="bgm-cur"></span></summary>
+      <div class="bgm-ctl empty" id="bgm" style="margin-top:8px"></div>
+    </details>
     <div class="rm-modes">
       <button class="btn" id="m-black">검은 화면</button>
       <button class="btn" id="m-logo">교회 로고</button>
@@ -87,6 +93,16 @@ requireLogin($("gate"), () => {
   const drawCur = mountStage($("cur"));
   const drawNext = mountStage($("next"));
   let slides = [], deckId = null, unwatch = null, deckBgm = [];
+  // 접었다 폈다 한 상태 기억 (폰 화면이 짧아지게)
+  for (const id of ["secs-box", "bgm-box", "sermon-box", "stage-box"]) {
+    const k = "woori-studio:rm-fold:" + id, el = $(id);
+    try { const v = localStorage.getItem(k); if (v !== null) el.open = v === "1"; } catch (e) {}
+    el.addEventListener("toggle", () => { try { localStorage.setItem(k, el.open ? "1" : "0"); } catch (e) {} });
+  }
+  // 배경음악이 나오는 중이면 접혀 있어도 제목 옆에 표시
+  new MutationObserver(() => {
+    $("bgm-cur").textContent = $("bgm").classList.contains("playing") ? "· 🔊 " + ($("bgm").dataset.title || "나오는 중") : "";
+  }).observe($("bgm"), { attributes: true, attributeFilter: ["class", "data-title"] });
   const bgmCtl = mountBgmControls($("bgm"), { tracks: () => deckBgm, srcOf: (id) => ((manifest.bgm || {})[id] ? "media/" + manifest.bgm[id] : null),  now: () => live.now(), who: "remote", onError: (m) => { $("now").textContent = m; } });
 
   function render() {
@@ -102,6 +118,7 @@ requireLogin($("gate"), () => {
     const secs = sectionsOf(slides);
     let curSec = -1; secs.forEach((sec, k) => { if (sec.index <= i) curSec = k; });
     document.querySelectorAll("#secs button").forEach((b, k) => b.classList.toggle("cur", k === curSec));
+    $("secs-cur").textContent = secs[curSec] ? "· 지금 " + secs[curSec].label : "";
     document.querySelectorAll("#sermon button").forEach((b) => b.classList.toggle("cur", +b.dataset.i === i));
     renderSong(i);
   }

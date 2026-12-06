@@ -21,9 +21,11 @@
     <button class="btn" id="make-sample" hidden>샘플 예배 만들기</button>
     <button class="btn" id="make-stress" hidden>120장 시험 만들기</button>
     <span class="grow"></span>
+    <button class="btn" id="rehearse" title="송출 화면은 그대로 두고 이 화면에서만 넘겨 보기 (예배 전 연습용)">🎭 연습</button>
     <span class="pill" id="conn">연결 확인 중</span>
     <button class="btn primary" id="open-display">송출 창 열기</button>
   </div>
+  <div class="pr-rehearse" id="rh-banner" hidden>🎭 <b>연습 중</b> — 여기서 넘겨도 송출 화면·폰 리모컨은 바뀌지 않습니다. 다른 날짜도 불러와 볼 수 있습니다. <button class="btn" id="rh-off">연습 끝내기 (송출 위치로 돌아가기)</button></div>
 
   <div class="pr-main" id="main">
     <!-- ① 왼쪽: 지금 화면(크게) + 아래(다음 화면 | 음향·검은 화면·교회 로고) -->
@@ -79,6 +81,12 @@
         <div class="row" id="st-quick"></div>
         <div class="row"><input id="st-text" maxlength="80" placeholder="설교자에게 보낼 말 (예: 3분 남았습니다)"><button class="btn" id="st-send">보내기</button><button class="btn" id="st-clear">지우기</button></div>
       </details>
+      <details class="pr-stage" id="time-box">
+        <summary>⏱ 예배 시간 기록 <span class="cur-msg" id="time-sum"></span></summary>
+        <p class="hint" style="margin:4px 0;font-size:12px">예배 당일 순서가 바뀔 때마다 저절로 적힙니다 (폰 리모컨으로 넘겨도). 연습 모드일 때는 안 적힙니다.</p>
+        <div class="pr-timing" id="time-list"></div>
+        <div class="row"><button class="btn" id="time-copy">기록 복사</button><button class="btn" id="time-clear">기록 지우기</button></div>
+      </details>
     </div>
     <button class="pr-side-tab" id="side-show" hidden title="예배 순서·설교자 화면 보이기">◀ 순서·설교자</button>
   </div>
@@ -104,6 +112,7 @@ import { loadManifest } from "./js/media.js";
 import { videoControls, fmtTime } from "./js/video.js";
 import { watchStage, startTimer, setGoal, sendMessage, timerView, QUICK_MESSAGES, GOALS } from "./js/stage.js";
 import { mountBgmControls, stopBgmForVideo } from "./js/bgm.js";
+import { createTiming, summarize, clock, dur, kstToday } from "./js/timing.js";
 
 const manifest = await loadManifest(); // 이번 주 악보 PPT 그림 목록
 
@@ -117,7 +126,36 @@ function toast(msg, isErr) {
 requireLogin($("gate"), (user) => {
   $("app").hidden = false;
   if (manifest.missing && manifest.missing.length) toast("준비되지 않은 악보: " + manifest.missing.join(", "), true);
-  const live = createLive({ canWrite: true, who: "presenter-" + Math.random().toString(36).slice(2, 7) });
+  const realLive = createLive({ canWrite: true, who: "presenter-" + Math.random().toString(36).slice(2, 7) });
+  // 🎭 연습 모드: 이 화면에서만 넘기고 송출 상태(live/state)는 건드리지 않음
+  let rehearse = false, rstate = null;
+  const rehearseFns = new Set();
+  const live = {
+    get state() { return rehearse ? rstate : realLive.state; },
+    async update(p) {
+      if (!rehearse) return realLive.update(p);
+      rstate = { ...rstate, ...p, video: p.video ? { ...p.video } : rstate.video };
+      rehearseFns.forEach((fn) => fn(rstate, "self"));
+    },
+    onState(fn) { rehearseFns.add(fn); return realLive.onState((s, src) => { if (!rehearse) fn(s, src); }); },
+    now: () => realLive.now(),
+    onConnection: (fn) => realLive.onConnection(fn),
+    ready: realLive.ready,
+  };
+  function setRehearse(on) {
+    if (on === rehearse) return;
+    rehearse = on;
+    if (on) rstate = { ...realLive.state, video: null };
+    document.body.classList.toggle("rehearsing", on);
+    $("rh-banner").hidden = !on;
+    $("rehearse").classList.toggle("on", on);
+    $("rehearse").textContent = on ? "🎭 연습 중" : "🎭 연습";
+    if (!on) rehearseFns.forEach((fn) => fn(realLive.state, "rehearse-end"));
+    else render();
+  }
+  const timing = createTiming(() => renderTiming());
+  $("rehearse").onclick = () => setRehearse(!rehearse);
+  $("rh-off").onclick = () => setRehearse(false);
   const drawCur = mountStage($("cur"));
   const drawNext = mountStage($("next"));
   let slides = [], deckId = null, unwatch = null, deckBgm = [];
@@ -205,6 +243,7 @@ requireLogin($("gate"), (user) => {
       $("make-stress").hidden = !!deck;
       if (!deck && src === "missing") toast(`${id} 예배 슬라이드가 아직 없습니다. 시험하려면 '샘플 예배 만들기'를 누르세요.`);
       renderList(); render();
+      timing.use(id); if (!rehearse) markTiming();
     }, (err) => toast("슬라이드를 불러오지 못했습니다: " + err.message, true));
     if (takeOver && live.state.deckId !== id) go({ deckId: id, index: 0, mode: "slide" });
   }
@@ -255,6 +294,7 @@ requireLogin($("gate"), (user) => {
   live.onState((s, src) => {
     if (deckId && s.deckId && s.deckId !== deckId && src !== "self" && src !== "init") openDeck(s.deckId); // 다른 기기에서 예배를 바꾸면 따라감
     render();
+    if (!rehearse) markTiming();
   });
   live.onConnection((on) => {
     $("conn").className = "pill " + (on ? "ok" : "warn");
@@ -264,7 +304,7 @@ requireLogin($("gate"), (user) => {
   $("load").onclick = () => {
     const id = $("date").value;
     if (!id) return toast("날짜를 골라 주세요.", true);
-    if (live.state.deckId && live.state.deckId !== id && !isPastDeck(live.state.deckId) &&
+    if (!rehearse && live.state.deckId && live.state.deckId !== id && !isPastDeck(live.state.deckId) &&
         !confirm(`지금 송출 중인 ${live.state.deckId} 예배 대신 ${id} 예배로 바꿀까요?\n송출 화면이 바로 바뀝니다.`)) { $("date").value = deckId || id; return; }
     openDeck(id, { takeOver: true });
     toast(`${id} 예배를 불러왔습니다.`);
@@ -364,6 +404,30 @@ requireLogin($("gate"), (user) => {
     $("timer-sub").textContent = v.state === "idle" ? "누르면 설교 타이머 시작" : v.remain;
     $("timer").className = "pr-timer " + v.state;
   }, 500);
+
+  // ⏱ 예배 시간 기록 (예배 당일에만, 연습 모드 제외)
+  function markTiming() {
+    const s = realLive.state;
+    if (!s.deckId || s.deckId !== deckId || !slides.length) return;
+    timing.use(s.deckId);
+    const i = clamp(s.index || 0, 0, slides.length - 1);
+    timing.mark(s.mode === "slide" ? (slides[i].section || "") : s.mode === "black" ? "검은 화면" : "교회 로고", realLive.now());
+  }
+  function renderTiming() {
+    const segs = summarize(timing.log, realLive.now());
+    if (!segs.length) { $("time-list").innerHTML = `<p class="hint" style="margin:0">${timing.deckId === kstToday() ? "아직 기록이 없습니다." : "예배 당일에 기록됩니다."}</p>`; $("time-sum").textContent = ""; return; }
+    const total = segs.reduce((a, x) => a + x.ms, 0);
+    $("time-sum").textContent = `· ${clock(segs[0].start)}부터 ${dur(total)}`;
+    $("time-list").innerHTML = segs.map((x) => `<div><span class="t">${clock(x.start)}</span><span class="l">${x.label.replace(/</g, "&lt;")}</span><span class="d">${dur(x.ms)}</span></div>`).join("")
+      + `<div class="sum"><span class="t"></span><span class="l">합계</span><span class="d">${dur(total)}</span></div>`;
+  }
+  setInterval(renderTiming, 15000);
+  $("time-copy").onclick = async () => {
+    const segs = summarize(timing.log, realLive.now());
+    const txt = `${timing.deckId} 예배 시간\n` + segs.map((x) => `${clock(x.start)}  ${x.label}  ${dur(x.ms)}`).join("\n") + `\n합계 ${dur(segs.reduce((a, x) => a + x.ms, 0))}`;
+    try { await navigator.clipboard.writeText(txt); toast("복사했습니다. 카톡·메모에 붙여 넣으세요."); } catch (e) { toast("복사하지 못했습니다.", true); }
+  };
+  $("time-clear").onclick = () => { if (confirm("오늘 예배 시간 기록을 지울까요?")) timing.clear(); };
 
   keepAwake();
   // 예배 도중 이 화면을 새로 고쳐도 송출 위치가 처음으로 돌아가지 않도록, 현재 송출 상태를 먼저 확인

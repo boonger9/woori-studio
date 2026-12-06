@@ -40,7 +40,11 @@
   .notice.err { background: #fdecec; color: var(--danger); }
   details summary { cursor: pointer; font-weight: 600; }
   .sticky { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 10px; justify-content: center; z-index: 5; }
-  .sticky .btn { min-width: 180px; }
+  .sticky { flex-wrap: wrap; align-items: center; }
+  .sticky > .btn { min-width: 180px; }
+  @media (max-width: 600px) { .sticky > .btn { min-width: 0; flex: 1; } .cf-part { width: 100%; justify-content: center; } .prep { padding-bottom: 170px; } }
+  .cf-part { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+  .cf-part .btn { font-size: 13px; padding: 8px 10px; }
   .gospel-list { display: grid; gap: 6px; max-height: 260px; overflow: auto; }
   .lyr-list { display: grid; gap: 6px; }
   .lyr-list div { display: flex; gap: 8px; align-items: center; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; }
@@ -147,6 +151,8 @@
     <p class="hint" style="margin:0">❌가 있으면 그 줄의 [고치는 법]대로 하시면 됩니다. 고친 뒤 [다시 점검]을 누르세요.</p>
     <div id="health-list" class="health-list"></div>
     <div class="row"><button class="btn primary" id="health-run">다시 점검</button><span class="hint" id="health-msg"></span></div>
+    <div class="row" style="border-top:1px solid var(--line);padding-top:10px"><button class="btn" id="backup-dl">💾 전체 백업 파일 내려받기</button>
+      <span class="hint" id="backup-msg">확정할 때마다 드라이브 '예배스튜디오_백업' 폴더에도 자동으로 보관됩니다. 이 단추는 최근 12주 전부를 내 컴퓨터에 한 파일로 받습니다.</span></div>
   </div>
 
   <!-- 설정 -->
@@ -394,6 +400,7 @@
 <div class="sticky" id="bar" hidden>
   <button class="btn" id="save-draft">임시 저장</button>
   <button class="btn primary big" id="confirm">확정하기</button>
+  <span class="cf-part"><button class="btn" id="confirm-slides" title="주보는 건드리지 않고 예배 화면(슬라이드)만 다시 저장합니다">🖥 화면만 다시</button><button class="btn" id="confirm-bulletin" title="예배 화면은 그대로 두고 주보 PDF만 다시 만듭니다">📄 주보만 다시</button></span>
 </div>
 
 <script type="module">
@@ -453,7 +460,7 @@ requireLogin($("gate"), async () => {
   });
 
   /* ----- 🩺 점검 ----- */
-  const EXPECTED_GAS = "2026-12-06b";   // apps-script/Code.gs의 GAS_VERSION과 같아야 함
+  const EXPECTED_GAS = "2026-12-06c";   // apps-script/Code.gs의 GAS_VERSION과 같아야 함
   const RULES_VERSION = 3;               // database.rules.json의 live/rulesVersion 값
   const GAS_RAW = "https://raw.githubusercontent.com/boonger9/woori-studio/main/apps-script/Code.gs";
   const GAS_EDIT = "https://script.google.com/home/projects/1px1c3DIOpP2Yj8Wjac0wMqL1jusvZsWDW7L2_JDlUZL1MYVpjNfxB1CK/edit";
@@ -509,6 +516,20 @@ requireLogin($("gate"), async () => {
     return { bad, warn };
   }
   $("open-health").onclick = () => { $("health").hidden = !$("health").hidden; if (!$("health").hidden) busy($("health-run"), runHealth); };
+  $("backup-dl").onclick = () => busy($("backup-dl"), async () => {
+    try {
+      const out = { savedAt: new Date().toISOString(), weeks: {}, decks: {}, config: {} };
+      const ws = await getDocs(query(collection(db, "weeks"), orderBy("date", "desc"), limit(12)));
+      ws.docs.forEach((d) => { out.weeks[d.id] = d.data(); });
+      for (const id of Object.keys(out.weeks)) { const d = await getDoc(doc(db, "decks", id)); if (d.exists()) out.decks[id] = d.data(); }
+      for (const id of ["bgm", "bulletin"]) { const d = await getDoc(doc(db, "config", id)).catch(() => null); if (d && d.exists()) out.config[id] = d.data(); }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: "application/json" }));
+      a.download = `예배스튜디오-백업-${new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      $("backup-msg").textContent = `✔ ${Object.keys(out.weeks).length}주 분량을 내려받았습니다 (다운로드 폴더).`;
+    } catch (e) { $("backup-msg").textContent = "⚠ 백업 실패: " + e.message; }
+  });
   $("health-run").onclick = () => busy($("health-run"), runHealth);
 
   /* ----- 찬송 번호 → 제목 표시 ----- */
@@ -1675,25 +1696,49 @@ requireLogin($("gate"), async () => {
     try { const w = collect(); await setDoc(doc(db, "weeks", w.date), w); toast("임시 저장했습니다."); } catch (e) { toast("저장 실패: " + e.message, true); }
   });
 
-  $("confirm").onclick = () => busy($("confirm"), async () => {
+  $("confirm").onclick = () => busy($("confirm"), () => runConfirm("all"));
+  $("confirm-slides").onclick = () => busy($("confirm-slides"), () => runConfirm("slides"));
+  $("confirm-bulletin").onclick = () => busy($("confirm-bulletin"), () => runConfirm("bulletin"));
+  /** mode: all(전부) · slides(예배 화면만, 주보 그대로) · bulletin(주보만, 예배 화면 그대로) */
+  async function runConfirm(mode) {
     const w = collect();
     const p = problems(w);
     if (p.length) { toast("아직 비어 있거나 확인이 필요한 곳: " + p.join(", "), true); return; }
-    if (w.isElder && !w.kidReady && !confirm("이번 주는 원로목사님 설교 주일입니다.\n어린이 설교를 아직 '준비 완료'로 표시하지 않았습니다.\n\n그래도 확정할까요? (확정은 되고, 어린이 설교 알림은 계속 남습니다)")) return;
+    const prev = await getDoc(doc(db, "weeks", w.date)).then((d) => d.exists() ? d.data() : null).catch(() => null);
+    if (mode !== "all" && !(prev && prev.confirmedAt)) { toast("이번 주는 아직 한 번도 확정하지 않았습니다. 처음에는 [확정하기]를 눌러 주세요.", true); return; }
+    if (mode === "all" && w.isElder && !w.kidReady && !confirm("이번 주는 원로목사님 설교 주일입니다.\n어린이 설교를 아직 '준비 완료'로 표시하지 않았습니다.\n\n그래도 확정할까요? (확정은 되고, 어린이 설교 알림은 계속 남습니다)")) return;
     try {
       // 1) 주간 자료 저장 (3단계 주보에서 사용)
       await setDoc(doc(db, "weeks", w.date), { ...w, confirmedAt: Date.now() });
-      // 2) 예배 슬라이드 저장
       const items = buildWorshipItems(w);
-      await saveDeck(w.date, { date: w.date, title: (w.isPraise ? "온 세대 찬양예배 " : "주일 낮 예배 ") + w.date, items,
-        theme: resolveSlideTheme(w.slideTheme, w.bulletinTheme || defaultTheme(w.isPraise)), bgm: w.bgm || [] });
-      // 3) 주보 내용 → 드라이브(검토 폴더)에 보관. GitHub가 받아서 PDF로 만듦
-      const bulletinRev = Date.now();
-      await callGas("saveBulletinData", { date: w.date, data: buildBulletinData(w, readFixed()) });
-      // 4) 이번 주 악보 목록 갱신 → GitHub가 그림을 만들어 배포 (지난 날짜 곡은 자동으로 빠짐)
-      const need = mediaNeeds(items);
       let weekly;
       try { weekly = await fetch("weekly.json", { cache: "no-cache" }).then((r) => r.json()); } catch (e) { weekly = {}; }
+      if (mode === "bulletin") {
+        // 주보만: 주보 내용 보관 → 번호(rev)만 바꿔서 GitHub가 PDF를 다시 만들게 함. 악보 목록은 그대로
+        const bulletinRev = Date.now();
+        await callGas("saveBulletinData", { date: w.date, data: buildBulletinData(w, readFixed()) });
+        await callGas("updateWeekly", { weekly: { ...weekly, hymns: weekly.hymns || [], bulletin: w.date, bulletinRev } });
+        $("done-box").hidden = false; $("done-note").className = "notice ok";
+        $("done-note").textContent = "주보만 다시 만들고 있습니다 (예배 화면은 그대로). 보통 3~5분.";
+        $("b-done").hidden = false; $("b-open").hidden = true; $("b-publish").hidden = true;
+        $("b-msg").textContent = "주보 PDF를 만드는 중입니다… (3~5분)";
+        $("b-publish").onclick = publishHandler(w.date, w.isPraise);
+        $("done-box").scrollIntoView({ behavior: "smooth" });
+        watchMedia(w.date, { hymns: [], responsive: [], gospel: [], art: [] }, bulletinRev);
+        return;
+      }
+      // 2) 예배 슬라이드 저장
+      await saveDeck(w.date, { date: w.date, title: (w.isPraise ? "온 세대 찬양예배 " : "주일 낮 예배 ") + w.date, items,
+        theme: resolveSlideTheme(w.slideTheme, w.bulletinTheme || defaultTheme(w.isPraise)), bgm: w.bgm || [] });
+      // 2-1) 드라이브 '예배스튜디오_백업' 폴더에 이번 주 내용 보관 (실패해도 확정은 계속)
+      callGas("backupWeek", { date: w.date, week: w, deck: { items, theme: resolveSlideTheme(w.slideTheme, w.bulletinTheme || defaultTheme(w.isPraise)), bgm: w.bgm || [] } })
+        .catch((e) => console.warn("백업 실패", e));
+      // 3) 주보 내용 → 드라이브(검토 폴더)에 보관. GitHub가 받아서 PDF로 만듦 (화면만 다시: 주보는 그대로)
+      const onlySlides = mode === "slides";
+      const bulletinRev = onlySlides ? (weekly.bulletinRev || 0) : Date.now();
+      if (!onlySlides) await callGas("saveBulletinData", { date: w.date, data: buildBulletinData(w, readFixed()) });
+      // 4) 이번 주 악보 목록 갱신 → GitHub가 그림을 만들어 배포 (지난 날짜 곡은 자동으로 빠짐)
+      const need = mediaNeeds(items);
       const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
       const keep = (weekly.dates || []).some((d) => d >= today && d !== w.date);
       const merged = {
@@ -1703,18 +1748,20 @@ requireLogin($("gate"), async () => {
         gospel: [...(keep ? (weekly.gospel || []) : []), ...need.gospel].filter((g, i, a) => a.findIndex((x) => x.id === g.id) === i),
         art: [...(keep ? (weekly.art || []) : []), ...need.art].filter((g, i, a) => a.findIndex((x) => x.id === g.id) === i),
         bgm: [...(keep ? (weekly.bgm || []) : []), ...(w.bgm || [])].filter((g, i, a) => !/^yt-/.test(g.id) && a.findIndex((x) => x.id === g.id) === i),
-        bulletin: w.date, bulletinRev,
+        bulletin: onlySlides ? (weekly.bulletin || w.date) : w.date, bulletinRev,
       };
       await callGas("updateWeekly", { weekly: merged });
       $("done-box").hidden = false;
       $("done-note").className = "notice ok";
-      $("done-note").textContent = `확정했습니다. 슬라이드 ${items.length}개 항목을 저장했고, 찬송·찬양 PPT 화면과 주보 PDF를 만들고 있습니다 (보통 4~6분).`;
+      $("done-note").textContent = onlySlides ? `예배 화면만 다시 저장했습니다 (${items.length}개 항목, 주보는 그대로). 새 악보가 있으면 그림을 만드는 중입니다 (2~4분).`
+        : `확정했습니다. 슬라이드 ${items.length}개 항목을 저장했고, 찬송·찬양 PPT 화면과 주보 PDF를 만들고 있습니다 (보통 4~6분).`;
       // 콘티: 찬양예배·오후 예배 찬양이 있으면 함께 만듦 (실패해도 확정은 그대로)
       if (contiSections(w).length) makeConti().then(async (r) => {
         await setDoc(doc(db, "weeks", w.date), { ...collect(), confirmedAt: Date.now() });
         toast(r.missing && r.missing.length ? `콘티도 만들었습니다. 악보 없는 곡: ${r.missing.join(", ")}` : "콘티도 만들었습니다.", !!(r.missing && r.missing.length));
       }).catch((e) => { $("conti-msg").textContent = "콘티 실패: " + e.message; });
       $("done-box").scrollIntoView({ behavior: "smooth" });
+      if (onlySlides) { watchMedia(w.date, need, -1); return; }
       $("b-done").hidden = false; $("b-open").hidden = true; $("b-publish").hidden = true;
       $("b-remote").href = "print.html?date=" + w.date;
       $("b-msg").textContent = "주보 PDF를 만드는 중입니다… (악보와 함께 4~6분)";
@@ -1723,7 +1770,7 @@ requireLogin($("gate"), async () => {
     } catch (e) {
       $("done-box").hidden = false; $("done-note").className = "notice err"; $("done-note").textContent = "확정 중 문제가 생겼습니다: " + e.message;
     }
-  });
+  }
 
   async function watchMedia(date, need, bulletinRev) {
     const total = need.hymns.length + need.responsive.length + need.gospel.length + need.art.length;
@@ -1748,7 +1795,7 @@ requireLogin($("gate"), async () => {
         $("media-msg").textContent = "찬송·찬양 PPT 화면 준비 완료! 발표자 화면을 새로 고치면 바로 보입니다."
           + (nv.length ? ` ⚠ 절 표시를 읽지 못한 찬송: ${nv.map((n) => n + "장").join(", ")} — 이 곡은 '1절·2절' 대신 쪽 번호(1/12…)로 나옵니다.` : "");
       }
-      if (mediaDone && b) return;
+      if (mediaDone && (b || bulletinRev === -1)) return;
       if (Date.now() - started > 12 * 60e3) { $("media-msg").textContent = "12분이 지나도 끝나지 않았습니다. GitHub Actions 화면에서 '예배 스튜디오 배포' 결과를 확인해 주세요."; return; }
       if (!mediaDone) $("media-msg").textContent = `찬송·찬양 PPT 화면 만드는 중… (${Math.round((Date.now() - started) / 1000)}초 지남)`;
       setTimeout(tick, 20000);

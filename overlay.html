@@ -5,63 +5,160 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>생중계 자막 · 예배 스튜디오</title>
 <link rel="icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="css/studio.css">
 <style>
-  /* OBS '브라우저 소스'에 이 주소를 넣으면 바탕은 투명, 아래쪽에 자막 띠만 보임 (1920×1080 권장) */
+  /* OBS '브라우저 소스'에 넣으면 바탕은 투명: 아래쪽 자막 띠 + (고른 대로) 악보·그림 화면 */
   @import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css");
-  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", sans-serif; }
-  .cap { position: fixed; left: 5%; right: 5%; bottom: 6%; display: flex; flex-direction: column; gap: 0.35em;
+  html, body { margin: 0; height: 100%; background: transparent !important; overflow: hidden; font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", sans-serif; }
+  /* 크롬에서 열었을 때(설정하는 화면): 카메라 대신 회색 바둑판 */
+  body.setup { background: #3a3f4a repeating-conic-gradient(#444a57 0 25%, #3a3f4a 0 50%) 0 0 / 40px 40px !important; }
+  .cap { position: fixed; left: 5%; right: 5%; bottom: 6%; display: flex; flex-direction: column; gap: 0.35em; z-index: 5;
     background: rgba(10, 20, 41, 0.86); color: #fff; border-radius: 0.6em; padding: 0.7em 1.1em 0.8em;
-    border-left: 0.3em solid #d6b26a; font-size: 3.4vh; box-shadow: 0 0.4em 1.6em rgba(0, 0, 0, 0.35);
+    border-left: 0.3em solid #d6b26a; font-size: calc(3.4vh * var(--k, 1)); box-shadow: 0 0.4em 1.6em rgba(0, 0, 0, 0.35);
     transition: opacity 0.35s, transform 0.35s; }
   .cap.off { opacity: 0; transform: translateY(1em); }
   .cap .lab { font-size: 0.62em; color: #d6b26a; letter-spacing: 0.08em; font-weight: 700; }
   .cap .txt { font-weight: 700; line-height: 1.45; white-space: pre-line; word-break: keep-all; max-height: 4.4em; overflow: hidden; }
   .cap .txt.small { font-size: 0.82em; }
   body.top .cap { top: 6%; bottom: auto; }
-  .hint { position: fixed; left: 12px; top: 12px; color: #fff; background: rgba(0, 0, 0, 0.6); font: 14px sans-serif; padding: 8px 12px; border-radius: 8px; }
+  /* 악보·그림 화면: 전체 화면 또는 작은 창 */
+  .pic { position: fixed; z-index: 3; overflow: hidden; transition: opacity 0.35s; background: #000; }
+  .pic.off { opacity: 0; pointer-events: none; }
+  .pic.full { inset: 0; }
+  .pic.pip { top: 3%; right: 2%; width: var(--pw, 32%); aspect-ratio: 16 / 9; border-radius: 12px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45); }
+  .pic.pip.left { right: auto; left: 2%; }
+  #picin { position: absolute !important; inset: 0; }
+  /* 설정 칸 (OBS 안에서는 안 보임) */
+  .setp { position: fixed; left: 12px; top: 12px; z-index: 20; width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto;
+    background: rgba(15, 21, 35, 0.95); color: #e8ecf5; border: 1px solid #2b3755; border-radius: 14px; padding: 14px; font: 14px/1.5 "Pretendard Variable", Pretendard, sans-serif; display: grid; gap: 10px; }
+  .setp h3 { margin: 0; font-size: 16px; } .setp p { margin: 0; color: #b9c3da; font-size: 13px; }
+  .setp label { display: grid; grid-template-columns: 110px 1fr auto; gap: 8px; align-items: center; }
+  .setp select, .setp input[type="range"] { width: 100%; }
+  .setp select { padding: 6px; border-radius: 8px; border: 1px solid #2b3755; background: #0f1628; color: #e8ecf5; font: inherit; }
+  .setp .row2 { display: flex; gap: 8px; flex-wrap: wrap; }
+  .setp button { padding: 9px 12px; border-radius: 10px; border: 1px solid #2b3755; background: #222c45; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+  .setp button.pri { background: #1a6fd6; border-color: #1a6fd6; }
+  .setp code { display: block; word-break: break-all; font-size: 12px; background: #0b1020; padding: 6px 8px; border-radius: 8px; color: #cfe0ff; }
+  .setp .hide { position: absolute; right: 10px; top: 8px; padding: 4px 8px; font-weight: 400; }
 </style>
 </head>
 <body>
+<div class="pic off" id="pic"><div id="picin"></div></div>
 <div class="cap off" id="cap"><div class="lab" id="lab"></div><div class="txt" id="txt"></div></div>
-<div class="hint" id="hint" hidden>생중계 자막 화면입니다. OBS → 소스 추가 → 브라우저 → 이 주소, 너비 1920 · 높이 1080</div>
+
+<div class="setp" id="setp" hidden>
+  <button class="hide" id="sp-hide" type="button">접기</button>
+  <h3>📺 생중계 자막 설정</h3>
+  <p>여기서 맞추고 [OBS용 주소 복사] → OBS 브라우저 소스(너비 1920 · 높이 1080)에 붙여 넣으세요. OBS 안에서는 이 칸이 안 보입니다.</p>
+  <label>글자 크기 <input type="range" id="sp-size" min="0.8" max="2.2" step="0.1" value="1.3"><span id="sp-size-v">1.3배</span></label>
+  <label>자막 위치 <select id="sp-pos"><option value="bottom">아래</option><option value="top">위</option></select><span></span></label>
+  <label>찬송·찬양 악보 <select id="sp-music"><option value="pip">작은 창 (카메라 위)</option><option value="full">전체 화면</option><option value="cap">자막만 (몇 장·몇 절)</option></select><span></span></label>
+  <label>설교 그림·사진 <select id="sp-art"><option value="full">전체 화면</option><option value="pip">작은 창 (카메라 위)</option><option value="cap">자막만</option></select><span></span></label>
+  <label>성경·글 화면 <select id="sp-text"><option value="cap">자막으로</option><option value="pip">작은 창으로</option><option value="full">전체 화면</option></select><span></span></label>
+  <label>작은 창 자리 <select id="sp-pside"><option value="right">오른쪽 위</option><option value="left">왼쪽 위</option></select><span></span></label>
+  <label>작은 창 크기 <input type="range" id="sp-pw" min="20" max="50" step="2" value="32"><span id="sp-pw-v">32%</span></label>
+  <div class="row2"><button class="pri" id="sp-copy" type="button">OBS용 주소 복사</button><button id="sp-demo" type="button">자막 미리 보기</button></div>
+  <code id="sp-url"></code>
+</div>
 
 <script type="module">
 import { watchDeck, expandItems } from "./js/deck.js";
 import { createLive } from "./js/live.js";
 import { loadManifest } from "./js/media.js";
+import { mountStage } from "./js/render.js";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-if (params.get("pos") === "top") document.body.classList.add("top");
-if (params.has("size")) $("cap").style.fontSize = params.get("size");   // 예: ?size=4vh
-// OBS 밖(보통 브라우저)에서 열면 사용법 한 줄 보여 줌
-if (!/OBS/i.test(navigator.userAgent) && !params.has("clean")) $("hint").hidden = false;
+// OBS 안이면 설정 칸·바둑판 없이 깨끗하게
+const inObs = !!window.obsstudio || /OBS/i.test(navigator.userAgent) || params.has("clean");
+const SKEY = "woori-studio:overlay";
+let saved = {}; try { saved = JSON.parse(localStorage.getItem(SKEY) || "{}"); } catch (e) {}
+const opt = {
+  size: +(params.get("size") || saved.size || 1.3) || 1.3,
+  pos: params.get("pos") || saved.pos || "bottom",
+  music: params.get("music") || saved.music || "pip",
+  art: params.get("art") || saved.art || "full",
+  text: params.get("text") || saved.text || "cap",
+  pside: params.get("pside") || saved.pside || "right",
+  pw: +(params.get("pw") || saved.pw || 32) || 32,
+};
+if (/vh$/.test(params.get("size") || "")) opt.size = (parseFloat(params.get("size")) / 3.4) || 1.3;   // 옛 주소(?size=4vh)도 그대로
+
+function applyOpt() {
+  document.documentElement.style.setProperty("--k", String(opt.size));
+  document.documentElement.style.setProperty("--pw", opt.pw + "%");
+  document.body.classList.toggle("top", opt.pos === "top");
+  const q = new URLSearchParams({ clean: "1", size: opt.size, pos: opt.pos, music: opt.music, art: opt.art, text: opt.text, pside: opt.pside, pw: opt.pw });
+  $("sp-url").textContent = location.origin + location.pathname + "?" + q.toString();
+  try { localStorage.setItem(SKEY, JSON.stringify(opt)); } catch (e) {}
+  lastKey = "-"; render();
+}
+
+if (!inObs) {
+  document.body.classList.add("setup");
+  $("setp").hidden = false;
+  const bind = (id, k, num, fmt) => {
+    const el = $(id); el.value = String(opt[k]);
+    const show = () => { if (fmt) $(id + "-v").textContent = fmt(el.value); };
+    show();
+    el.addEventListener("input", () => { opt[k] = num ? +el.value : el.value; show(); applyOpt(); });
+  };
+  bind("sp-size", "size", true, (v) => (+v).toFixed(1) + "배");
+  bind("sp-pos", "pos"); bind("sp-music", "music"); bind("sp-art", "art"); bind("sp-text", "text"); bind("sp-pside", "pside");
+  bind("sp-pw", "pw", true, (v) => v + "%");
+  $("sp-copy").onclick = async () => {
+    try { await navigator.clipboard.writeText($("sp-url").textContent); $("sp-copy").textContent = "✔ 복사했습니다"; }
+    catch (e) { $("sp-copy").textContent = "아래 주소를 직접 복사하세요"; }
+    setTimeout(() => { $("sp-copy").textContent = "OBS용 주소 복사"; }, 2500);
+  };
+  $("sp-demo").onclick = () => { demo = !demo; $("sp-demo").textContent = demo ? "미리 보기 끄기" : "자막 미리 보기"; lastKey = "-"; render(); };
+  $("sp-hide").onclick = () => { $("setp").hidden = true; };
+}
 
 const manifest = await loadManifest();
 const live = createLive({ canWrite: false, who: "overlay" });
-let slides = [], deckId = null, unwatch = null;
+const drawPic = mountStage($("picin"));
+let slides = [], deckId = null, unwatch = null, demo = false, lastKey = "";
 
-/** 슬라이드 → 자막 { label, text } 또는 null(자막 없음) */
+/** 슬라이드 종류 → 'music'(악보) · 'art'(그림) · 'text'(글) · null(아무것도 안 보임) */
+function kind(s) {
+  if (!s) return null;
+  if (["hymn", "gospel", "responsive"].includes(s.type) || (s.type === "image" && (s.no || s.verse || s.song))) return "music";
+  if (["art", "image"].includes(s.type)) return "art";
+  if (["text", "lyric", "lyrics", "title"].includes(s.type)) return "text";
+  return null;   // 첫 화면·로고·검은 화면·영상·파워포인트 차례
+}
+/** 슬라이드 → 자막 { label, text } 또는 null */
 function caption(s) {
   if (!s) return null;
   switch (s.type) {
     case "text":  return { label: s.title || s.section || "", text: s.body || "" };
     case "lyric": return { label: `찬양 · ${s.title || ""}`, text: s.body || "" };
     case "hymn":  return { label: s.section || "찬송", text: `${s.no}장 ${s.title || ""}${s.verse ? ` · ${s.verse}절${s.refrain ? " 후렴" : ""}` : ""}` };
+    case "image": return s.no ? { label: s.section || "찬송", text: `${s.no}장 ${s.title || ""}${s.verse ? ` · ${s.verse}절${s.refrain ? " 후렴" : ""}` : ""}` } : (s.title ? { label: s.section || "", text: s.title } : null);
     case "gospel": return { label: s.section || "찬양", text: s.title || "" };
     case "responsive": return { label: "성시교독", text: `${s.no}번 ${s.title || ""}` };
     case "title": return s.title ? { label: s.section && s.section !== s.title ? s.section : "", text: [s.title, s.subtitle].filter(Boolean).join(" · ") } : null;
-    default: return null;   // 첫 화면·로고·검은 화면·영상·그림·파워포인트 차례는 자막 없음
+    default: return null;
   }
 }
 
-let shownKey = "";
 function render() {
-  const s = live.state;
-  const cap = s.mode === "slide" ? caption(slides[s.index || 0]) : null;
-  const key = cap ? cap.label + "|" + cap.text : "";
-  if (key === shownKey) return;
-  shownKey = key;
+  const st = live.state;
+  let s = st.mode === "slide" ? slides[st.index || 0] : null;
+  if (demo && !s) s = { type: "text", title: "고린도후서 7:10", body: "하나님의 뜻대로 하는 근심은 후회할 것이 없는 구원에 이르게 하는 회개를 이루는 것이요" };
+  const k = kind(s);
+  const how = k ? opt[k] : null;
+  const key = `${st.deckId}|${st.index}|${st.mode}|${how}|${demo}`;
+  if (key === lastKey) return;
+  lastKey = key;
+  // 그림 화면 (전체 화면 / 작은 창)
+  if (s && (how === "full" || how === "pip")) {
+    $("pic").className = `pic ${how}${opt.pside === "left" ? " left" : ""}`;
+    drawPic(s);
+  } else $("pic").classList.add("off");
+  // 자막 띠: 자막으로 고른 종류일 때만 (전체 화면·작은 창일 때는 화면에 이미 보임)
+  const cap = how === "cap" ? caption(s) : null;
   if (!cap) { $("cap").classList.add("off"); return; }
   $("lab").textContent = cap.label;
   $("lab").hidden = !cap.label;
@@ -72,9 +169,10 @@ function render() {
 function useDeck(id) {
   if (!id || id === deckId) return;
   deckId = id; if (unwatch) unwatch();
-  unwatch = watchDeck(id, (deck) => { slides = deck ? expandItems(deck.items, manifest) : []; shownKey = "-"; render(); });
+  unwatch = watchDeck(id, (deck) => { slides = deck ? expandItems(deck.items, manifest) : []; lastKey = "-"; render(); });
 }
 live.onState((s) => { if (s.deckId) useDeck(s.deckId); render(); });
+applyOpt();
 </script>
 </body>
 </html>
