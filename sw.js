@@ -3,7 +3,7 @@
 // - 찬송·교독·설교 그림(media/*.webp)은 '저장본 먼저, 뒤에서 새로 받기' → 예배 중 빠르고, 끊겨도 나옴
 // - Firebase 프로그램·글꼴(다른 사이트)도 저장해 둠
 // - 로그인·데이터베이스·Apps Script·유튜브·드라이브 요청은 건드리지 않음
-const VERSION = "woori-sw-10";
+const VERSION = "woori-sw-11";
 const SHELL = [
   "./", "index.html", "presenter.html", "display.html", "remote.html", "stage.html", "overlay.html",
   "css/studio.css", "manifest.webmanifest",

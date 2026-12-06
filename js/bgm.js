@@ -8,7 +8,7 @@ import { loadYT } from "./video.js";
 
 const PATH = "live/bgm";
 const bc = "BroadcastChannel" in self ? new BroadcastChannel("woori-bgm") : null;
-const FADE_IN = 150, FADE_OUT = 4000, FADE_SWAP = 1500, FADE_VOL = 800;   // 켤 때는 바로(딸깍 소리만 없게 0.15초), 끌 때만 서서히
+const FADE_IN = 150, FADE_OUT = 4000, FADE_SWAP = 1500, FADE_VOL = 300;   // 켤 때는 바로(딸깍 소리만 없게 0.15초), 끌 때만 서서히
 const STALE = 3 * 3600 * 1000;   // 3시간 넘게 지난 '켜기'는 지난 예배 것 → 꺼진 것으로 봄
 export const DEFAULT_VOL = 40;
 export const ytOf = (id) => (/^yt-/.test(String(id || "")) ? String(id).slice(3) : "");
@@ -262,12 +262,12 @@ export function createBgmPlayer({ srcOf, now = () => Date.now(), onBlocked = () 
 export function mountBgmControls(el, { tracks, now, who, srcOf = () => null, onError = () => {} }) {
   el.innerHTML = `<div class="bgm-empty">🎵 배경음악 — 이번 주에 고른 곡이 없습니다. 주간 준비 4번 칸 <b>🎵 배경음악</b>에서 곡을 체크하고 [확정하기]를 누르세요.</div><div class="bgm-top"><span class="bgm-ic">🎵</span><select class="bgm-sel" aria-label="배경음악 고르기"></select></div>
     <div class="bgm-row"><button type="button" class="btn bgm-play">▶ 켜기</button>
-    <button type="button" class="btn bgm-dn" aria-label="소리 작게">－</button><span class="bgm-vol">40%</span><button type="button" class="btn bgm-up" aria-label="소리 크게">＋</button></div>
+    <span class="bgm-vic">🔈</span><input type="range" class="bgm-volr" min="0" max="100" step="1" value="40" aria-label="소리 크기 (끌어서 조절)"><span class="bgm-vol">40</span></div>
     <div class="bgm-prog"><button type="button" class="btn bgm-rew" title="처음부터">⏮</button><span class="bgm-t">0:00</span>
     <input type="range" class="bgm-seek" min="0" max="100" step="1" value="0" aria-label="곡 위치 (끌어서 옮기기)"><span class="bgm-d">-:--</span></div>
     <details class="bgm-add"><summary>＋ 유튜브 곡 추가</summary><div class="bgm-addrow"><input type="url" class="bgm-yt" placeholder="유튜브 주소 붙여넣기"><button type="button" class="btn bgm-ytadd">추가</button></div><div class="bgm-addmsg"></div></details>`;
   const q = (c) => el.querySelector(c);
-  let st = null, dragging = false;
+  let st = null, dragging = false, volDrag = false, volTimer = null;
   const durs = new Map();   // 곡 id → 길이(초)
   const send = (patch) => setBgm(patch, now(), who).catch((e) => onError(e && e.message ? e.message : "배경음악 단추가 전달되지 않았습니다"));
   let lib = [];   // 확정 없이 넣은 곡들 (config/bgm)
@@ -300,7 +300,7 @@ export function mountBgmControls(el, { tracks, now, who, srcOf = () => null, onE
     const playing = isOn(st, now());
     q(".bgm-play").textContent = playing ? "⏸ 서서히 끄기" : "▶ 켜기";
     q(".bgm-play").classList.toggle("on", playing);
-    q(".bgm-vol").textContent = `${st ? st.vol ?? DEFAULT_VOL : DEFAULT_VOL}%`;
+    if (!volDrag) { const v = st ? st.vol ?? DEFAULT_VOL : DEFAULT_VOL; q(".bgm-volr").value = String(v); q(".bgm-vol").textContent = String(v); }
     probe(curTrack());
     tick();
   }
@@ -338,7 +338,12 @@ export function mountBgmControls(el, { tracks, now, who, srcOf = () => null, onE
     const t = curTrack(); if (!t) return;
     send({ id: t.id, title: t.title || "", pos: +seek.value, playing: isOn(st, now()) && st.id === t.id });
   });
-  const vol = (d) => send({ vol: Math.max(0, Math.min(100, ((st && st.vol) ?? DEFAULT_VOL) + d)) });
+  // 소리 크기: 끌면서 0.25초마다 바로 반영, 손을 떼면 마지막 값
+  const vr = q(".bgm-volr");
+  const sendVol = () => send({ vol: +vr.value });
+  vr.addEventListener("pointerdown", () => { volDrag = true; });
+  vr.addEventListener("input", () => { volDrag = true; q(".bgm-vol").textContent = vr.value; if (!volTimer) volTimer = setTimeout(() => { volTimer = null; sendVol(); }, 250); });
+  vr.addEventListener("change", () => { clearTimeout(volTimer); volTimer = null; sendVol(); setTimeout(() => { volDrag = false; }, 400); });
   q(".bgm-ytadd").onclick = async () => {
     const m = q(".bgm-yt").value.trim().match(/(?:youtu\.be\/|v=|\/shorts\/|\/live\/|\/embed\/)([\w-]{11})/) || q(".bgm-yt").value.trim().match(/^([\w-]{11})$/);
     if (!m) { q(".bgm-addmsg").textContent = "유튜브 주소를 알아보지 못했습니다."; return; }
@@ -352,8 +357,7 @@ export function mountBgmControls(el, { tracks, now, who, srcOf = () => null, onE
     } catch (e) { q(".bgm-addmsg").textContent = "⚠ " + (e && e.message || e); }
     finally { q(".bgm-ytadd").disabled = false; }
   };
-  q(".bgm-dn").onclick = () => vol(-10);
-  q(".bgm-up").onclick = () => vol(10);
+
   watchBgm((s) => { st = s; render(); });
   watchLibrary((l) => { lib = l; render(); });
   render();

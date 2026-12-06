@@ -122,7 +122,7 @@ requireLogin($("gate"), (user) => {
   let stripKey = "";
   function renderStrip(i) {
     const r = songRange(slides, i);
-    if (!r || r.to === r.from && slides[r.from].type === "image") { $("strip-wrap").hidden = true; stripKey = ""; return; }
+    if (!r || r.to === r.from && slides[r.from].type === "image") return renderAllStrip(i);
     const key = `${deckId}:${r.from}-${r.to}:${r.current}`;
     if (key !== stripKey) {
       stripKey = key;
@@ -141,6 +141,28 @@ requireLogin($("gate"), (user) => {
     document.querySelectorAll("#strip button").forEach((b) => b.classList.toggle("cur", +b.dataset.i === i && live.state.mode === "slide"));
     const c = document.querySelector("#strip button.cur");
     if (c) c.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+  // 곡이 아닐 때: 예배 전체 화면을 작은 그림으로 (좌우로 넘겨 보고 눌러서 이동)
+  let allObs = null;
+  function renderAllStrip(i) {
+    const key = `${deckId}:all:${slides.length}`;
+    if (key !== stripKey) {
+      stripKey = key;
+      $("strip-title").textContent = "예배 전체 화면 · 좌우로 넘겨 보고 눌러서 이동";
+      $("strip-hint").textContent = "";
+      $("strip").innerHTML = slides.map((s, j) => `<button data-i="${j}" class="all"><div class="th" data-th="${j}"></div><span>${j + 1} · ${slideLabel(s).replace(/</g, "&lt;")}</span></button>`).join("");
+      if (allObs) allObs.disconnect();
+      allObs = new IntersectionObserver((ents) => ents.forEach((en) => {   // 보이는 것만 그림 (빠르게)
+        if (!en.isIntersecting || en.target.dataset.done) return;
+        en.target.dataset.done = "1";
+        try { mountStage(en.target)(slides[+en.target.dataset.th]); } catch (e) {}
+      }), { root: $("strip"), rootMargin: "0px 600px" });
+      $("strip").querySelectorAll(".th").forEach((el) => allObs.observe(el));
+    }
+    $("strip-wrap").hidden = false;
+    document.querySelectorAll("#strip button").forEach((b) => b.classList.toggle("cur", +b.dataset.i === i && live.state.mode === "slide"));
+    const c = document.querySelector("#strip button.cur");
+    if (c) c.scrollIntoView({ block: "nearest", inline: "center" });
   }
   const goVerse = (n) => { const j = verseTarget(slides, live.state.index || 0, n); if (j >= 0) go({ index: j, mode: "slide" }); else toast(`${n}절이 없습니다.`); };
   const goRefrain = () => { const j = refrainTarget(slides, live.state.index || 0); if (j >= 0) go({ index: j, mode: "slide" }); else toast("후렴이 없는 곡입니다."); };
