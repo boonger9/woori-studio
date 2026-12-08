@@ -117,7 +117,42 @@
       "rulesVersion": {
         ".read": true,
         ".write": "auth != null && auth.token.email_verified == true && auth.token.email == 'boonger235@gmail.com'",
-        ".validate": "newData.isNumber() && newData.val() == 3"
+        ".validate": "newData.isNumber() && newData.val() == 4"
+      },
+      "viewers": {
+        ".read": true,
+        "$vid": {
+          ".write": true,
+          ".validate": "!newData.exists() || ($vid.length <= 30 && newData.hasChildren(['at']))",
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "home": {
+            ".validate": "newData.isBoolean()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "config": {
+        ".read": true,
+        ".write": "auth != null && auth.token.email_verified == true && auth.token.email == 'boonger235@gmail.com'",
+        "yt": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "ytTitle": {
+          ".validate": "newData.isString() && newData.val().length <= 100"
+        },
+        "delay": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 60"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     }
   }

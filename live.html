@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>예배 화면 · 대구우리교회</title>
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="stylesheet" href="css/studio.css">
+</head>
+<body class="live">
+<!-- 성도 폰 화면: 로그인 없이 보기만. 목사님이 넘기면 같이 넘어감 -->
+<div class="lv" id="lv">
+  <div class="lv-bar" id="bar">
+    <span class="lv-title" id="title">예배 화면</span>
+    <span class="pill" id="conn">연결 중…</span>
+    <span class="grow"></span>
+    <button type="button" class="lv-btn" id="snd" aria-pressed="false">🔇 소리 꺼짐</button>
+    <button type="button" class="lv-btn" id="home" aria-pressed="false">🏠 집에서 보기</button>
+    <button type="button" class="lv-btn" id="fs" hidden>⛶ 꽉 차게</button>
+  </div>
+  <div class="lv-main" id="main">
+    <div class="lv-screen" id="screen"></div>
+    <div class="lv-blank" id="blank" hidden>지금은 예배당 화면이 잠시 꺼져 있습니다</div>
+    <div class="lv-yt" id="yt" hidden>
+      <div class="lv-yt-box" id="yt-box"></div>
+      <button type="button" class="lv-btn lv-swapbtn" id="swap" title="생중계 창과 가사 화면 크기 바꾸기">⇄</button>
+    </div>
+  </div>
+  <div class="lv-delay" id="delay" hidden>
+    <span>가사 늦추기</span>
+    <button type="button" class="lv-btn" id="d-minus" aria-label="1초 덜 늦추기">－</button>
+    <b id="d-val">15초</b>
+    <button type="button" class="lv-btn" id="d-plus" aria-label="1초 더 늦추기">＋</button>
+    <small>유튜브 소리보다 가사가 먼저 넘어가면 ＋, 늦으면 －</small>
+  </div>
+  <div class="lv-rotate" id="rotate">📱 폰을 <b>가로로 눕히면</b> 글자가 크게 보입니다</div>
+  <div class="lv-msg" id="msg" hidden></div>
+</div>
+
+<script type="module">
+import { mountStage, preloadSlides } from "./js/render.js";
+import { watchDeck, expandItems } from "./js/deck.js";
+import { createLive, keepAwake } from "./js/live.js";
+import { loadManifest } from "./js/media.js";
+import { createVideoPlayer } from "./js/video.js";
+import { createBgmPlayer, watchBgm, driveAudioUrl } from "./js/bgm.js";
+import { announceViewer, watchLiveConfig } from "./js/viewers.js";
+import { CHURCH } from "./js/config.js";
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const KEY_HOME = "woori-studio:live-home", KEY_DELAY = "woori-studio:live-delay";
+const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+             set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+
+document.title = `예배 화면 · ${CHURCH.name}`;
+$("title").textContent = `${CHURCH.name} 예배`;
+
+let manifest = await loadManifest();
+const draw = mountStage($("screen"));
+const live = createLive({ canWrite: false, who: "viewer" });
+
+/* ---------- 상태: 소리 · 집에서 보기 · 늦추기 ---------- */
+let soundOn = false;                                   // 기본은 소리 없이 (예배당에서 폰 소리가 나지 않게)
+let home = params.get("home") === "1" || ls.get(KEY_HOME) === "1";
+let cfg = {};
+let delaySec = ls.get(KEY_DELAY) != null ? +ls.get(KEY_DELAY) : null;   // null이면 교회 기본값
+const delayNow = () => (home ? (delaySec ?? cfg.delay ?? 15) : 0);
+const viewer = announceViewer({ home });
+
+/* ---------- 영상 · 배경음악 (소리는 🔊를 눌렀을 때만) ---------- */
+const msg = (t, ms = 6000) => { const m = $("msg"); m.textContent = t; m.hidden = false; clearTimeout(msg.t); msg.t = setTimeout(() => { m.hidden = true; }, ms); };
+const ourSound = () => soundOn && !home;               // 집에서 보기 중에는 유튜브 생중계 소리만
+const player = createVideoPlayer({
+  now: () => live.now() - delayNow() * 1000,
+  muted: () => !ourSound(),
+  onSound: (blocked) => { if (blocked && ourSound()) msg("🔇 소리가 막혔습니다 — 화면을 한 번 눌러 주세요"); },
+  onError: (m) => msg("⚠ " + m),
+});
+let bgm = null, lastBgm = null;
+function applyBgm() {
+  if (!lastBgm) return;
+  if (ourSound()) {
+    if (!bgm) bgm = createBgmPlayer({
+      now: () => live.now(),
+      muted: () => !ourSound(),
+      srcOf: async (id) => {
+        if (!(manifest.bgm || {})[id]) manifest = await loadManifest();
+        const f = (manifest.bgm || {})[id];
+        return f ? "media/" + f : driveAudioUrl(id);
+      },
+      onBlocked: (b) => { if (b) msg("🔇 소리가 막혔습니다 — 화면을 한 번 눌러 주세요"); },
+      onError: () => {},
+    });
+    bgm.apply(lastBgm);
+  } else if (bgm) bgm.apply({ ...lastBgm, playing: false });
+}
+watchBgm((st) => { lastBgm = st; applyBgm(); });
+
+/* ---------- 화면 그리기 (집에서 보기면 유튜브 지연만큼 늦게) ---------- */
+let slides = [], deckId = null, unwatch = null;
+let shown = live.state;
+const queue = [];
+
+function render() {
+  const s = shown || {};
+  $("blank").hidden = s.mode !== "black";
+  const slide = s.mode === "black" ? { type: "black" } : s.mode === "logo" ? { type: "logo" }
+    : (slides[s.index] || (slides.length ? slides[slides.length - 1] : { type: "logo" }));
+  if (slide.type === "video") {
+    const key = `${s.deckId}:${s.index || 0}`;
+    if (player.key !== key) { draw(slide); player.mount(document.querySelector("#screen .v-host"), slide, key); }
+    player.apply(s.video && s.video.key === key ? s.video : null);
+  } else {
+    if (player.key) player.destroy();
+    draw(slide);
+  }
+  if (s.mode === "slide") preloadSlides(slides.slice(s.index || 0, (s.index || 0) + 3));   // 폰 데이터 아끼기: 다음 몇 장만
+}
+
+function useDeck(id) {
+  if (!id || (id === deckId && unwatch)) return;
+  deckId = id;
+  if (unwatch) unwatch();
+  unwatch = watchDeck(id, (deck) => { slides = deck ? expandItems(deck.items, manifest) : []; render(); },
+    (err) => console.warn("덱 읽기 오류", err));
+}
+
+function pump() {
+  const wait = delayNow() * 1000, t = performance.now();
+  let changed = false;
+  while (queue.length && t - queue[0].t >= wait) { shown = queue.shift().s; changed = true; }
+  if (changed) { if (shown.deckId) useDeck(shown.deckId); render(); }
+}
+live.onState((s) => { queue.push({ s, t: performance.now() }); pump(); });
+setInterval(pump, 200);
+if (shown && shown.deckId) useDeck(shown.deckId);
+render();
+
+/* ---------- 연결 상태 ---------- */
+let everOn = false;
+live.onConnection((on) => {
+  if (on) everOn = true;
+  const el = $("conn");
+  el.className = "pill " + (on ? "ok" : "warn");
+  el.textContent = on ? "실시간" : "연결 끊김";
+});
+setTimeout(() => { if (!everOn) msg("연결이 늦어지고 있습니다. 인터넷(와이파이·데이터)을 확인하고, 잠시 뒤 새로 고침해 주세요.", 15000); }, 12000);
+keepAwake();
+
+/* ---------- 🔊 소리 ---------- */
+function paintSound() {
+  const b = $("snd");
+  b.hidden = home;
+  b.textContent = soundOn ? "🔊 소리 켜짐" : "🔇 소리 꺼짐";
+  b.setAttribute("aria-pressed", String(soundOn));
+  b.classList.toggle("on", soundOn);
+}
+$("snd").onclick = (e) => {
+  e.stopPropagation();
+  soundOn = !soundOn;
+  paintSound(); player.refresh(); applyBgm();
+  if (soundOn) msg("🔊 소리를 켰습니다. 예배당 안에서는 다시 눌러 꺼 주세요.", 4000);
+};
+
+/* ---------- 🏠 집에서 보기: 유튜브 생중계 + 가사 늦추기 ---------- */
+function ytFrame() {
+  const box = $("yt-box");
+  if (!home || !cfg.yt) { box.innerHTML = ""; return; }
+  if (box.dataset.yt === cfg.yt && box.firstChild) return;
+  box.dataset.yt = cfg.yt;
+  box.innerHTML = `<iframe title="교회 유튜브 생중계" src="https://www.youtube.com/embed/live_stream?channel=${encodeURIComponent(cfg.yt)}&autoplay=1&playsinline=1&rel=0"
+    allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+}
+function paintHome() {
+  document.body.classList.toggle("lv-home", home);
+  const b = $("home");
+  b.textContent = home ? "⛪ 예배당에서 보기" : "🏠 집에서 보기";
+  b.setAttribute("aria-pressed", String(home));
+  $("yt").hidden = !home || !cfg.yt;
+  $("delay").hidden = !home || !cfg.yt;
+  $("d-val").textContent = delayNow() + "초";
+  ytFrame(); paintSound();
+}
+$("home").onclick = (e) => {
+  e.stopPropagation();
+  home = !home;
+  ls.set(KEY_HOME, home ? "1" : "0");
+  viewer.setHome(home);
+  if (home && !cfg.yt) msg("교회에서 아직 유튜브 생중계를 연결하지 않았습니다. 🔊 단추로 화면의 소리를 들을 수 있습니다.", 8000);
+  else if (home) msg("생중계 창이 소리 없이 시작되면 창을 한 번 눌러 주세요. 가사는 생중계 소리에 맞춰 조금 늦게 넘어갑니다.", 8000);
+  paintHome(); player.refresh(); applyBgm(); pump();
+};
+const setDelay = (d) => { delaySec = Math.max(0, Math.min(60, d)); ls.set(KEY_DELAY, String(delaySec)); $("d-val").textContent = delaySec + "초"; pump(); };
+$("d-minus").onclick = (e) => { e.stopPropagation(); setDelay(delayNow() - 1); };
+$("d-plus").onclick = (e) => { e.stopPropagation(); setDelay(delayNow() + 1); };
+$("swap").onclick = (e) => { e.stopPropagation(); document.body.classList.toggle("lv-swap"); };
+$("screen").addEventListener("click", () => {   // 생중계를 크게 본 상태에서 작은 가사 화면을 누르면 원래대로
+  if (document.body.classList.contains("lv-swap") && matchMedia("(orientation: landscape)").matches) document.body.classList.remove("lv-swap");
+});
+watchLiveConfig((c) => { cfg = c || {}; paintHome(); });
+paintHome();
+
+/* ---------- ⛶ 꽉 차게 (안드로이드) · 위 막대 저절로 숨기기 ---------- */
+if (document.fullscreenEnabled) {
+  $("fs").hidden = false;
+  $("fs").onclick = async (e) => {
+    e.stopPropagation();
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen({ navigationUI: "hide" }); try { await screen.orientation.lock("landscape"); } catch (er) {} }
+    } catch (er) {}
+  };
+  document.addEventListener("fullscreenchange", () => { $("fs").textContent = document.fullscreenElement ? "⤢ 원래대로" : "⛶ 꽉 차게"; });
+}
+let hideT;
+function showBar() {
+  document.body.classList.add("lv-showbar");
+  clearTimeout(hideT);
+  hideT = setTimeout(() => document.body.classList.remove("lv-showbar"), 4000);
+}
+document.addEventListener("click", () => { showBar(); if (bgm) bgm.unlock(); if (ourSound()) player.unmute(); });
+showBar();
+</script>
+</body>
+</html>

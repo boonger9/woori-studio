@@ -20,6 +20,7 @@
     <a class="btn rm-home" href="index.html" aria-label="예배 스튜디오 홈">← 홈</a>
     <span class="pill" id="disp">송출 화면 확인 중</span>
     <span class="pill" id="conn">연결 확인 중</span>
+    <span id="viewers-slot"></span>
   </div>
   <div class="rm-now" id="now">불러오는 중…</div>
   <div class="rm-previews">
@@ -77,6 +78,7 @@ import { requireLogin } from "./js/firebase.js";
 import { mountStage, slideLabel } from "./js/render.js";
 import { watchDeck, expandItems, sectionsOf, songRange, verseTarget, refrainTarget, pageCaption, isPastDeck, nextSunday } from "./js/deck.js";
 import { createLive, clamp, keepAwake, watchDisplayPresence } from "./js/live.js";
+import { mountViewerButton } from "./js/viewers.js";
 import { loadManifest } from "./js/media.js";
 import { videoControls, fmtTime } from "./js/video.js";
 import { watchStage, startTimer, sendMessage, timerView, QUICK_MESSAGES } from "./js/stage.js";
@@ -89,6 +91,7 @@ const buzz = () => { try { navigator.vibrate && navigator.vibrate(15); } catch (
 
 requireLogin($("gate"), () => {
   $("app").hidden = false;
+  mountViewerButton($("viewers-slot"), { canEdit: false, short: true });   // 📱 성도 폰 몇 명 + QR (설정은 발표자 화면에서)
   const live = createLive({ canWrite: true, who: "remote-" + Math.random().toString(36).slice(2, 7) });
   const drawCur = mountStage($("cur"));
   const drawNext = mountStage($("next"));

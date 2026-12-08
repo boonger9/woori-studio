@@ -78,7 +78,8 @@ export function loadYT() {
  * onSound(blocked): 브라우저가 소리를 막으면 true (화면을 한 번 클릭해야 함), 풀리면 false
  * onError(msg): 영상을 열 수 없을 때
  */
-export function createVideoPlayer({ now, onSound = () => {}, onError = () => {} }) {
+export function createVideoPlayer({ now, onSound = () => {}, onError = () => {}, muted = () => false }) {
+  // muted(): true면 소리 없이만 재생 (성도 폰 화면의 기본값 — 🔊를 눌러야 소리)
   let cur = null;   // { key, slide, host, yt, video, ready, state }
 
   function destroy() {
@@ -129,7 +130,8 @@ export function createVideoPlayer({ now, onSound = () => {}, onError = () => {} 
       try { p.setVolume(vol); } catch (e) {}
       const t = (p.getCurrentTime && p.getCurrentTime()) || 0;
       if (Math.abs(t - want) > 1.5) p.seekTo(want, true);
-      if (playing) {
+      if (playing && muted()) { p.mute(); p.playVideo(); onSound(false); }
+      else if (playing) {
         p.unMute(); p.playVideo();
         setTimeout(() => {   // 소리 때문에 재생이 막혔으면 소리 없이라도 재생 + 알림
           if (!cur || cur.yt !== p || !cur.state.playing) return;
@@ -142,7 +144,8 @@ export function createVideoPlayer({ now, onSound = () => {}, onError = () => {} 
       const v = cur.video;
       v.volume = Math.max(0, Math.min(1, vol / 100));
       if (Math.abs(v.currentTime - want) > 1.5) { try { v.currentTime = want; } catch (e) {} }
-      if (playing) {
+      if (playing && muted()) { v.muted = true; v.play().catch(() => {}); onSound(false); }
+      else if (playing) {
         v.muted = false;
         const pr = v.play();
         if (pr) pr.then(() => onSound(false)).catch((e) => {
@@ -159,5 +162,12 @@ export function createVideoPlayer({ now, onSound = () => {}, onError = () => {} 
     onSound(false);
   }
 
-  return { get key() { return cur ? cur.key : null; }, mount, apply, destroy, unmute };
+  /** 소리 켜기/끄기 상태가 바뀐 뒤 다시 맞춤 */
+  function refresh() {
+    if (!cur) return;
+    if (muted()) { try { cur.yt && cur.yt.mute(); } catch (e) {} try { if (cur.video) cur.video.muted = true; } catch (e) {} }
+    else unmute();
+  }
+
+  return { get key() { return cur ? cur.key : null; }, mount, apply, destroy, unmute, refresh };
 }

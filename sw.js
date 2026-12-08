@@ -3,13 +3,13 @@
 // - 찬송·교독·설교 그림(media/*.webp)은 '저장본 먼저, 뒤에서 새로 받기' → 예배 중 빠르고, 끊겨도 나옴
 // - Firebase 프로그램·글꼴(다른 사이트)도 저장해 둠
 // - 로그인·데이터베이스·Apps Script·유튜브·드라이브 요청은 건드리지 않음
-const VERSION = "woori-sw-23";
+const VERSION = "woori-sw-24";
 const SHELL = [
-  "./", "index.html", "presenter.html", "display.html", "remote.html", "stage.html", "overlay.html",
+  "./", "index.html", "presenter.html", "display.html", "live.html", "remote.html", "stage.html", "overlay.html",
   "css/studio.css", "manifest.webmanifest",
   "assets/logo.png", "assets/icon-180.png", "assets/icon-192.png",
   "js/config.js", "js/firebase.js", "js/live.js", "js/deck.js", "js/render.js", "js/media.js",
-  "js/video.js", "js/stage.js", "js/fixed.js", "js/themes.js", "js/bgm.js", "js/update.js", "js/timing.js", "js/printkit.js",
+  "js/video.js", "js/stage.js", "js/fixed.js", "js/themes.js", "js/bgm.js", "js/update.js", "js/timing.js", "js/printkit.js", "js/viewers.js", "js/vendor/qrcode.mjs",
 ];
 
 self.addEventListener("install", (e) => {

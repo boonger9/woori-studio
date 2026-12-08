@@ -21,6 +21,7 @@
     <button class="btn" id="make-sample" hidden>샘플 예배 만들기</button>
     <button class="btn" id="make-stress" hidden>120장 시험 만들기</button>
     <span class="grow"></span>
+    <span id="viewers-slot"></span>
     <button class="btn" id="rehearse" title="송출 화면은 그대로 두고 이 화면에서만 넘겨 보기 (예배 전 연습용)">🎭 연습</button>
     <span class="pill" id="conn">연결 확인 중</span>
     <button class="btn primary" id="open-display">송출 창 열기</button>
@@ -113,6 +114,8 @@ import { videoControls, fmtTime } from "./js/video.js";
 import { watchStage, startTimer, setGoal, sendMessage, timerView, QUICK_MESSAGES, GOALS } from "./js/stage.js";
 import { mountBgmControls, stopBgmForVideo } from "./js/bgm.js";
 import { createTiming, summarize, clock, dur, kstToday } from "./js/timing.js";
+import { mountViewerButton } from "./js/viewers.js";
+import { callGas } from "./js/backend.js";
 
 const manifest = await loadManifest(); // 이번 주 악보 PPT 그림 목록
 
@@ -125,6 +128,11 @@ function toast(msg, isErr) {
 
 requireLogin($("gate"), (user) => {
   $("app").hidden = false;
+  // 📱 성도 폰: 보는 사람 수 + QR + 집에서 보기(유튜브 채널) 설정
+  mountViewerButton($("viewers-slot"), { resolveYt: async (url) => {
+    try { return await callGas("ytChannel", { url }); }
+    catch (e) { throw new Error(/알 수 없는 요청/.test(String(e && e.message)) ? "Apps Script를 새 버전으로 배포해야 @이름 주소를 알아낼 수 있습니다. 지금은 UC로 시작하는 채널 ID를 붙여 넣어 주세요." : (e && e.message || String(e))); }
+  } });
   if (manifest.missing && manifest.missing.length) toast("준비되지 않은 악보: " + manifest.missing.join(", "), true);
   const realLive = createLive({ canWrite: true, who: "presenter-" + Math.random().toString(36).slice(2, 7) });
   // 🎭 연습 모드: 이 화면에서만 넘기고 송출 상태(live/state)는 건드리지 않음

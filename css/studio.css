@@ -406,3 +406,70 @@ body.rehearsing #cur.stage-wrap { outline-color: #f0a020 !important; }
 .pr-timing .t { color: #9fb0d4; font-variant-numeric: tabular-nums; }
 .pr-timing .d { font-variant-numeric: tabular-nums; font-weight: 700; }
 .pr-timing .sum { border-bottom: 0; color: #ffd27a; }
+
+/* ===== 성도 폰 화면 (live.html) ===== */
+body.live { margin: 0; background: #000; color: #fff; overflow: hidden; height: 100dvh; -webkit-tap-highlight-color: transparent; }
+.lv { position: fixed; inset: 0; }
+.lv-bar { position: absolute; left: 0; right: 0; top: 0; z-index: 20; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left));
+  background: linear-gradient(rgba(0,0,0,.85), rgba(0,0,0,0)); transition: opacity .3s; opacity: 0; pointer-events: none; }
+body.lv-showbar .lv-bar { opacity: 1; pointer-events: auto; }
+.lv-title { font-weight: 700; font-size: 15px; }
+.lv-bar .grow { flex: 1; }
+.lv-btn { font: inherit; font-size: 15px; color: #fff; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.3);
+  border-radius: 999px; padding: 8px 14px; cursor: pointer; min-height: 40px; }
+.lv-btn.on { background: #2e7d32; border-color: #2e7d32; }
+.lv-main { position: absolute; inset: 0; }
+.lv-screen { position: absolute; inset: 0; }
+.lv-blank { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 5; font-size: 14px; color: #bbb;
+  background: rgba(255,255,255,.08); padding: 6px 14px; border-radius: 999px; white-space: nowrap; }
+.lv-yt { position: absolute; right: max(8px, env(safe-area-inset-right)); bottom: 8px; width: 36vw; aspect-ratio: 16/9; z-index: 6;
+  background: #111; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 18px rgba(0,0,0,.6); }
+.lv-yt-box, .lv-yt-box iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.lv-swapbtn { position: absolute; left: 4px; top: 4px; min-height: 0; padding: 2px 10px; font-size: 14px; background: rgba(0,0,0,.6); }
+body.lv-swap .lv-yt { inset: 0; width: auto; border-radius: 0; z-index: 4; }
+body.lv-swap .lv-screen { inset: auto; right: max(8px, env(safe-area-inset-right)); bottom: 8px; width: 36vw; aspect-ratio: 16/9; z-index: 7;
+  border-radius: 8px; box-shadow: 0 4px 18px rgba(0,0,0,.6); }
+.lv-delay { position: absolute; left: max(10px, env(safe-area-inset-left)); bottom: 8px; z-index: 8; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  background: rgba(0,0,0,.7); padding: 6px 10px; border-radius: 12px; font-size: 14px; max-width: 58vw; opacity: 0; pointer-events: none; transition: opacity .3s; }
+body.lv-showbar .lv-delay { opacity: 1; pointer-events: auto; }
+.lv-delay .lv-btn { min-height: 34px; padding: 2px 12px; }
+.lv-delay small { color: #bbb; flex-basis: 100%; }
+.lv-rotate { display: none; }
+.lv-msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 30; max-width: min(90vw, 520px);
+  background: rgba(20,20,20,.92); border: 1px solid #555; padding: 14px 18px; border-radius: 12px; font-size: 16px; line-height: 1.5; text-align: center; }
+/* 세로로 들었을 때: 위에서부터 [단추] [가사 화면] [생중계] [늦추기] [가로로 눕히세요] */
+@media (orientation: portrait) {
+  .lv { display: flex; flex-direction: column; overflow-y: auto; }
+  .lv-bar, .lv-delay { position: static; opacity: 1; pointer-events: auto; background: #111; max-width: none; border-radius: 0; }
+  .lv-main { position: relative; inset: auto; display: flex; flex-direction: column; gap: 6px; }
+  .lv-screen, body.lv-swap .lv-screen { position: relative; inset: auto; width: 100%; aspect-ratio: 16/9; border-radius: 0; box-shadow: none; }
+  .lv-yt, body.lv-swap .lv-yt { position: relative; inset: auto; right: auto; bottom: auto; width: 100%; border-radius: 0; order: -1; }
+  .lv-swapbtn { display: none; }
+  .lv-blank { position: static; transform: none; margin: 4px auto; }
+  .lv-rotate { display: block; text-align: center; padding: 18px 12px; color: #ccc; font-size: 16px; }
+}
+/* 발표자·리모컨: 📱 성도 폰 단추와 QR 창 */
+.viewers-btn.warn { background: #b26a00; color: #fff; }
+.vw-dlg { max-width: 760px; width: calc(100vw - 32px); border: 0; border-radius: 14px; padding: 18px 20px; }
+.vw-dlg::backdrop { background: rgba(0,0,0,.55); }
+.vw-dlg h2 { margin: 0 0 12px; font-size: 20px; }
+.vw-close { float: right; margin: 0; }
+.vw-grid { display: grid; grid-template-columns: 240px 1fr; gap: 18px; align-items: start; }
+.vw-qr svg { width: 240px; height: 240px; display: block; background: #fff; }
+.vw-step { margin: 0 0 8px; line-height: 1.5; }
+.vw-url { display: flex; gap: 6px; margin: 10px 0; }
+.vw-url input { flex: 1; min-width: 0; }
+.vw-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+.vw-row input[type=text] { flex: 1; min-width: 220px; }
+.vw-count { margin-top: 10px; font-size: 15px; }
+.vw-warn { margin-top: 6px; color: #b26a00; }
+.vw-set { margin-top: 14px; border-top: 1px solid #ddd; padding-top: 10px; }
+.vw-set summary { cursor: pointer; font-weight: 700; }
+.vw-hint { color: #666; font-size: 13px; line-height: 1.5; }
+.vw-msg { font-size: 14px; } .vw-msg.bad { color: #c62828; }
+@media (max-width: 640px) { .vw-grid { grid-template-columns: 1fr; } .vw-qr svg { margin: 0 auto; } }
+.vw-dlg { max-height: calc(100dvh - 32px); overflow: auto; color: #1f2430; }
+.vw-dlg input[type=text], .vw-dlg input[type=number], .vw-dlg .vw-url input { font: inherit; padding: 8px 10px; border: 1px solid #c9ced8; border-radius: 8px; background: #fff; color: #1f2430; }
+.rm-top .viewers-btn { min-height: 0; padding: 3px 9px; font-size: 13px; border-radius: 999px; background: #1c2540; color: #b9c3dc; border: 0; }
+body.lv-swap .lv-swapbtn { display: none; }   /* 크게 바꾼 뒤에는 작은 가사 화면을 누르면 되돌아감 */

@@ -182,7 +182,8 @@ function ytEngine(host, onErr) {
  * srcOf(id): 음악 파일 주소 (없으면 null) · now(): 서버 기준 시각
  * onBlocked(true): 브라우저가 소리를 막음 (화면을 한 번 눌러야 함)
  */
-export function createBgmPlayer({ srcOf, now = () => Date.now(), onBlocked = () => {}, onError = () => {} }) {
+export function createBgmPlayer({ srcOf, now = () => Date.now(), onBlocked = () => {}, onError = () => {}, muted = () => false }) {
+  // muted(): true면 곡은 흐름대로 따라가되 소리만 0 (성도 폰 화면 — 🔊를 눌러야 들림)
   const host = document.createElement("div");
   host.style.cssText = "position:fixed;left:0;bottom:0;width:200px;height:113px;opacity:0;pointer-events:none;z-index:-1;overflow:hidden";
   document.body.appendChild(host);
@@ -190,7 +191,7 @@ export function createBgmPlayer({ srcOf, now = () => Date.now(), onBlocked = () 
   let ytEng = null;
   const yt = () => ytEng || (ytEng = ytEngine(host, onError));
   const blobs = new Map(), retry = new Map();
-  let eng = null, curId = null, fade = null, token = 0, pending = null;
+  let eng = null, curId = null, fade = null, token = 0, pending = null, last = null;
 
   const ramp = (to, ms) => new Promise((done) => {
     clearInterval(fade);
@@ -224,7 +225,8 @@ export function createBgmPlayer({ srcOf, now = () => Date.now(), onBlocked = () 
       if (eng && eng.playing()) { await ramp(0, FADE_OUT); if (my === token) eng.pause(); }
       return;
     }
-    const vol = Math.max(0, Math.min(1, (st.vol ?? DEFAULT_VOL) / 100));
+    const vol = muted() ? 0 : Math.max(0, Math.min(1, (st.vol ?? DEFAULT_VOL) / 100));
+    last = st;
     if (curId !== st.id) {                        // 다른 곡: 지금 곡을 줄이고 바꿈
       if (eng && eng.playing()) { await ramp(0, FADE_SWAP); if (my !== token) return; eng.pause(); }
       const v = ytOf(st.id);
@@ -271,6 +273,8 @@ export function createBgmPlayer({ srcOf, now = () => Date.now(), onBlocked = () 
     preload: (ids) => ids.filter((id) => !ytOf(id)).forEach((id) => load(id)),
     /** 화면을 한 번 누른 뒤 (브라우저의 자동 재생 막힘 풀기) */
     unlock() { if (pending) { const p = pending; pending = null; apply(p); } },
+    /** 소리 켜기/끄기가 바뀐 뒤 다시 맞춤 */
+    refresh() { const p = pending || last; pending = null; if (p) apply(p); },
   };
 }
 

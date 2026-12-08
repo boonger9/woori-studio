@@ -29,7 +29,7 @@ const CONFIG = {
 };
 
 /** 예배 스튜디오가 기대하는 Apps Script 버전 (주간 준비 ⚙ 점검에서 비교) — 코드를 바꿀 때마다 올림 */
-const GAS_VERSION = '2026-12-07a';
+const GAS_VERSION = '2026-12-08a';
 
 /** ⚙ 점검: 이 Apps Script가 할 수 있는 것과 폴더·키 상태 */
 function health_() {
@@ -90,7 +90,7 @@ function doPost(e) {
       createSchoolDoc: createSchoolDoc_, listScores: listScores_, uploadConti: uploadConti_,
       aiGenerate: aiGenerate_, updateWeekly: updateWeekly_, ping: () => ({ ok: true, now: new Date().toISOString(), version: GAS_VERSION }),
       health: health_, shareBgm: shareBgm_, backupWeek: backupWeek_, heidelbergPdf: heidelbergPdf_,
-      listWorkbook: listWorkbook_, workbookPdf: workbookPdf_, printPdf: printPdf_
+      listWorkbook: listWorkbook_, workbookPdf: workbookPdf_, printPdf: printPdf_, ytChannel: ytChannel_
     };
     const h = handlers[req.action];
     if (!h) return json_({ ok: false, error: '알 수 없는 요청: ' + req.action });
@@ -614,4 +614,23 @@ function shareLink_(item) {
 }
 function json_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/** 유튜브 채널 주소(@이름 등) → 채널 ID(UC…) — 성도 폰 '집에서 보기'에 생중계를 끼워 넣을 때 씀 */
+function ytChannel_(req) {
+  const raw = String(req.url || '').trim();
+  let m = raw.match(/(UC[\w-]{22})/);
+  if (m) return { ok: true, id: m[1] };
+  let url = raw;
+  if (/^@/.test(url)) url = 'https://www.youtube.com/' + url;
+  if (!/^https?:\/\//.test(url)) url = 'https://www.youtube.com/@' + url.replace(/^@/, '');
+  if (!/^https:\/\/(www\.|m\.)?youtube\.com\//.test(url)) throw new Error('유튜브 채널 주소가 아닙니다.');
+  const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true, headers: { 'Accept-Language': 'ko-KR,ko;q=0.9' } });
+  if (res.getResponseCode() !== 200) throw new Error('유튜브에서 채널을 찾지 못했습니다 (' + res.getResponseCode() + ')');
+  const html = res.getContentText();
+  m = html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/channel\/(UC[\w-]{22})"/) ||
+      html.match(/"externalId":"(UC[\w-]{22})"/) || html.match(/"channelId":"(UC[\w-]{22})"/);
+  if (!m) throw new Error('채널 ID를 찾지 못했습니다. 유튜브 스튜디오 → 설정 → 채널 → 고급 설정의 "채널 ID"(UC로 시작)를 붙여 넣어 주세요.');
+  const t = html.match(/<meta property="og:title" content="([^"]*)"/);
+  return { ok: true, id: m[1], title: t ? t[1] : '' };
 }
