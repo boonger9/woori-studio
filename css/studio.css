@@ -181,8 +181,9 @@ body.rehearsing .pr { grid-template-rows: auto auto 1fr auto; }
 .pr-top .btn { background: #222c45; color: #e8ecf5; border-color: #2b3755; }
 .pr-top .btn.primary { background: var(--blue); border-color: var(--blue); }
 /* 발표자 화면: ① 지금 화면 | ② 세로 작은 화면 줄 | ③ 예배 순서·설교자 (감추기) */
-.pr-main { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 210px 300px; gap: 12px; padding: 12px 14px 6px; min-height: 0; }
-.pr-main.side-off { grid-template-columns: minmax(0, 1fr) 210px; padding-right: 40px; }
+.pr-main { position: relative; display: grid; grid-template-columns: 210px minmax(0, 1fr) 300px; gap: 12px; padding: 12px 14px 6px; min-height: 0; }
+.pr-main.side-off { grid-template-columns: 210px minmax(0, 1fr); padding-right: 40px; }
+.pr-thumbs { order: -1; }   /* 전체 화면 줄은 왼쪽 */
 .pr-main.side-off .pr-side { display: none; }
 .pr-cur { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; min-height: 0; min-width: 0; }
 .pr-low { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 12px; align-items: start; }
@@ -264,7 +265,7 @@ body.rehearsing .pr { grid-template-rows: auto auto 1fr auto; }
 .pr-keys { font-size: 13px; color: #8f9bb8; }
 /* 반쪽 화면(노트북 절반 등): 오른쪽 칸은 처음엔 접힘, 펼치면 위에 덮는 창 */
 @media (max-width: 1250px) {
-  .pr-main, .pr-main.side-off { grid-template-columns: minmax(0, 1fr) 160px; }
+  .pr-main, .pr-main.side-off { grid-template-columns: 160px minmax(0, 1fr); }
   .pr-main .pr-side { display: grid; position: absolute; right: 8px; top: 8px; bottom: 6px; width: min(340px, 90vw); z-index: 20; background: #0f1523; border: 1px solid #2b3755; border-radius: 12px; padding: 10px; box-shadow: -8px 0 30px rgba(0,0,0,.5); }
   .pr-main.side-off .pr-side { display: none; }
   .pr-next { width: min(100%, calc(20vh * 16 / 9)); }
@@ -279,7 +280,7 @@ body.rehearsing .pr { grid-template-rows: auto auto 1fr auto; }
   .pr-main, .pr-main.side-off { grid-template-columns: 1fr; overflow: visible; padding-right: 14px; }
   .pr-low { grid-template-columns: minmax(0, 1fr); }
   .pr-cur { grid-template-rows: auto auto auto; } #cur { aspect-ratio: 16/9; }
-  .pr-thumbs { grid-template-rows: auto auto; }
+  .pr-thumbs { grid-template-rows: auto auto; order: 0; }
   .pr-vstrip { flex-direction: row; overflow-x: auto; overflow-y: hidden; }
   .pr-vstrip button { width: 150px; } .pr-vstrip .vs-sec { position: static; writing-mode: vertical-rl; }
   .pr-main .pr-side { position: fixed; top: 0; bottom: 0; right: 0; }
