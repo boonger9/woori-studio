@@ -6,6 +6,8 @@
 <title>발표자 모드 · 예배 스튜디오</title>
 <link rel="icon" href="assets/icon-192.png">
 <link rel="stylesheet" href="css/studio.css">
+<script>try{var t=localStorage.getItem("woori-studio:theme");if(t&&t!=="night")document.documentElement.dataset.theme=t}catch(e){}</script>
+
 <meta name="apple-mobile-web-app-title" content="예배 스튜디오">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
@@ -21,6 +23,7 @@
     <button class="btn" id="make-sample" hidden>샘플 예배 만들기</button>
     <button class="btn" id="make-stress" hidden>120장 시험 만들기</button>
     <span class="grow"></span>
+    <span id="theme-slot"></span>
     <span id="viewers-slot"></span>
     <button class="btn" id="rehearse" title="송출 화면은 그대로 두고 이 화면에서만 넘겨 보기 (예배 전 연습용)">🎭 연습</button>
     <span class="pill" id="conn">연결 확인 중</span>
@@ -115,6 +118,7 @@ import { watchStage, startTimer, setGoal, sendMessage, timerView, QUICK_MESSAGES
 import { mountBgmControls, stopBgmForVideo } from "./js/bgm.js";
 import { createTiming, summarize, clock, dur, kstToday } from "./js/timing.js";
 import { mountViewerButton } from "./js/viewers.js";
+import { mountThemePicker } from "./js/theme.js";
 import { callGas } from "./js/backend.js";
 
 const manifest = await loadManifest(); // 이번 주 악보 PPT 그림 목록
@@ -128,6 +132,7 @@ function toast(msg, isErr) {
 
 requireLogin($("gate"), (user) => {
   $("app").hidden = false;
+  mountThemePicker($("theme-slot"));   // 🎨 화면 색 (이 기기에만)
   // 📱 성도 폰: 보는 사람 수 + QR + 집에서 보기(유튜브 채널) 설정
   mountViewerButton($("viewers-slot"), { resolveYt: async (url) => {
     try { return await callGas("ytChannel", { url }); }

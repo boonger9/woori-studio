@@ -11,6 +11,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="stylesheet" href="css/studio.css">
+<script>try{var t=localStorage.getItem("woori-studio:theme");if(t&&t!=="night")document.documentElement.dataset.theme=t}catch(e){}</script>
+
 </head>
 <body class="remote">
 <div class="gate" id="gate" hidden></div>
@@ -21,6 +23,7 @@
     <span class="pill" id="disp">송출 화면 확인 중</span>
     <span class="pill" id="conn">연결 확인 중</span>
     <span id="viewers-slot"></span>
+    <span id="theme-slot"></span>
   </div>
   <div class="rm-now" id="now">불러오는 중…</div>
   <div class="rm-previews">
@@ -79,6 +82,7 @@ import { mountStage, slideLabel } from "./js/render.js";
 import { watchDeck, expandItems, sectionsOf, songRange, verseTarget, refrainTarget, pageCaption, isPastDeck, nextSunday } from "./js/deck.js";
 import { createLive, clamp, keepAwake, watchDisplayPresence } from "./js/live.js";
 import { mountViewerButton } from "./js/viewers.js";
+import { mountThemePicker } from "./js/theme.js";
 import { loadManifest } from "./js/media.js";
 import { videoControls, fmtTime } from "./js/video.js";
 import { watchStage, startTimer, sendMessage, timerView, QUICK_MESSAGES } from "./js/stage.js";
@@ -91,7 +95,8 @@ const buzz = () => { try { navigator.vibrate && navigator.vibrate(15); } catch (
 
 requireLogin($("gate"), () => {
   $("app").hidden = false;
-  mountViewerButton($("viewers-slot"), { canEdit: false, short: true });   // 📱 성도 폰 몇 명 + QR (설정은 발표자 화면에서)
+  mountViewerButton($("viewers-slot"), { canEdit: false, short: true });
+  mountThemePicker($("theme-slot"), { short: true });   // 📱 성도 폰 몇 명 + QR (설정은 발표자 화면에서)
   const live = createLive({ canWrite: true, who: "remote-" + Math.random().toString(36).slice(2, 7) });
   const drawCur = mountStage($("cur"));
   const drawNext = mountStage($("next"));
