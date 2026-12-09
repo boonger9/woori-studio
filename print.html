@@ -32,6 +32,12 @@
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .chip { font-size: 13px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: #f6f7f9; cursor: pointer; }
   .chip.on { background: #e8f0fe; border-color: #1a6fd6; color: #1a6fd6; }
+  .rowjob { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: 15px; background: #f3f6fb; }
+  .rowjob.busy { background: #fff7e6; } .rowjob.ok { background: #eaf6ee; } .rowjob.err { background: #fdecec; color: #b3261e; }
+  .rowjob > span:first-child { flex: 1 1 60%; }
+  .rowjob .btn.primary { font-size: 16px; padding: 10px 16px; }
+  .rowjob .rj-x { margin-left: auto; padding: 4px 10px; font-size: 14px; }
+  .rowjob .rj-help { flex-basis: 100%; color: var(--muted); font-size: 13px; }
   .tabs-row { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; margin: 2px 0 6px; }
   .tabs-row .tabs-lbl { font-size: 14px; color: var(--muted); padding-top: 4px; }
   .tabs-row .chip { font-size: 14px; padding: 6px 12px; }
@@ -253,7 +259,7 @@ function render() {
         <span class="grow"></span>
         <button class="btn" data-act="view" type="button">👀 보기</button>
         ${r.extra ? `<button class="btn" data-act="del" type="button">✕</button>` : `<button class="btn" data-act="more" type="button">＋ 한 줄 더</button>`}
-      </div></div>`;
+      </div><div data-rowjob>${rowJobHtml(r.id)}</div></div>`;
   }).join("");
   updateBar();
 }
@@ -294,8 +300,20 @@ $("items").addEventListener("click", async (e) => {
     else { const on = (r.tabNames || []).includes(name); r.tabNames = on ? r.tabNames.filter((x) => x !== name) : [...(r.tabNames || []), name]; }
     savePrefs(); render(); return;
   }
+  const sh = e.target.closest("button[data-share]");
+  if (sh) {
+    const f = readyFiles[sh.dataset.share]; if (!f) return;
+    const how = await sharePrintFile(f);   // 누른 순간에 바로 공유 (아이폰 규칙)
+    if (how === "shared") { sh.textContent = "✅ 보냄 · 다시 인쇄"; }
+    else if (how === "opened") sh.textContent = "PDF가 열리면 공유(□↑) → 프린트";
+    return;
+  }
   const b = e.target.closest("button[data-act]"); if (!b) return;
   const r = rowOf(b);
+  if (b.dataset.act === "clearjob") {
+    const j = rowJobs[r.id]; if (j) delete readyFiles[j.id];
+    delete rowJobs[r.id]; b.closest("[data-rowjob]").innerHTML = ""; return;
+  }
   if (b.dataset.act === "more") {
     const i = rows.indexOf(r); let j = i + 1; while (rows[j] && rows[j].extra && rows[j].key === r.key) j++;
     rows.splice(j, 0, { ...r, id: `${r.key}#${Date.now()}`, extra: true, checked: true, pages: "", copies: 1 });
@@ -335,18 +353,22 @@ $("dest").addEventListener("change", (e) => {
 
 /* ----- 인쇄 ----- */
 const readyFiles = {};
-$("jobs").addEventListener("click", async (e) => {
-  const b = e.target.closest("button[data-share]"); if (!b) return;
-  const f = readyFiles[b.dataset.share]; if (!f) return;
-  const how = await sharePrintFile(f);   // 누른 순간에 바로 공유 (아이폰 규칙)
-  if (how === "shared") b.textContent = "✅ 보냄 · 다시 인쇄";
-  else if (how === "opened") b.textContent = "PDF가 열리면 공유(□↑) → 프린트";
-});
-function jobLine(id, text, cls = "") {
-  $("jobs-box").hidden = false;
-  let el = document.getElementById("job-" + id);
-  if (!el) { el = document.createElement("div"); el.id = "job-" + id; $("jobs").prepend(el); }
-  el.className = cls; el.innerHTML = text;
+
+/* 진행 상황은 맨 아래가 아니라 그 칸 바로 아래에 (같은 칸을 다시 누르면 새것으로 바뀜 → 두 번 생기지 않음) */
+const rowJobs = {};   // rowId → { id, text, cls }
+function rowJobHtml(rowId) {
+  const j = rowJobs[rowId]; if (!j) return "";
+  return `<div class="rowjob ${j.cls}">${j.text}<button class="btn rj-x" type="button" data-act="clearjob" title="이 줄 지우기" aria-label="지우기">✕</button></div>`;
+}
+function jobLine(id, text, cls = "", rowId = "") {
+  if (!rowId) return;
+  if (rowJobs[rowId] && rowJobs[rowId].id !== id && readyFiles[rowJobs[rowId].id]) delete readyFiles[rowJobs[rowId].id];
+  rowJobs[rowId] = { id, text, cls };
+  const it = [...document.querySelectorAll("#items .it")].find((x) => x.dataset.id === rowId);
+  if (!it) return;
+  let box = it.querySelector("[data-rowjob]");
+  if (!box) { box = document.createElement("div"); box.dataset.rowjob = ""; it.appendChild(box); }
+  box.innerHTML = rowJobHtml(rowId);
 }
 async function markWorkbook(r, src) {
   if (r.kind !== "workbook") return;
@@ -361,33 +383,36 @@ $("go").onclick = async () => {
   for (const r of pick) {   // 쪽 번호를 먼저 확인 (틀리면 아무것도 보내지 않음)
     try { if (r.pages) parsePages(r.pages, 9999); } catch (e) { alert(`${r.name}: ${e.message}`); return; }
   }
-  $("go").disabled = true;
+  $("go").disabled = true; $("go").textContent = "⏳ 준비하는 중…";
+  // 누른 칸마다 바로 "준비 중" 표시 + 첫 칸으로 화면 이동 (눌렀는지 알 수 있게)
+  pick.forEach((r) => jobLine("wait-" + r.id, `<span>${esc(r.name)}</span><span>⏳ 준비 중…</span>`, "busy", r.id));
+  const firstEl = [...document.querySelectorAll("#items .it")].find((x) => x.dataset.id === pick[0].id);
+  if (firstEl) firstEl.scrollIntoView({ behavior: "smooth", block: "center" });
   try {
     if (prefs.dest === "local" && IS_IOS) {
       // 아이폰·아이패드: 원본 그대로의 PDF 파일을 만들고 → [📤 인쇄하기]를 누르면 공유 → 프린트 (작아지거나 밀리지 않음)
-      $("ios-help").hidden = false;
       for (const [k, r] of pick.entries()) {
         const id = "i" + Date.now() + k, label = `${esc(r.name)} ${r.copies}부${r.pages ? ` (${esc(r.pages)}쪽)` : ""}${tabIdsOf(r).length ? ` [탭: ${esc(r.tabNames.join(", "))}]` : ""}`;
         const src = sourceOf(r);
         try {
           const fname = `${r.name.replace(/\s+/g, "")}_${$("date").value}`;
-          const res = await makePrintFile(src, { pages: r.pages, copies: r.copies, fileName: fname, onStep: (t) => jobLine(id, `<span>${label}</span><span>${esc(t)}</span>`, "busy") });
+          const res = await makePrintFile(src, { pages: r.pages, copies: r.copies, fileName: fname, onStep: (t) => jobLine(id, `<span>${label}</span><span>${esc(t)}</span>`, "busy", r.id) });
           readyFiles[id] = res.file;
-          jobLine(id, `<span>${label} · ${res.total}쪽</span><button class="btn primary" type="button" data-share="${id}">📤 인쇄하기</button>`, "ok");
+          jobLine(id, `<span>✔ ${label} · ${res.total}쪽 준비됨</span><button class="btn primary" type="button" data-share="${id}">📤 인쇄하기</button><small class="rj-help">누르면 공유 창 → <b>프린트</b> → 인쇄 옵션에서 <b>양면</b> → 프린트</small>`, "ok", r.id);
           await markWorkbook(r, src);
           await setDoc(doc(db, "printQueue", "local-" + id), { id: "local-" + id, station: "local", kind: r.kind, title: r.name, date: $("date").value, pages: r.pages, copies: r.copies, status: "done", at: Date.now(), by: "이 폰" }).catch(() => {});
-        } catch (e) { jobLine(id, `<span>${label}</span><span>❌ ${esc(gasMsg(e))}</span>`, "err"); }
+        } catch (e) { jobLine(id, `<span>${label}</span><span>❌ ${esc(gasMsg(e))}</span>`, "err", r.id); }
       }
     } else if (prefs.dest === "local") {
       for (const [k, r] of pick.entries()) {
         const id = "l" + Date.now() + k, label = `${esc(r.name)} ${r.copies}부${r.pages ? ` (${esc(r.pages)}쪽)` : ""}${tabIdsOf(r).length ? ` [탭: ${esc(r.tabNames.join(", "))}]` : ""}`;
         const src = sourceOf(r);
         try {
-          const res = await printSource(src, { pages: r.pages, copies: r.copies, oneJob: true, onStep: (t) => jobLine(id, `<span>${label}</span><span>${esc(t)}</span>`, "busy") });
-          jobLine(id, `<span>${label}</span><span>✅ 인쇄 창 열림 (${res.pages}쪽 × ${r.copies}부)</span>`, "ok");
+          const res = await printSource(src, { pages: r.pages, copies: r.copies, oneJob: true, onStep: (t) => jobLine(id, `<span>${label}</span><span>${esc(t)}</span>`, "busy", r.id) });
+          jobLine(id, `<span>${label}</span><span>✅ 인쇄 창 열림 (${res.pages}쪽 × ${r.copies}부)</span>`, "ok", r.id);
           await markWorkbook(r, src);
           await setDoc(doc(db, "printQueue", "local-" + id), { id: "local-" + id, station: "local", kind: r.kind, title: r.name, date: $("date").value, pages: r.pages, copies: r.copies, status: "done", at: Date.now(), by: "이 기기" }).catch(() => {});
-        } catch (e) { jobLine(id, `<span>${label}</span><span>❌ ${esc(gasMsg(e))}</span>`, "err"); }
+        } catch (e) { jobLine(id, `<span>${label}</span><span>❌ ${esc(gasMsg(e))}</span>`, "err", r.id); }
       }
     } else {
       const st = stations.find((s) => s.id === prefs.dest) || { name: "대기 PC" };
@@ -395,13 +420,13 @@ $("go").onclick = async () => {
         const src = sourceOf(r);
         const j = await sendJob(prefs.dest, { ...src, title: r.name, pages: r.pages, copies: r.copies, by: navigator.userAgent.includes("Mobile") ? "폰" : "PC" });
         const label = `${esc(r.name)} ${r.copies}부${r.pages ? ` (${esc(r.pages)}쪽)` : ""}${tabIdsOf(r).length ? ` [탭: ${esc(r.tabNames.join(", "))}]` : ""} → ${esc(st.name)}`;
-        jobLine(j.id, `<span>${label}</span><span>보냄 · 받기를 기다리는 중…</span>`, "busy");
+        jobLine(j.id, `<span>${label}</span><span>보냄 · 받기를 기다리는 중…</span>`, "busy", r.id);
         await markWorkbook(r, src);
         const stop = onSnapshot(doc(db, "printQueue", j.id), (s) => {
           const x = s.exists() ? s.data() : null; if (!x) return;
           const msg = { pending: "보냄 · 받기를 기다리는 중…", printing: "인쇄 중…", done: "✅ 인쇄 보냄" + (x.message ? ` ⚠ ${esc(x.message)}` : ""),
             failed: "❌ " + esc(x.message || "실패"), expired: "⏱ 너무 늦게 받아 인쇄하지 않음" }[x.status] || x.status;
-          jobLine(j.id, `<span>${label}</span><span>${msg}</span>`, x.status === "done" ? "ok" : ["failed", "expired"].includes(x.status) ? "err" : "busy");
+          jobLine(j.id, `<span>${label}</span><span>${msg}</span>`, x.status === "done" ? "ok" : ["failed", "expired"].includes(x.status) ? "err" : "busy", r.id);
           if (["done", "failed", "expired"].includes(x.status)) stop();
         });
       }
