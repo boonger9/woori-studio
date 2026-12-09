@@ -12,7 +12,8 @@
   .box h2 { margin: 0; font-size: 19px; }
   .hint { color: var(--muted); font-size: 14px; line-height: 1.7; margin: 0; }
   .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  input[type=text] { font: inherit; padding: 10px 12px; border: 1px solid #d5d9e0; border-radius: 10px; min-width: 240px; }
+  input[type=text] { font: inherit; padding: 10px 12px; border: 1px solid #d5d9e0; border-radius: 10px; width: min(360px, 100%); box-sizing: border-box; }
+  .wrap { grid-template-columns: minmax(0, 1fr); } .box { min-width: 0; overflow-wrap: anywhere; }
   .big { font-size: 22px; font-weight: 800; display: flex; gap: 12px; align-items: center; }
   .dot { width: 16px; height: 16px; border-radius: 50%; background: #9aa4b6; flex: none; }
   .dot.on { background: #1f9d55; box-shadow: 0 0 0 6px rgba(31,157,85,.15); animation: pulse 2s infinite; }

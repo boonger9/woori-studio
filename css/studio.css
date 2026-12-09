@@ -519,3 +519,14 @@ html[data-theme="light"] .pr-vstrip button, html[data-theme="paper"] .pr-vstrip 
   .pr-bottom .qv { order: -1; flex-basis: 100%; margin: 0; }
   .pr-bottom .grow { display: none; }
 }
+
+/* ===== 아주 좁은 폰(사파리 확대 포함)에서도 발표자 화면이 옆으로 넘치지 않게 ===== */
+@media (max-width: 440px) {
+  .pr-main.side-off { padding-right: 14px; }
+  .pr-side-tab { position: fixed; right: 0; }
+  .pr-main > *, .pr-cur, .pr-low, .pr-modes, .bgm-ctl, .pr-thumbs, .pr-bottom, .pr-cur > * { min-width: 0; }
+  .pr-modes .btn { min-width: 0; padding: 10px 6px; font-size: 15px; }
+  .pr-bottom .btn { width: auto; flex: 1 1 0; min-width: 0; }
+  .qv input { min-width: 0; }
+  .pr-top .btn { padding: 8px 10px; }
+}

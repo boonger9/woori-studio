@@ -40,6 +40,7 @@
   .setp button.pri { background: #1a6fd6; border-color: #1a6fd6; }
   .setp code { display: block; word-break: break-all; font-size: 12px; background: #0b1020; padding: 6px 8px; border-radius: 8px; color: #cfe0ff; }
   .setp .hide { position: absolute; right: 10px; top: 8px; padding: 4px 8px; font-weight: 400; }
+  .setp .home { float: left; margin-right: 10px; font-size: 14px; color: inherit; text-decoration: none; border: 1px solid rgba(128,128,128,.5); border-radius: 8px; padding: 4px 10px; }
 </style>
 </head>
 <body>
@@ -48,6 +49,7 @@
 
 <div class="setp" id="setp" hidden>
   <button class="hide" id="sp-hide" type="button">접기</button>
+  <a class="home" href="index.html" title="예배 스튜디오 홈으로 (OBS 화면에는 안 보임)">← 홈</a>
   <h3>📺 생중계 자막 설정</h3>
   <p>여기서 맞추고 [OBS용 주소 복사] → OBS 브라우저 소스(너비 1920 · 높이 1080)에 붙여 넣으세요. OBS 안에서는 이 칸이 안 보입니다.</p>
   <label>글자 크기 <input type="range" id="sp-size" min="0.8" max="2.2" step="0.1" value="1.3"><span id="sp-size-v">1.3배</span></label>
