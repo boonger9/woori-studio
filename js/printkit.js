@@ -201,6 +201,8 @@ export async function buildPrintPdf(bytes, pagesSpec, copies = 1) {
       out.addPage([width, height]);
     }
   }
+  // 양면 인쇄를 기본으로 해 달라는 표시 (이 표시를 읽는 프린트 화면에서는 '양면'이 미리 켜짐)
+  try { if (out.getPageCount() > 1) out.catalog.getOrCreateViewerPreferences().setDuplex(window.PDFLib.Duplex.DuplexFlipLongEdge); } catch (e) {}
   return { bytes: await out.save(), pages: pages.length, total: out.getPageCount() };
 }
 /** 원본 → 인쇄용 PDF 파일 (File) */

@@ -29,7 +29,7 @@ const CONFIG = {
 };
 
 /** 예배 스튜디오가 기대하는 Apps Script 버전 (주간 준비 ⚙ 점검에서 비교) — 코드를 바꿀 때마다 올림 */
-const GAS_VERSION = '2026-12-09a';
+const GAS_VERSION = '2026-12-09b';
 
 /** ⚙ 점검: 이 Apps Script가 할 수 있는 것과 폴더·키 상태 */
 function health_() {
@@ -307,7 +307,7 @@ function listWorkbook_({ folderId }) {
   while (it.hasNext()) {
     const f = it.next();
     if (WB_TYPES_.indexOf(f.getMimeType()) < 0) continue;
-    if (/지침|안내|guide|readme|템플릿|template/i.test(f.getName())) continue;
+    if (/지침|안내|guide|readme|템플릿|template|인쇄용 임시/i.test(f.getName())) continue;
     out.push({ id: f.getId(), name: f.getName().replace(/\.(pdf|docx)$/i, ''), url: f.getUrl(), type: f.getMimeType(),
       created: f.getDateCreated().getTime(), updated: f.getLastUpdated().getTime() });
   }
@@ -320,22 +320,9 @@ function workbookPdf_({ folderId, id, tabs }) {
   const f = DriveApp.getFileById(id);
   if (!isInside_(f, folderId)) throw new Error('고른 폴더 밖의 파일은 인쇄할 수 없습니다');
   const t = f.getMimeType();
-  // 구글 문서의 탭 일부만: 탭마다 PDF로 받아 돌려줌 (화면에서 하나로 이어 붙임)
-  if (t === 'application/vnd.google-apps.document' && Array.isArray(tabs) && tabs.length) {
-    const token = ScriptApp.getOAuthToken(), parts = [];
-    let total = 0;
-    tabs.slice(0, 20).forEach(function (tabId) {
-      if (!/^[-_.A-Za-z0-9]{1,60}$/.test(tabId)) throw new Error('탭 번호가 올바르지 않습니다');
-      const res = UrlFetchApp.fetch('https://docs.google.com/document/d/' + id + '/export?format=pdf&tab=' + encodeURIComponent(tabId),
-        { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
-      if (res.getResponseCode() !== 200) throw new Error('탭을 PDF로 바꾸지 못했습니다 (' + res.getResponseCode() + ')');
-      const b = res.getBlob().getBytes();
-      total += b.length;
-      if (total > CONFIG.MAX_PDF_BYTES) throw new Error('PDF가 너무 큽니다');
-      parts.push(Utilities.base64Encode(b));
-    });
-    return { ok: true, id: id, name: f.getName(), url: f.getUrl(), parts: parts };
-  }
+  // 구글 문서: 인쇄용 임시 사본을 만들어 한글 글꼴을 Noto Sans KR로 바꾼 뒤 PDF로
+  //  (글꼴이 Arial·기본이면 구글이 PDF를 만들 때 한글을 '굴림'으로 바꿔 → 굵은 글씨가 사라지고 줄이 밀려 쪽 수가 늘어남)
+  if (t === 'application/vnd.google-apps.document') return docPrintPdf_(f, Array.isArray(tabs) ? tabs.slice(0, 20) : []);
   let blob;
   if (t === 'application/pdf') blob = f.getBlob();
   else if (t === 'application/vnd.google-apps.document') blob = f.getAs('application/pdf');
@@ -343,6 +330,64 @@ function workbookPdf_({ folderId, id, tabs }) {
   const bytes = blob.getBytes();
   if (bytes.length > CONFIG.MAX_PDF_BYTES) throw new Error('PDF가 너무 큽니다');
   return { ok: true, id: id, name: f.getName(), url: f.getUrl(), base64: Utilities.base64Encode(bytes) };
+}
+
+const PRINT_FONT_ = 'Noto Sans KR';
+function flatTabs_(doc) {
+  const out = [];
+  const walk = function (list) { list.forEach(function (tab) { out.push(tab); walk(tab.getChildTabs()); }); };
+  walk(doc.getTabs());
+  return out;
+}
+/** 인쇄용 PDF: 사본 → (고른 탭만) 글꼴 바꾸기·끝의 빈 줄 지우기 → PDF → 사본은 휴지통 (원본은 그대로) */
+function docPrintPdf_(f, tabs) {
+  tabs.forEach(function (tabId) { if (!/^[-_.A-Za-z0-9]{1,60}$/.test(tabId)) throw new Error('탭 번호가 올바르지 않습니다'); });
+  const id = f.getId();
+  const origTabs = flatTabs_(DocumentApp.openById(id));
+  const pickIdx = tabs.length ? tabs.map(function (tid) { return origTabs.findIndex(function (x) { return x.getId() === tid; }); }).filter(function (i) { return i >= 0; })
+                              : origTabs.map(function (_, i) { return i; });
+  if (tabs.length && !pickIdx.length) throw new Error('고른 탭을 문서에서 찾지 못했습니다. 화면을 새로 고쳐 주세요.');
+  const copy = f.makeCopy('(인쇄용 임시) ' + f.getName(), DriveApp.getRootFolder());
+  try {
+    const cdoc = DocumentApp.openById(copy.getId());
+    const ctabs = flatTabs_(cdoc);
+    pickIdx.forEach(function (i) {
+      const dt = ctabs[i] && ctabs[i].asDocumentTab(); if (!dt) return;
+      const body = dt.getBody();
+      // 끝에 남은 빈 줄 지우기 (빈 쪽이 생기지 않게) — 마지막 한 줄은 문서 규칙상 남김
+      for (let k = body.getNumChildren() - 2; k >= 0; k--) {
+        const el = body.getChild(k);
+        if (el.getType() !== DocumentApp.ElementType.PARAGRAPH || el.asParagraph().getText().trim() !== '' || el.asParagraph().findElement(DocumentApp.ElementType.INLINE_IMAGE)) break;
+        if (body.getChild(k + 1).getType() !== DocumentApp.ElementType.PARAGRAPH || body.getChild(k + 1).asParagraph().getText().trim() !== '') break;
+        body.removeChild(el);
+      }
+      [body, dt.getHeader(), dt.getFooter()].forEach(function (part) {
+        if (!part) return;
+        const tx = part.editAsText();
+        if (tx.getText().length) tx.setFontFamily(PRINT_FONT_);
+      });
+    });
+    cdoc.saveAndClose();
+    const token = ScriptApp.getOAuthToken(), parts = [];
+    let total = 0;
+    if (tabs.length) {
+      pickIdx.forEach(function (i) {
+        const res = UrlFetchApp.fetch('https://docs.google.com/document/d/' + copy.getId() + '/export?format=pdf&tab=' + encodeURIComponent(ctabs[i].getId()),
+          { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+        if (res.getResponseCode() !== 200) throw new Error('탭을 PDF로 바꾸지 못했습니다 (' + res.getResponseCode() + ')');
+        const b = res.getBlob().getBytes();
+        total += b.length;
+        if (total > CONFIG.MAX_PDF_BYTES) throw new Error('PDF가 너무 큽니다');
+        parts.push(Utilities.base64Encode(b));
+      });
+      return { ok: true, id: id, name: f.getName(), url: f.getUrl(), parts: parts, font: PRINT_FONT_ };
+    }
+    const bytes = DriveApp.getFileById(copy.getId()).getAs('application/pdf').getBytes();
+    if (bytes.length > CONFIG.MAX_PDF_BYTES) throw new Error('PDF가 너무 큽니다');
+    return { ok: true, id: id, name: f.getName(), url: f.getUrl(), base64: Utilities.base64Encode(bytes), font: PRINT_FONT_ };
+  } finally {
+    try { copy.setTrashed(true); } catch (e) {}
+  }
 }
 
 /** 구글 문서의 탭 목록 (하위 탭 포함) — 인쇄방에서 "이 탭만 인쇄" */
