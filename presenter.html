@@ -98,7 +98,13 @@
   <!-- 맨 아래: 왼쪽 설교 타이머 · 오른쪽 이전/다음 -->
   <div class="pr-bottom">
     <div class="pr-timer" id="timer" title="누르면 설교 타이머를 0부터 다시 시작 (설교자 화면에도 보임)">⏱ <span id="timer-main">00:00</span> <small id="timer-sub">누르면 설교 타이머 시작</small></div>
-    <span class="grow"></span>
+    <form class="qv" id="qv" autocomplete="off" title="설교 중 원고에 없는 성경 구절을 바로 송출 (단축키 / )">
+      <span class="qv-ic">📖</span>
+      <input id="qv-in" type="text" placeholder="성경 구절 바로 띄우기 — 예) 요 3:16 · 롬 8:28-30 · 시 23   ( / 키 )" aria-label="성경 구절 바로 띄우기">
+      <button class="btn qv-go" id="qv-go" type="submit">띄우기</button>
+      <button class="btn qv-back" id="qv-back" type="button" hidden>↩ 돌아가기</button>
+      <span class="qv-msg" id="qv-msg"></span>
+    </form>
     <button class="btn" id="prev">◀ 이전</button>
     <button class="btn next" id="nextbtn">다음 ▶</button>
   </div>
@@ -119,6 +125,7 @@ import { mountBgmControls, stopBgmForVideo } from "./js/bgm.js";
 import { createTiming, summarize, clock, dur, kstToday } from "./js/timing.js";
 import { mountViewerButton } from "./js/viewers.js";
 import { mountThemePicker } from "./js/theme.js";
+import { parseQuickRef, quickVerseItems, refLabel } from "./js/sermon.js";
 import { callGas } from "./js/backend.js";
 
 const manifest = await loadManifest(); // 이번 주 악보 PPT 그림 목록
@@ -172,6 +179,7 @@ requireLogin($("gate"), (user) => {
   const drawCur = mountStage($("cur"));
   const drawNext = mountStage($("next"));
   let slides = [], deckId = null, unwatch = null, deckBgm = [];
+  let curDeck = null; const deckWaiters = [];
   const bgmCtl = mountBgmControls($("bgm"), { tracks: () => deckBgm, srcOf: (id) => ((manifest.bgm || {})[id] ? "media/" + manifest.bgm[id] : null),  now: () => live.now(), who: "presenter", onError: (m) => toast(m, true) });
 
   $("date").value = new URLSearchParams(location.search).get("deck") || nextSunday();
@@ -248,7 +256,9 @@ requireLogin($("gate"), (user) => {
     $("date").value = id;
     if (unwatch) unwatch();
     unwatch = watchDeck(id, (deck, src) => {
+      curDeck = deck;
       slides = deck ? expandItems(deck.items, manifest) : [];
+      deckWaiters.splice(0).forEach((f) => f());
       deckBgm = (deck && deck.bgm) || []; bgmCtl.render();
       const isSample = !!deck && /시험용 샘플|장수 제한 시험/.test(deck.title || "");
       $("make-sample").hidden = !!deck && !isSample;
@@ -380,10 +390,55 @@ requireLogin($("gate"), (user) => {
     else toast("송출 창을 프로젝터 화면으로 옮긴 뒤, 그 창을 한 번 클릭하면 전체 화면이 됩니다.");
   };
 
+  // 📖 즉석 성경: 설교 중 원고에 없는 구절 → 입력하고 엔터 → 오늘 순서 맨 끝 "즉석 성경"에 넣고 바로 송출
+  let qvBack = null;   // 띄우기 전에 보던 화면 번호
+  const qvMsg = (t, bad) => { $("qv-msg").textContent = t; $("qv-msg").classList.toggle("bad", !!bad); };
+  $("qv-in").addEventListener("input", () => {
+    const v = $("qv-in").value.trim(), r = parseQuickRef(v);
+    qvMsg(!v ? "" : r ? `→ ${r.whole ? refLabel({ ...r, v2: r.v1 }).replace(/:1$/, "장 전체") : refLabel(r)}` : "예) 요 3:16", !r && v.length > 2);
+  });
+  $("qv-in").addEventListener("keydown", (e) => { if (e.key === "Escape") { $("qv-in").blur(); qvMsg(""); } });
+  $("qv").onsubmit = async (e) => {
+    e.preventDefault();
+    const text = $("qv-in").value.trim();
+    if (!text) return $("qv-in").focus();
+    if (!deckId || !curDeck) return qvMsg("먼저 예배를 불러와 주세요.", true);
+    $("qv-go").disabled = true; qvMsg("찾는 중…");
+    try {
+      const { items, label, cut } = await quickVerseItems(text);
+      if (!items.length) throw new Error("그 구절을 찾지 못했습니다.");
+      const old = curDeck.items || [];
+      // 방금 띄운 것과 같은 구절이면 다시 넣지 않고 그 화면으로
+      const titles = items.map((x) => x.title).join("|");
+      let start = -1;
+      for (let k = old.length - items.length; k >= 0; k--) {
+        if (old[k].section === "즉석 성경" && old.slice(k, k + items.length).map((x) => x.title).join("|") === titles) { start = expandItems(old.slice(0, k), manifest).length; break; }
+      }
+      if (start < 0) {
+        start = expandItems(old, manifest).length;
+        const wait = new Promise((res) => { deckWaiters.push(res); setTimeout(res, 4000); });
+        await saveDeck(deckId, { ...curDeck, items: [...old, ...items] });
+        await wait;   // 새 장이 목록에 들어온 뒤 넘김 (송출 화면이 빈 화면을 잠깐 보이지 않게)
+      }
+      const curI = live.state.index || 0;
+      if (qvBack === null || (slides[curI] && slides[curI].section !== "즉석 성경")) qvBack = curI;
+      await go({ index: start, mode: "slide" });
+      $("qv-back").hidden = false;
+      $("qv-in").value = ""; $("qv-in").blur();   // 클리커·화살표로 다음 절로 넘길 수 있게
+      qvMsg(`✔ ${label}${items.length > 1 ? ` · ${items.length}장 (→ 다음 절)` : ""}${cut ? " · 30절까지만" : ""}`);
+    } catch (er) { qvMsg("⚠ " + (er && er.message || er), true); }
+    finally { $("qv-go").disabled = false; }
+  };
+  $("qv-back").onclick = () => {
+    if (qvBack !== null) go({ index: clamp(qvBack, 0, Math.max(0, slides.length - 1)), mode: "slide" });
+    qvBack = null; $("qv-back").hidden = true; qvMsg("");
+  };
+
   // 키보드·무선 클리커
   const KEYMAP = { ArrowRight: 1, PageDown: 1, " ": 1, Enter: 1, ArrowDown: 1, ArrowLeft: -1, PageUp: -1, Backspace: -1, ArrowUp: -1 };
   document.addEventListener("keydown", (e) => {
     if (e.target.matches("input, textarea")) return;
+    if (e.code === "Slash" || e.code === "NumpadDivide") { e.preventDefault(); $("qv-in").focus(); $("qv-in").select(); return; }   // 📖 성경 바로 띄우기
     if (KEYMAP[e.key]) { e.preventDefault(); step(KEYMAP[e.key]); }
     // 한글 입력 상태에서도 되도록 글자가 아니라 키 위치(e.code)로 판단
     else if (e.code === "KeyB" || e.code === "Period") toggle("black");

@@ -203,3 +203,45 @@ export async function passageSlides(passage) {
   for (let v = v1; v <= Math.min(v2, v1 + 40); v++) items.push({ kind: "verse", book, ch, v1: v, v2: v, ref: refLabel({ book, ch, v1: v, v2: v }), quote: "", on: true });
   return fillVerseText(items);
 }
+
+/* ---------- 즉석 성경 (설교 중 원고에 없는 구절을 방송석에서 바로 띄우기) ---------- */
+/**
+ * 입력 글 → { book, ch, v1, v2, label } 또는 null
+ * 됨: "요 3:16" "요3:16-18" "요한복음 3장 16절" "롬 8 28" "시 23편" "시 23"(장 전체) "고전 13:4~7"
+ */
+export function parseQuickRef(input) {
+  let t = String(input || "").trim().replace(/[–—]/g, "-").replace(/\s+/g, " ");
+  if (!t) return null;
+  // 자주 쓰는 줄임 (요한 3:16 → 요한복음, 계시록 → 요한계시록, 시편 23편)
+  t = t.replace(/^(요한|마태|마가|누가)(?=\s*\d)/, "$1복음").replace(/^계시록/, "요한계시록").replace(/^(고린도|데살로니가|디모데|베드로)\s*(전|후)(?=\s*\d)/, "$1$2서")
+       .replace(/^(\S+?)\s*(\d)/, "$1 $2");
+  const name = NAMES.find((n) => t.startsWith(n) && !/^[가-힣]/.test(t.slice(n.length).trim().replace(/^(장|편)/, "")));
+  if (!name) return null;
+  const rest = t.slice(name.length).trim();
+  const { book } = NAME_TO_BOOK.get(name);
+  let m = rest.match(/^(\d{1,3})\s*(?::|장|편|\s)\s*(\d{1,3})\s*절?\s*(?:[-~～∼]\s*(\d{1,3})\s*절?)?$/);
+  if (m) {
+    const ch = +m[1], v1 = +m[2], v2 = m[3] ? Math.max(+m[3], v1) : v1;
+    return { book, ch, v1, v2 };
+  }
+  m = rest.match(/^(\d{1,3})\s*(?:장|편)?$/);     // 장만 → 장 전체
+  if (m) return { book, ch: +m[1], v1: 1, v2: 999, whole: true };
+  return null;
+}
+
+/** 즉석 성경 → 슬라이드 항목 (한 절에 한 화면, 설교 중 구절 화면과 같은 모양) */
+export async function quickVerseItems(input, { section = "즉석 성경", max = 30 } = {}) {
+  const r = parseQuickRef(input);
+  if (!r) throw new Error("성경 이름과 장·절을 알아듣지 못했습니다. 예) 요 3:16, 롬 8:28-30, 시 23");
+  const chap = (await loadBook(r.book))[String(r.ch)];
+  if (!chap) throw new Error(`${bookName(r.book)}에는 ${r.ch}장이 없습니다.`);
+  const last = Math.max(...Object.keys(chap).map(Number));
+  if (r.v1 > last) throw new Error(`${bookName(r.book)} ${r.ch}장은 ${last}절까지 있습니다.`);
+  const v2 = Math.min(r.v2, last, r.v1 + max - 1);
+  const items = [];
+  for (let v = r.v1; v <= v2; v++) {
+    if (!chap[String(v)]) continue;
+    items.push({ section, type: "text", title: refLabel({ book: r.book, ch: r.ch, v1: v, v2: v }), body: chap[String(v)], sermon: true });
+  }
+  return { items, label: refLabel({ book: r.book, ch: r.ch, v1: r.v1, v2 }), cut: r.v2 !== 999 && r.v2 > v2 };
+}
