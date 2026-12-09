@@ -32,6 +32,10 @@
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .chip { font-size: 13px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: #f6f7f9; cursor: pointer; }
   .chip.on { background: #e8f0fe; border-color: #1a6fd6; color: #1a6fd6; }
+  .tabs-row { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; margin: 2px 0 6px; }
+  .tabs-row .tabs-lbl { font-size: 14px; color: var(--muted); padding-top: 4px; }
+  .tabs-row .chip { font-size: 14px; padding: 6px 12px; }
+  .tabs-row .hint { flex-basis: 100%; }
   .grow { flex: 1; }
   .dest { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
   .dest label { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; font-size: 16px; }
@@ -144,9 +148,9 @@ function buildRows() {
   rows = [];
   base.forEach((b) => {
     const p = prefs.rows[b.key] || {};
-    rows.push({ ...b, id: b.key, checked: p.checked ?? (b.kind !== "workbook"), pages: p.pages || "", copies: p.copies || 1 });
+    rows.push({ ...b, id: b.key, checked: p.checked ?? (b.kind !== "workbook"), pages: p.pages || "", copies: p.copies || 1, tabNames: p.tabNames || [] });
     (prefs.extra || []).filter((x) => x.base === b.key).forEach((x, i) =>
-      rows.push({ ...b, id: `${b.key}#${i}`, extra: true, checked: x.checked ?? true, pages: x.pages || "", copies: x.copies || 1 }));
+      rows.push({ ...b, id: `${b.key}#${i}`, extra: true, checked: x.checked ?? true, pages: x.pages || "", copies: x.copies || 1, tabNames: x.tabNames || [] }));
   });
 }
 let saveT = null;
@@ -154,7 +158,7 @@ function savePrefs() {
   clearTimeout(saveT);
   saveT = setTimeout(() => {
     const r = {}, extra = [];
-    rows.forEach((x) => { const v = { checked: x.checked, pages: x.pages, copies: x.copies }; if (x.extra) extra.push({ base: x.key, ...v }); else r[x.key] = v; });
+    rows.forEach((x) => { const v = { checked: x.checked, pages: x.pages, copies: x.copies, ...(x.tabNames && x.tabNames.length ? { tabNames: x.tabNames } : {}) }; if (x.extra) extra.push({ base: x.key, ...v }); else r[x.key] = v; });
     prefs.rows = r; prefs.extra = extra;
     setDoc(doc(db, "config", "printroom"), { rows: r, extra, updatedAt: Date.now() }).catch(() => {});
   }, 600);
@@ -196,6 +200,42 @@ function contiChips(r) {
 }
 const compact = (ps) => { const out = []; let a = ps[0], b = ps[0]; for (const p of ps.slice(1).concat([null])) { if (p === b + 1) { b = p; continue; } out.push(a === b ? `${a}` : `${a}-${b}`); a = b = p; } return out.join(","); };
 
+/* ----- 구글 문서 탭: "이 탭만 인쇄" (탭 이름으로 기억 → 새 원고에서도 같은 이름의 탭을 고름) ----- */
+const docTabs = {};   // fileId → { tabs:[{id,title,level}] } | { error } | "loading"
+const fileOf = (r) => {
+  const files = wbFiles[r.wb.key];
+  const main = rows.find((x) => x.key === r.key && !x.extra);
+  const id = (main && main.fileId) || (Array.isArray(files) && files[0] ? files[0].id : "");
+  return Array.isArray(files) ? files.find((f) => f.id === id) || null : null;
+};
+async function loadTabs(r, f) {
+  docTabs[f.id] = "loading";
+  try { const x = await callGas("docTabs", { folderId: r.wb.folderId, id: f.id }); docTabs[f.id] = { tabs: x.tabs || [] }; }
+  catch (e) { docTabs[f.id] = { error: /알 수 없는|unknown/i.test(gasMsg(e)) ? "탭 고르기는 Apps Script 새 버전 배포 뒤에 됩니다" : gasMsg(e) }; }
+  render();
+}
+function tabIdsOf(r) {
+  const f = r.kind === "workbook" && fileOf(r); const t = f && docTabs[f.id];
+  if (!t || !t.tabs || !(r.tabNames || []).length) return [];
+  return t.tabs.filter((x) => r.tabNames.includes(x.title)).map((x) => x.id);
+}
+function tabChips(r) {
+  if (r.kind !== "workbook") return "";
+  const f = fileOf(r);
+  if (!f || f.type !== "application/vnd.google-apps.document") return "";
+  const t = docTabs[f.id];
+  if (!t) { queueMicrotask(() => { if (!docTabs[f.id]) loadTabs(r, f); }); return `<div class="tabs-row hint">탭 읽는 중…</div>`; }
+  if (t === "loading") return `<div class="tabs-row hint">탭 읽는 중…</div>`;
+  if (t.error) return `<div class="tabs-row hint">${esc(t.error)}</div>`;
+  if (t.tabs.length < 2) return "";
+  const picked = tabIdsOf(r);
+  const missing = (r.tabNames || []).filter((n) => !t.tabs.some((x) => x.title === n));
+  return `<div class="tabs-row"><span class="tabs-lbl">탭</span><div class="chips">
+    <span class="chip ${picked.length ? "" : "on"}" data-tab="*">전체</span>
+    ${t.tabs.map((x) => `<span class="chip ${picked.includes(x.id) ? "on" : ""}" data-tab="${esc(x.title)}">${x.level ? "└ " : ""}${esc(x.title)}</span>`).join("")}
+  </div>${missing.length && !picked.length ? `<div class="hint">지난번에 고른 탭(${esc(missing.join(", "))})이 이 원고에 없어 전체를 인쇄합니다</div>` : ""}</div>`;
+}
+
 function render() {
   $("items").innerHTML = rows.map((r) => {
     const st = status(r);
@@ -206,6 +246,7 @@ function render() {
       ${st.sub ? `<div class="sub">${esc(st.sub)}</div>` : ""}
       ${files && files.length > 1 && !r.extra ? `<select data-f="fileId" aria-label="원고 고르기">${files.map((f, i) => `<option value="${f.id}" ${(r.fileId || files[0].id) === f.id ? "selected" : ""}>${i === 0 ? "★ 최신 · " : ""}${esc(f.name)} (만든 날 ${md(f.created)})</option>`).join("")}</select>` : ""}
       ${r.kind === "conti" ? contiChips(r) : ""}
+      ${tabChips(r)}
       <div class="ctl">
         <label>쪽 <input type="text" class="pages" data-f="pages" value="${esc(r.pages)}" placeholder="전체" inputmode="numeric"></label>
         <label>몇 부 <input type="number" class="copies" data-f="copies" min="1" max="300" value="${r.copies}"></label>
@@ -228,7 +269,8 @@ const sourceOf = (r) => {
     const files = wbFiles[r.wb.key];
     const main = rows.find((x) => x.key === r.key && !x.extra);
     const fileId = (main && main.fileId) || (Array.isArray(files) && files[0] ? files[0].id : "");
-    return { kind: "workbook", folderId: r.wb.folderId, fileId };
+    const tabs = tabIdsOf(r);
+    return { kind: "workbook", folderId: r.wb.folderId, fileId, ...(tabs.length ? { tabs } : {}) };
   }
   return { kind: r.kind, date: $("date").value };
 };
@@ -245,6 +287,13 @@ $("items").addEventListener("input", (e) => {
 $("items").addEventListener("click", async (e) => {
   const chip = e.target.closest("[data-chip]");
   if (chip) { const r = rowOf(chip); r.pages = chip.dataset.chip; savePrefs(); render(); return; }
+  const tchip = e.target.closest("[data-tab]");
+  if (tchip) {
+    const r = rowOf(tchip), name = tchip.dataset.tab;
+    if (name === "*") r.tabNames = [];
+    else { const on = (r.tabNames || []).includes(name); r.tabNames = on ? r.tabNames.filter((x) => x !== name) : [...(r.tabNames || []), name]; }
+    savePrefs(); render(); return;
+  }
   const b = e.target.closest("button[data-act]"); if (!b) return;
   const r = rowOf(b);
   if (b.dataset.act === "more") {
@@ -318,7 +367,7 @@ $("go").onclick = async () => {
       // 아이폰·아이패드: 원본 그대로의 PDF 파일을 만들고 → [📤 인쇄하기]를 누르면 공유 → 프린트 (작아지거나 밀리지 않음)
       $("ios-help").hidden = false;
       for (const [k, r] of pick.entries()) {
-        const id = "i" + Date.now() + k, label = `${esc(r.name)} ${r.copies}부${r.pages ? ` (${esc(r.pages)}쪽)` : ""}`;
+        const id = "i" + Date.now() + k, label = `${esc(r.name)} ${r.copies}부${r.pages ? ` (${esc(r.pages)}쪽)` : ""}${tabIdsOf(r).length ? ` [탭: ${esc(r.tabNames.join(", "))}]` : ""}`;
         const src = sourceOf(r);
         try {
           const fname = `${r.name.replace(/\s+/g, "")}_${$("date").value}`;
@@ -331,7 +380,7 @@ $("go").onclick = async () => {
       }
     } else if (prefs.dest === "local") {
       for (const [k, r] of pick.entries()) {
-        const id = "l" + Date.now() + k, label = `${esc(r.name)} ${r.copies}부${r.pages ? ` (${esc(r.pages)}쪽)` : ""}`;
+        const id = "l" + Date.now() + k, label = `${esc(r.name)} ${r.copies}부${r.pages ? ` (${esc(r.pages)}쪽)` : ""}${tabIdsOf(r).length ? ` [탭: ${esc(r.tabNames.join(", "))}]` : ""}`;
         const src = sourceOf(r);
         try {
           const res = await printSource(src, { pages: r.pages, copies: r.copies, oneJob: true, onStep: (t) => jobLine(id, `<span>${label}</span><span>${esc(t)}</span>`, "busy") });
@@ -345,7 +394,7 @@ $("go").onclick = async () => {
       for (const r of pick) {
         const src = sourceOf(r);
         const j = await sendJob(prefs.dest, { ...src, title: r.name, pages: r.pages, copies: r.copies, by: navigator.userAgent.includes("Mobile") ? "폰" : "PC" });
-        const label = `${esc(r.name)} ${r.copies}부${r.pages ? ` (${esc(r.pages)}쪽)` : ""} → ${esc(st.name)}`;
+        const label = `${esc(r.name)} ${r.copies}부${r.pages ? ` (${esc(r.pages)}쪽)` : ""}${tabIdsOf(r).length ? ` [탭: ${esc(r.tabNames.join(", "))}]` : ""} → ${esc(st.name)}`;
         jobLine(j.id, `<span>${label}</span><span>보냄 · 받기를 기다리는 중…</span>`, "busy");
         await markWorkbook(r, src);
         const stop = onSnapshot(doc(db, "printQueue", j.id), (s) => {

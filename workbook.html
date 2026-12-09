@@ -30,6 +30,10 @@
   .wb details summary { cursor: pointer; color: var(--muted); font-size: 14px; }
   .wb details > div { display: grid; gap: 8px; margin-top: 8px; }
   .wb.add { border-style: dashed; background: #fafbfc; }
+  .wb .tabs:empty { display: none; }
+  .wb .tabs .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+  .wb .tabs .chip { font: inherit; font-size: 15px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: #f6f7f9; cursor: pointer; }
+  .wb .tabs .chip.on { background: #e8f0fe; border-color: #1a6fd6; color: #1a6fd6; font-weight: 700; }
   @media (max-width: 480px) { .wb .acts { grid-template-columns: 1fr 1fr; } .wb .acts .print { grid-column: 1 / -1; } }
 </style>
 </head>
@@ -47,6 +51,7 @@ import { watchUpdates } from "./js/update.js";
 watchUpdates();
 import { requireLogin, db, doc, getDoc, setDoc } from "./js/firebase.js";
 import { callGas } from "./js/backend.js";
+import { fetchPdf, printSource, makePrintFile, sharePrintFile, IS_IOS } from "./js/printkit.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -68,8 +73,9 @@ requireLogin($("gate"), async () => {
   $("app").hidden = false;
   let list = DEFAULTS;
   try { const s = await getDoc(CFG()); if (s.exists() && Array.isArray(s.data().list) && s.data().list.length) list = s.data().list; } catch (e) {}
-  const save = () => setDoc(CFG(), { list: list.map(({ key, name, folderId, folderName, last }) => ({ key, name, folderId, folderName: folderName || "", last: last || null })), updatedAt: Date.now() });
+  const save = () => setDoc(CFG(), { list: list.map(({ key, name, folderId, folderName, last, tabNames }) => ({ key, name, folderId, folderName: folderName || "", last: last || null, tabNames: tabNames || [] })), updatedAt: Date.now() });
   const state = {};   // key → { files }
+  const readyFile = {};   // key → 아이폰 공유용 PDF 파일
 
   function render() {
     $("cards").innerHTML = list.map((w) => `
@@ -78,6 +84,7 @@ requireLogin($("gate"), async () => {
         <div class="folder">📁 <a href="https://drive.google.com/drive/folders/${esc(w.folderId)}" target="_blank" rel="noopener" data-fname>${esc(w.folderName || "폴더 열기")}</a></div>
         <div class="latest" data-latest>원고를 찾는 중…</div>
         <select data-sel hidden aria-label="원고 고르기"></select>
+        <div class="tabs" data-tabs></div>
         <div class="acts">
           <a class="btn" data-doc target="_blank" rel="noopener">📝 원고 열기</a>
           <button class="btn" data-pdf type="button">📄 PDF 보기</button>
@@ -134,14 +141,39 @@ requireLogin($("gate"), async () => {
     q(w, "[data-doc]").href = f.url;
     if (w.last && w.last.id === f.id && first && Date.now() - w.last.at > 3 * 86400e3) say(w, `⚠ 지난번(${md(w.last.at)})에 인쇄한 원고와 같습니다. 이번 주 원고를 폴더에 올렸는지 확인하세요.`, "warn");
     else say(w, w.last ? `지난번 인쇄: ${w.last.name} (${md(w.last.at)})` : "");
+    showTabs(w, f);
   }
+  // 구글 문서의 탭: 고른 탭만 인쇄 (탭 이름으로 기억 → 다음 주 새 원고에서도 같은 이름의 탭을 고름)
+  const tabCache = {};   // fileId → { tabs } | { error } | "loading"
+  const tabIds = (w) => { const f = picked(w), t = f && tabCache[f.id]; return t && t.tabs && (w.tabNames || []).length ? t.tabs.filter((x) => w.tabNames.includes(x.title)).map((x) => x.id) : []; };
+  async function showTabs(w, f) {
+    const box = q(w, "[data-tabs]"); if (!box) return;
+    if (!f || f.type !== "application/vnd.google-apps.document") { box.innerHTML = ""; return; }
+    let t = tabCache[f.id];
+    if (!t) {
+      tabCache[f.id] = "loading"; box.innerHTML = `<span class="hint">탭 읽는 중…</span>`;
+      try { const r = await callGas("docTabs", { folderId: w.folderId, id: f.id }); tabCache[f.id] = { tabs: r.tabs || [] }; }
+      catch (e) { tabCache[f.id] = { error: /알 수 없는 요청/.test(e.message) ? "탭만 인쇄하려면 Apps Script를 새 버전으로 배포해 주세요 (지금은 문서 전체가 인쇄됩니다)" : e.message }; }
+      if (picked(w) !== f) return;
+      t = tabCache[f.id];
+    }
+    if (t === "loading") return;
+    if (t.error) { box.innerHTML = `<span class="hint">${esc(t.error)}</span>`; return; }
+    if (t.tabs.length < 2) { box.innerHTML = ""; return; }
+    const on = tabIds(w);
+    const missing = (w.tabNames || []).filter((n) => !t.tabs.some((x) => x.title === n));
+    box.innerHTML = `<div class="hint">인쇄할 탭 (여러 개 고를 수 있음)</div><div class="chips">
+      <button type="button" class="chip ${on.length ? "" : "on"}" data-tab="*">전체</button>
+      ${t.tabs.map((x) => `<button type="button" class="chip ${on.includes(x.id) ? "on" : ""}" data-tab="${esc(x.title)}">${x.level ? "└ " : ""}${esc(x.title)}</button>`).join("")}</div>
+      ${missing.length && !on.length ? `<div class="hint">지난번에 고른 탭(${esc(missing.join(", "))})이 이 원고에 없어 전체를 인쇄합니다</div>` : ""}`;
+  }
+  const sourceOf = (w) => { const f = picked(w), tabs = tabIds(w); return { kind: "workbook", folderId: w.folderId, fileId: f.id, ...(tabs.length ? { tabs } : {}) }; };
+  const tabLabel = (w) => tabIds(w).length ? ` [탭: ${w.tabNames.join(", ")}]` : "";
   async function pdfOf(w) {
     const f = picked(w); if (!f) throw new Error("원고를 먼저 찾아야 합니다.");
     say(w, "PDF로 바꾸는 중… (5~15초)");
-    const r = await callGas("workbookPdf", { folderId: w.folderId, id: f.id });
-    const bin = atob(r.base64), arr = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-    return { url: URL.createObjectURL(new Blob([arr], { type: "application/pdf" })), f };
+    const { bytes } = await fetchPdf(sourceOf(w));
+    return { url: URL.createObjectURL(new Blob([bytes], { type: "application/pdf" })), f };
   }
   async function busy(btn, fn) { btn.disabled = true; try { await fn(); } finally { btn.disabled = false; } }
 
@@ -149,21 +181,30 @@ requireLogin($("gate"), async () => {
     const b = e.target.closest("button"); if (!b) return;
     const el = b.closest(".wb[data-k]"); if (!el) return;
     const w = list.find((x) => x.key === el.dataset.k); if (!w) return;
+    if (b.matches("[data-tab]")) {
+      const name = b.dataset.tab;
+      if (name === "*") w.tabNames = [];
+      else { const has = (w.tabNames || []).includes(name); w.tabNames = has ? w.tabNames.filter((x) => x !== name) : [...(w.tabNames || []), name]; }
+      save().catch(() => {}); showTabs(w, picked(w)); return;
+    }
+    if (b.matches("[data-share]")) {   // 아이폰: 누른 순간에 공유 → 프린트
+      const file = readyFile[w.key]; if (!file) return;
+      sharePrintFile(file).then((how) => { if (how === "shared") b.textContent = "✅ 보냄 · 다시 인쇄"; else if (how === "opened") b.textContent = "PDF가 열리면 공유(□↑) → 프린트"; });
+      return;
+    }
     if (b.matches("[data-print]")) busy(b, async () => {
+      const f = picked(w); if (!f) { say(w, "원고를 먼저 찾아야 합니다.", "err"); return; }
       try {
-        const { url, f } = await pdfOf(w);
-        const old = document.getElementById("wb-frame"); if (old) old.remove();
-        const fr = document.createElement("iframe");
-        fr.id = "wb-frame"; fr.style.cssText = "position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0";
-        let done = false;
-        const fallback = setTimeout(() => { if (done) return; done = true; q(w, "[data-msg]").innerHTML = `인쇄 창이 안 뜨면 → <a href="${url}" target="_blank" rel="noopener"><b>여기를 눌러 PDF 열기</b></a> → 🖨 아이콘`; }, 8000);
-        fr.onload = () => setTimeout(() => {
-          if (done) return; done = true; clearTimeout(fallback);
-          try { fr.contentWindow.focus(); fr.contentWindow.print(); say(w, `✔ 인쇄 창을 열었습니다: ${f.name} — 매수를 정하고 [인쇄]`); }
-          catch (err) { window.open(url, "_blank"); say(w, "새 창의 🖨 아이콘으로 인쇄하세요."); }
-        }, 500);
-        fr.src = url; document.body.appendChild(fr);
-        say(w, "인쇄 창을 여는 중…");
+        if (IS_IOS) {
+          // 아이폰·아이패드: 원본 그대로의 PDF 파일 → [📤 인쇄하기] → 공유 → 프린트 (작아지거나 밀리지 않음)
+          const r = await makePrintFile(sourceOf(w), { fileName: f.name, onStep: (t) => say(w, t) });
+          readyFile[w.key] = r.file;
+          q(w, "[data-msg]").innerHTML = `✔ ${esc(f.name)}${esc(tabLabel(w))} · ${r.total}쪽 준비됨 → <button class="btn primary" type="button" data-share>📤 인쇄하기</button><br><span class="hint">공유 창에서 <b>프린트</b>를 고르고 매수를 정하세요.</span>`;
+          q(w, "[data-msg]").className = "msg";
+        } else {
+          const r = await printSource(sourceOf(w), { oneJob: true, onStep: (t) => say(w, t) });
+          say(w, `✔ 인쇄 창을 열었습니다: ${f.name}${tabLabel(w)} · ${r.pages}쪽 — 매수를 정하고 [인쇄]`);
+        }
         w.last = { id: f.id, name: f.name, at: Date.now() }; save().catch(() => {});
       } catch (err) { say(w, "⚠ " + gasErr(err), "err"); }
     });

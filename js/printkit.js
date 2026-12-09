@@ -7,11 +7,22 @@ import { callGas } from "./backend.js";
  *  { kind: "bulletin", date }            — 확정(검토) 주보 PDF
  *  { kind: "conti", date }               — 콘티 PDF (찬양/콘티 폴더)
  *  { kind: "workbook", folderId, fileId } — 워크북 원고(구글 문서·PDF) */
+const b64 = (s) => { const bin = atob(s), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); return bytes; };
 export async function fetchPdf(source) {
   const r = await callGas("printPdf", source);
-  const bin = atob(r.base64), bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return { bytes, name: r.name || "", url: r.url || "" };
+  if (Array.isArray(r.parts)) {                       // 구글 문서 탭 여러 개 → 하나로 이어 붙임
+    if (source && source.tabs && source.tabs.length && !r.parts.length) throw new Error("고른 탭이 비어 있습니다");
+    if (r.parts.length === 1) return { bytes: b64(r.parts[0]), name: r.name || "", url: r.url || "" };
+    const { PDFDocument } = await loadPdfLib();
+    const out = await PDFDocument.create();
+    for (const p of r.parts) {
+      const src = await PDFDocument.load(b64(p), { ignoreEncryption: true });
+      (await out.copyPages(src, src.getPageIndices())).forEach((pg) => out.addPage(pg));
+    }
+    return { bytes: await out.save(), name: r.name || "", url: r.url || "" };
+  }
+  if (source && source.tabs && source.tabs.length) throw new Error("Apps Script를 새 버전으로 배포해야 탭만 인쇄할 수 있습니다 (지금은 문서 전체가 나옵니다)");
+  return { bytes: b64(r.base64), name: r.name || "", url: r.url || "" };
 }
 
 /** "전체" · "" → 모든 쪽, "1-3, 5" → [1,2,3,5] (없는 쪽은 뺌) */

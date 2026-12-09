@@ -29,7 +29,7 @@ const CONFIG = {
 };
 
 /** 예배 스튜디오가 기대하는 Apps Script 버전 (주간 준비 ⚙ 점검에서 비교) — 코드를 바꿀 때마다 올림 */
-const GAS_VERSION = '2026-12-08a';
+const GAS_VERSION = '2026-12-09a';
 
 /** ⚙ 점검: 이 Apps Script가 할 수 있는 것과 폴더·키 상태 */
 function health_() {
@@ -90,7 +90,7 @@ function doPost(e) {
       createSchoolDoc: createSchoolDoc_, listScores: listScores_, uploadConti: uploadConti_,
       aiGenerate: aiGenerate_, updateWeekly: updateWeekly_, ping: () => ({ ok: true, now: new Date().toISOString(), version: GAS_VERSION }),
       health: health_, shareBgm: shareBgm_, backupWeek: backupWeek_, heidelbergPdf: heidelbergPdf_,
-      listWorkbook: listWorkbook_, workbookPdf: workbookPdf_, printPdf: printPdf_, ytChannel: ytChannel_
+      listWorkbook: listWorkbook_, workbookPdf: workbookPdf_, printPdf: printPdf_, ytChannel: ytChannel_, docTabs: docTabs_
     };
     const h = handlers[req.action];
     if (!h) return json_({ ok: false, error: '알 수 없는 요청: ' + req.action });
@@ -315,11 +315,27 @@ function listWorkbook_({ folderId }) {
   return { ok: true, folder: { id: folderId, name: folder.getName(), url: folder.getUrl() }, files: out.slice(0, 12) };
 }
 /** 원고 하나를 PDF로 (그 폴더 안 파일만) */
-function workbookPdf_({ folderId, id }) {
+function workbookPdf_({ folderId, id, tabs }) {
   if (!id) { const l = listWorkbook_({ folderId: folderId }).files[0]; if (!l) throw new Error('폴더에 원고가 없습니다'); id = l.id; }
   const f = DriveApp.getFileById(id);
   if (!isInside_(f, folderId)) throw new Error('고른 폴더 밖의 파일은 인쇄할 수 없습니다');
   const t = f.getMimeType();
+  // 구글 문서의 탭 일부만: 탭마다 PDF로 받아 돌려줌 (화면에서 하나로 이어 붙임)
+  if (t === 'application/vnd.google-apps.document' && Array.isArray(tabs) && tabs.length) {
+    const token = ScriptApp.getOAuthToken(), parts = [];
+    let total = 0;
+    tabs.slice(0, 20).forEach(function (tabId) {
+      if (!/^[-_.A-Za-z0-9]{1,60}$/.test(tabId)) throw new Error('탭 번호가 올바르지 않습니다');
+      const res = UrlFetchApp.fetch('https://docs.google.com/document/d/' + id + '/export?format=pdf&tab=' + encodeURIComponent(tabId),
+        { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+      if (res.getResponseCode() !== 200) throw new Error('탭을 PDF로 바꾸지 못했습니다 (' + res.getResponseCode() + ')');
+      const b = res.getBlob().getBytes();
+      total += b.length;
+      if (total > CONFIG.MAX_PDF_BYTES) throw new Error('PDF가 너무 큽니다');
+      parts.push(Utilities.base64Encode(b));
+    });
+    return { ok: true, id: id, name: f.getName(), url: f.getUrl(), parts: parts };
+  }
   let blob;
   if (t === 'application/pdf') blob = f.getBlob();
   else if (t === 'application/vnd.google-apps.document') blob = f.getAs('application/pdf');
@@ -329,10 +345,23 @@ function workbookPdf_({ folderId, id }) {
   return { ok: true, id: id, name: f.getName(), url: f.getUrl(), base64: Utilities.base64Encode(bytes) };
 }
 
+/** 구글 문서의 탭 목록 (하위 탭 포함) — 인쇄방에서 "이 탭만 인쇄" */
+function docTabs_({ folderId, id }) {
+  const f = DriveApp.getFileById(id);
+  if (!isInside_(f, folderId)) throw new Error('고른 폴더 밖의 파일입니다');
+  if (f.getMimeType() !== 'application/vnd.google-apps.document') return { ok: true, tabs: [] };
+  const out = [];
+  const walk = function (list, level) {
+    list.forEach(function (tab) { out.push({ id: tab.getId(), title: tab.getTitle(), level: level }); walk(tab.getChildTabs(), level + 1); });
+  };
+  walk(DocumentApp.openById(id).getTabs(), 0);
+  return { ok: true, tabs: out };
+}
+
 /** 인쇄방·인쇄 대기 PC용: 인쇄할 PDF 하나를 돌려줌
  *  kind=bulletin(date) 확정 주보(검토본 → 없으면 게시본) · conti(date) 콘티 · workbook(folderId, fileId) 워크북 */
-function printPdf_({ kind, date, folderId, fileId }) {
-  if (kind === 'workbook') return workbookPdf_({ folderId: folderId, id: fileId });
+function printPdf_({ kind, date, folderId, fileId, tabs }) {
+  if (kind === 'workbook') return workbookPdf_({ folderId: folderId, id: fileId, tabs: tabs });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) throw new Error('날짜가 올바르지 않습니다');
   let file = null;
   if (kind === 'bulletin') {
