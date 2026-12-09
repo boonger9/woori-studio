@@ -22,6 +22,7 @@ export async function fetchPdf(source) {
     return { bytes: await out.save(), name: r.name || "", url: r.url || "" };
   }
   if (source && source.tabs && source.tabs.length) throw new Error("Apps Script를 새 버전으로 배포해야 탭만 인쇄할 수 있습니다 (지금은 문서 전체가 나옵니다)");
+  if (typeof r.base64 !== "string") throw new Error("Apps Script 응답에 PDF가 없습니다. 화면을 새로 고친 뒤 다시 해 주세요.");
   return { bytes: b64(r.base64), name: r.name || "", url: r.url || "" };
 }
 
@@ -134,8 +135,30 @@ export async function printSource(source, { pages = "", copies = 1, oneJob = fal
   return { name, pages: images.length };
 }
 
-/** 원본 PDF를 새 탭에서 보기 (팝업 막힘을 피하려고 창을 먼저 열어 둠) */
-export async function openSource(source) {
+/** 폰: 새 탭 대신 이 화면 위에 쪽 그림으로 보여 줌 (아이폰은 새 탭에 PDF를 넘기면 빈 화면이 되는 일이 있음) */
+export function showViewer(images, title = "") {
+  document.getElementById("pk-viewer")?.remove();
+  const v = document.createElement("div");
+  v.id = "pk-viewer";
+  v.style.cssText = "position:fixed;inset:0;z-index:9999;background:#2b2f36;overflow:auto;-webkit-overflow-scrolling:touch";
+  v.innerHTML = `<div style="position:sticky;top:0;display:flex;align-items:center;gap:10px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));background:#16191e;color:#fff;font:600 16px sans-serif">
+      <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">👀 ${String(title).replace(/[<>&]/g, "")} · ${images.length}쪽</span>
+      <button type="button" data-close style="font:inherit;font-size:16px;padding:8px 16px;border-radius:999px;border:0;background:#fff;color:#111">✕ 닫기</button></div>
+    <div style="display:grid;gap:12px;padding:12px">${images.map((im, i) => `<img src="${im.url}" alt="${i + 1}쪽" style="width:100%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4)">`).join("")}</div>`;
+  v.querySelector("[data-close]").onclick = () => { v.remove(); setTimeout(() => images.forEach((im) => URL.revokeObjectURL(im.url)), 1000); };
+  document.body.appendChild(v);
+}
+
+/** 원본 PDF를 새 탭에서 보기 (팝업 막힘을 피하려고 창을 먼저 열어 둠) — 폰은 이 화면 위에 */
+export async function openSource(source, { onStep = () => {} } = {}) {
+  if (IS_PHONE) {
+    onStep("PDF 받는 중…");
+    const { bytes, name } = await fetchPdf(source);
+    onStep("쪽을 그리는 중…");
+    const { images } = await renderPages(bytes, "", (k, n) => onStep(`쪽을 그리는 중… ${k}/${n}`));
+    showViewer(images, name);
+    return name;
+  }
   const win = window.open("", "_blank");
   try {
     const { bytes, name } = await fetchPdf(source);

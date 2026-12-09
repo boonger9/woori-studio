@@ -3,7 +3,7 @@
 // - 찬송·교독·설교 그림(media/*.webp)은 '저장본 먼저, 뒤에서 새로 받기' → 예배 중 빠르고, 끊겨도 나옴
 // - Firebase 프로그램·글꼴(다른 사이트)도 저장해 둠
 // - 로그인·데이터베이스·Apps Script·유튜브·드라이브 요청은 건드리지 않음
-const VERSION = "woori-sw-27";
+const VERSION = "woori-sw-28";
 const SHELL = [
   "./", "index.html", "presenter.html", "display.html", "live.html", "remote.html", "stage.html", "overlay.html",
   "css/studio.css", "manifest.webmanifest",
@@ -32,7 +32,10 @@ const SKIP = /(firestore\.googleapis|firebasedatabase\.app|firebaseio\.com|ident
 async function networkFirst(req, ms = 4000) {
   const c = await caches.open(VERSION);
   try {
-    const res = await Promise.race([fetch(req), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+    // 브라우저 임시 저장(10분)을 건너뛰고 늘 서버에 확인 → 새 버전 배포 직후 화면(HTML)과 코드(JS)가 서로 다른 버전으로 섞이지 않게
+    let f;
+    try { f = fetch(req, { cache: "no-cache" }); } catch (er) { f = fetch(req); }
+    const res = await Promise.race([f, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
     if (res && res.ok) c.put(req, res.clone()).catch(() => {});
     return res;
   } catch (e) {

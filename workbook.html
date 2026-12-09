@@ -51,7 +51,7 @@ import { watchUpdates } from "./js/update.js";
 watchUpdates();
 import { requireLogin, db, doc, getDoc, setDoc } from "./js/firebase.js";
 import { callGas } from "./js/backend.js";
-import { fetchPdf, printSource, makePrintFile, sharePrintFile, IS_IOS } from "./js/printkit.js";
+import { fetchPdf, printSource, makePrintFile, sharePrintFile, openSource, IS_IOS, IS_PHONE } from "./js/printkit.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -207,6 +207,10 @@ requireLogin($("gate"), async () => {
         }
         w.last = { id: f.id, name: f.name, at: Date.now() }; save().catch(() => {});
       } catch (err) { say(w, "⚠ " + gasErr(err), "err"); }
+    });
+    else if (b.matches("[data-pdf]") && IS_PHONE) busy(b, async () => {   // 폰: 이 화면 위에 쪽 그림으로
+      try { const f = picked(w); if (!f) throw new Error("원고를 먼저 찾아야 합니다."); await openSource(sourceOf(w), { onStep: (t) => say(w, t) }); say(w, `✔ ${f.name}${tabLabel(w)}`); }
+      catch (err) { say(w, "⚠ " + gasErr(err), "err"); }
     });
     else if (b.matches("[data-pdf]")) busy(b, async () => {
       const win = window.open("", "_blank");   // 팝업 막힘 방지: 먼저 창을 열어 둠
