@@ -16,7 +16,11 @@
   .hint { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 0; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   input[type=date], input[type=number], input[type=text], select { font: inherit; font-size: 16px; padding: 8px 10px; border: 1px solid #d5d9e0; border-radius: 10px; background: #fff; }
-  .items { display: grid; gap: 8px; }
+  .items { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+  /* 폰에서 화면이 옆으로 넓어지지 않게: 긴 원고 이름이 든 고르기 칸이 칸 너비를 밀어내던 문제 */
+  .wrap, .box, .it { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+  .it select { width: 100%; max-width: 100%; text-overflow: ellipsis; }
+  .it .name { overflow-wrap: anywhere; }
   .it { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; }
   .it.off { opacity: .55; }
   .it.extra { margin-left: 26px; border-style: dashed; }
