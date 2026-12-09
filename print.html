@@ -67,7 +67,7 @@
 
   <div class="box">
     <h2><span>무엇을 인쇄할까요?</span><label class="hint" style="font-weight:400">주일 <input type="date" id="date"></label></h2>
-    <p class="hint">☑ 고르고 → <b>쪽</b>(비우면 전체, 예: 1-4, 2,5)과 <b>몇 부</b>를 정하세요. 같은 것을 다르게 뽑으려면 <b>＋ 한 줄 더</b> (예: 콘티 전체 1부 + 오후 쪽만 2부). 정한 값은 다음에도 기억합니다.</p>
+    <p class="hint">☑ 고르고 → <b>쪽</b>(비우면 전체, 예: 1-4, 2,5)과 <b>몇 부</b>를 정하세요. 같은 것을 다르게 뽑으려면 <b>＋ 다른 쪽·부수로 더 뽑기</b> (예: 콘티 전체 1부 + 오후 쪽만 2부). 정한 값은 다음에도 기억합니다.</p>
     <div class="items" id="items"><p class="hint">불러오는 중…</p></div>
   </div>
 
@@ -252,7 +252,7 @@ function render() {
     const files = r.kind === "workbook" && Array.isArray(wbFiles[r.wb.key]) ? wbFiles[r.wb.key] : null;
     return `<div class="it ${r.checked ? "" : "off"} ${r.extra ? "extra" : ""}" data-id="${esc(r.id)}">
       <div class="top"><input type="checkbox" data-f="checked" ${r.checked ? "checked" : ""} aria-label="${esc(r.name)} 고르기">
-        <span class="name">${esc(r.name)}${r.extra ? ' <small class="hint">(한 줄 더)</small>' : ""}</span><span class="grow"></span><span class="st ${st.cls}">${esc(st.text)}</span></div>
+        <span class="name">${esc(r.name)}${r.extra ? ' <small class="hint">(다른 쪽·부수)</small>' : ""}</span><span class="grow"></span><span class="st ${st.cls}">${esc(st.text)}</span></div>
       ${st.sub ? `<div class="sub">${esc(st.sub)}</div>` : ""}
       ${files && files.length > 1 && !r.extra ? `<select data-f="fileId" aria-label="원고 고르기">${files.map((f, i) => `<option value="${f.id}" ${(r.fileId || files[0].id) === f.id ? "selected" : ""}>${i === 0 ? "★ 최신 · " : ""}${esc(f.name)} (만든 날 ${md(f.created)})</option>`).join("")}</select>` : ""}
       ${r.kind === "conti" ? contiChips(r) : ""}
@@ -262,7 +262,7 @@ function render() {
         <label>몇 부 <input type="number" class="copies" data-f="copies" min="1" max="300" value="${r.copies}"></label>
         <span class="grow"></span>
         <button class="btn" data-act="view" type="button">👀 보기</button>
-        ${r.extra ? `<button class="btn" data-act="del" type="button">✕</button>` : `<button class="btn" data-act="more" type="button">＋ 한 줄 더</button>`}
+        ${r.extra ? `<button class="btn" data-act="del" type="button">✕</button>` : `<button class="btn" data-act="more" type="button" title="같은 것을 다른 쪽·다른 부수로 한 번 더 (예: 콘티 전체 1부 + 오후 쪽만 2부)">＋ 다른 쪽·부수로 더 뽑기</button>`}
       </div><div data-rowjob>${rowJobHtml(r.id)}</div></div>`;
   }).join("");
   updateBar();
