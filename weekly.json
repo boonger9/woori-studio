@@ -1,41 +1,43 @@
 {
   "note": "주간 준비 화면이 자동으로 고친 파일입니다. 여기 있는 곡만 그림으로 바꿔 웹사이트에 올립니다.",
   "dates": [
-    "2026-12-06"
+    "2026-12-13"
   ],
   "hymns": [
-    382,
     438,
-    35,
-    272,
+    430,
+    36,
     450,
-    227,
     54
   ],
   "responsive": [
-    19
+    21
   ],
   "gospel": [
     {
-      "id": "19bpeHjCylNn0UUkSklqbpgzy-hypbj7N",
-      "title": "나로부터 시작되리"
+      "id": "1AyEcdOvBAWlCTg-WS7igU4iqrVi3JOrS",
+      "title": "갈길을밝히보이시니"
     },
     {
-      "id": "1yDoGdD2rgj4-4p14da-tBhuBmr69qAOR",
-      "title": "나 무엇과도 주님을 바꾸지 않으리 다른 어떤 은혜 구하지 않으리"
+      "id": "11mHE2Fp6vgvsW-6d9JcBMvQbCDdGFnwA",
+      "title": "괴로울때주님의얼굴보라"
     }
   ],
   "art": [
     {
-      "id": "1T1rgpk9pmFawog6MIWV63P8vDVtRrT8i",
-      "title": "Gemini_Generated_Gif_jfnyctjfnyctjfny"
+      "id": "1qi_ChwlutX0FAz8lCmcJaesj1-Ec7gbk",
+      "title": "원고 그림 1"
     },
     {
-      "id": "1rX4Yyp3o7KxrTZOLBXsrAgIAkd45emiZ",
+      "id": "1XuRl70AQfXkVH4KdG0OPSYZFEZojimYO",
       "title": "원고 그림 2"
+    },
+    {
+      "id": "12ACHy2Oovs4quWWTE2lOoFnnYJ8uZ4lR",
+      "title": "원고 그림 3"
     }
   ],
   "bgm": [],
-  "bulletin": "2026-12-06",
-  "bulletinRev": 1796517208723
+  "bulletin": "2026-12-13",
+  "bulletinRev": 1796988199692
 }
