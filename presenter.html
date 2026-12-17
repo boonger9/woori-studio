@@ -22,6 +22,7 @@
     <button class="btn" id="load">불러오기</button>
     <button class="btn" id="make-sample" hidden>샘플 예배 만들기</button>
     <button class="btn" id="make-stress" hidden>120장 시험 만들기</button>
+    <button class="btn" id="add-slide" title="지금 화면 뒤(또는 원하는 자리)에 그림·PPT·찬송·성경·글·영상 끼워 넣기">＋ 화면 넣기</button>
     <span class="grow"></span>
     <span id="theme-slot"></span>
     <span id="viewers-slot"></span>
@@ -115,10 +116,10 @@ import { watchUpdates } from "./js/update.js";
 watchUpdates();
 import { requireLogin } from "./js/firebase.js";
 import { mountStage, preloadSlides, slideLabel } from "./js/render.js";
-import { watchDeck, expandItems, sectionsOf, saveDeck, nextSunday, isPastDeck, sampleDeck, stressDeck,
+import { watchDeck, expandItems, sectionsOf, saveDeck, loadDeck, nextSunday, isPastDeck, isSunday, todayKST, sampleDeck, stressDeck,
          songRange, verseTarget, refrainTarget, pageCaption } from "./js/deck.js";
 import { createLive, clamp, keepAwake } from "./js/live.js";
-import { loadManifest } from "./js/media.js";
+import { loadManifest, pollMissingMedia } from "./js/media.js";
 import { videoControls, fmtTime } from "./js/video.js";
 import { watchStage, startTimer, setGoal, sendMessage, timerView, QUICK_MESSAGES, GOALS } from "./js/stage.js";
 import { mountBgmControls, stopBgmForVideo } from "./js/bgm.js";
@@ -127,8 +128,9 @@ import { mountViewerButton } from "./js/viewers.js";
 import { mountThemePicker } from "./js/theme.js";
 import { parseQuickRef, quickVerseItems, refLabel } from "./js/sermon.js";
 import { callGas } from "./js/backend.js";
+import { openAddDialog, requestMedia } from "./js/itemkit.js";
 
-const manifest = await loadManifest(); // 이번 주 악보 PPT 그림 목록
+let manifest = await loadManifest(); // 이번 주 악보 PPT 그림 목록 (새로 넣은 PPT·찬송이 그림으로 바뀌면 다시 받음)
 
 const $ = (id) => document.getElementById(id);
 function toast(msg, isErr) {
@@ -183,6 +185,9 @@ requireLogin($("gate"), (user) => {
   const bgmCtl = mountBgmControls($("bgm"), { tracks: () => deckBgm, srcOf: (id) => ((manifest.bgm || {})[id] ? "media/" + manifest.bgm[id] : null),  now: () => live.now(), who: "presenter", onError: (m) => toast(m, true) });
 
   $("date").value = new URLSearchParams(location.search).get("deck") || nextSunday();
+  // 오늘이 주일이 아닌데 오늘 예배(수요기도회·성탄절 등)가 만들어져 있으면 오늘 것을 먼저
+  const todayDeck = !new URLSearchParams(location.search).get("deck") && !isSunday(todayKST())
+    ? loadDeck(todayKST()).then((d) => { if (d) $("date").value = todayKST(); }).catch(() => {}) : Promise.resolve();
 
   // 목록 안에서만 스크롤 (scrollIntoView는 폰에서 화면 전체까지 내려 버려서 발표자 화면이 중간부터 보였음)
   function scrollInside(box, el, center) {
@@ -444,6 +449,39 @@ requireLogin($("gate"), (user) => {
     qvBack = null; $("qv-back").hidden = true; qvMsg("");
   };
 
+  // ＋ 화면 넣기: 원하는 두 화면 사이에 그림·PPT·찬송·성경·글·영상 (주간 준비에서 다시 확정해도 그 자리에 남음)
+  async function saveItems(items) {
+    const wait = new Promise((res) => { deckWaiters.push(res); setTimeout(res, 4000); });
+    await saveDeck(deckId, { ...curDeck, items });
+    await wait;
+  }
+  $("add-slide").onclick = () => {
+    if (!deckId) return toast("먼저 예배를 불러와 주세요.", true);
+    const base = curDeck || { date: deckId, title: deckId + " 예배", items: [] };
+    if (!curDeck) curDeck = base;
+    const s = slides[live.state.index || 0];
+    openAddDialog({
+      date: deckId, items: [...(base.items || [])],
+      after: s ? s.itemIndex : (base.items || []).length - 1,
+      title: `＋ 화면 넣기 · ${deckId}`,
+      onAdd: async (newItems, after) => {
+        const old = (curDeck && curDeck.items) || [];
+        await saveItems([...old.slice(0, after + 1), ...newItems, ...old.slice(after + 1)]);
+        try { if (await requestMedia(deckId, newItems, manifest)) toast("악보·그림을 만드는 중입니다 (3~5분). 다 되면 저절로 나옵니다."); }
+        catch (e) { toast("그림 만들기 부탁 실패: " + e.message, true); }
+      },
+      onRemove: async (i) => {
+        const old = (curDeck && curDeck.items) || [];
+        await saveItems(old.filter((_, k) => k !== i));
+      },
+    });
+  };
+  // 새로 넣은 PPT·찬송이 그림으로 바뀌면 (3~5분 뒤) 저절로 다시 그림
+  pollMissingMedia(() => slides, loadManifest, (m) => {
+    manifest = m;
+    if (curDeck) { slides = expandItems(curDeck.items, manifest); stripKey = ""; renderList(); render(); toast("새 악보·그림이 준비되었습니다."); }
+  });
+
   // 키보드·무선 클리커
   const KEYMAP = { ArrowRight: 1, PageDown: 1, " ": 1, Enter: 1, ArrowDown: 1, ArrowLeft: -1, PageUp: -1, Backspace: -1, ArrowUp: -1 };
   document.addEventListener("keydown", (e) => {
@@ -522,13 +560,14 @@ requireLogin($("gate"), (user) => {
 
   keepAwake();
   // 예배 도중 이 화면을 새로 고쳐도 송출 위치가 처음으로 돌아가지 않도록, 현재 송출 상태를 먼저 확인
-  live.ready.then(() => {
+  Promise.all([live.ready, todayDeck]).then(() => {
     const urlDeck = new URLSearchParams(location.search).get("deck");
     if (live.state.deckId && !urlDeck && isPastDeck(live.state.deckId)) {
       // 지난 주일 예배가 송출 상태로 남아 있으면 이번 주일 예배로 바꿔 엶
       const old = live.state.deckId;
-      openDeck(nextSunday(), { takeOver: true });
-      toast(`지난 예배(${old}) 대신 이번 주일(${nextSunday()}) 예배를 열었습니다.`);
+      const nd = $("date").value || nextSunday();
+      openDeck(nd, { takeOver: true });
+      toast(`지난 예배(${old}) 대신 ${nd} 예배를 열었습니다.`);
     } else if (live.state.deckId && !urlDeck) openDeck(live.state.deckId);
     else openDeck($("date").value, { takeOver: !live.state.deckId || isPastDeck(live.state.deckId) });
   });

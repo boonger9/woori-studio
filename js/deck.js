@@ -77,7 +77,7 @@ export function expandItems(items = [], manifest = { hymns: {}, responsive: {} }
       const pages = hymnPages(manifest, it.no, isFirstVerseOnly(it));
       if (!pages.length) {
         slides.push({ ...base, type: "missing", no: it.no, title: it.title || "",
-          message: `${it.no}장 악보 PPT가 아직 준비되지 않았습니다` });
+          message: it.added ? `${it.no}장 악보를 그림으로 만드는 중입니다 (3~5분, 다 되면 저절로 나옵니다)` : `${it.no}장 악보 PPT가 아직 준비되지 않았습니다` });
         return;
       }
       const meta = hymnMeta(manifest, it.no);
@@ -105,7 +105,7 @@ export function expandItems(items = [], manifest = { hymns: {}, responsive: {} }
       const pages = gospelPages(manifest, it.id);
       if (!pages.length) {
         slides.push({ ...base, type: "missing", title: it.title || "",
-          message: `'${it.title || "설교 그림"}'이 아직 준비되지 않았습니다` });
+          message: it.added ? `'${it.title || "그림·PPT"}'을 그림으로 바꾸는 중입니다 (3~5분, 다 되면 저절로 나옵니다)` : `'${it.title || "설교 그림"}'이 아직 준비되지 않았습니다` });
         return;
       }
       pages.forEach((image, p) => slides.push({ ...base, type: "image", id: it.id, title: it.title || "",
@@ -176,8 +176,18 @@ export async function saveDeck(id, deck) {
   cacheSave(id, deck);
 }
 
-/** 지난 주일 예배인가? (오늘 주일이면 오늘 예배는 지난 것이 아님) */
-export const isPastDeck = (id) => /^\d{4}-\d{2}-\d{2}$/.test(String(id || "")) && id < nextSunday();
+/** 오늘 날짜 YYYY-MM-DD (한국 시간) */
+export const todayKST = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+/** 지난 예배인가? (오늘 예배·앞으로 있을 예배는 지난 것이 아님. 수요일·성탄절 같은 다른 날 예배도 그날까지는 그대로) */
+export const isPastDeck = (id) => /^\d{4}-\d{2}-\d{2}$/.test(String(id || "")) && id < todayKST();
+/** 주일인가? */
+export const isSunday = (date) => /^\d{4}-\d{2}-\d{2}$/.test(String(date || "")) && new Date(date + "T00:00:00Z").getUTCDay() === 0;
+/** 다른 날 예배 날짜 표시: 2026년 12월 25일 (금) */
+export function dayLabel(date) {
+  const [y, m, d] = String(date).split("-").map(Number);
+  const w = "일월화수목금토"[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  return `${y}년 ${m}월 ${d}일 (${w})`;
+}
 
 /** 다음(또는 오늘) 주일 날짜 YYYY-MM-DD (한국 시간 기준) */
 export function nextSunday(from = new Date()) {

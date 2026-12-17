@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>예배 순서 만들기 · 예배 스튜디오</title>
+<link rel="icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="css/studio.css">
+<meta name="apple-mobile-web-app-title" content="예배 스튜디오">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<style>
+  .wrap { max-width: 980px; margin: 0 auto; padding: 18px 16px 90px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+  .top { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .box { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 12px; min-width: 0; }
+  .box h2 { margin: 0; font-size: 19px; }
+  .hint { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 0; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .box input[type=text], .box input[type=date], .box select { font: inherit; font-size: 16px; padding: 9px 10px; border: 1px solid #d5d9e0; border-radius: 10px; min-width: 0; max-width: 100%; background: #fff; }
+  .f { display: grid; gap: 4px; font-weight: 700; font-size: 14px; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px; }
+  .day { font-size: 22px; font-weight: 800; }
+  .pill.sv { font-size: 13px; }
+  .starts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 10px; }
+  .starts .btn { padding: 14px 12px; text-align: left; line-height: 1.5; white-space: normal; }
+  .starts .btn small { display: block; font-weight: 400; color: var(--muted); }
+  .ol { display: grid; gap: 0; }
+  .ins { display: flex; justify-content: center; padding: 2px 0; }
+  .ins button { font: inherit; font-size: 13px; color: #1a6fd6; background: transparent; border: 1px dashed transparent; border-radius: 999px; padding: 2px 12px; cursor: pointer; opacity: .55; }
+  .ins button:hover, .ins button:focus { opacity: 1; border-color: #9cc0f0; background: #f2f7ff; }
+  .it { display: grid; grid-template-columns: 34px 112px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+  .it.added { border-color: #9cc0f0; background: #f6faff; }
+  .it .no { font-weight: 800; color: var(--muted); text-align: center; }
+  .it .th { width: 112px; aspect-ratio: 16/9; border-radius: 6px; overflow: hidden; background: #0e1c3a; position: relative; }
+  .it .lb { min-width: 0; overflow-wrap: anywhere; line-height: 1.45; }
+  .it .lb small { display: block; color: var(--muted); font-size: 13px; }
+  .it .lb .wait { color: #b35c00; }
+  .it .acts { display: flex; gap: 4px; }
+  .it .acts .btn { padding: 6px 9px; font-size: 14px; }
+  .it .ed { grid-column: 2 / -1; display: grid; gap: 6px; }
+  .it .ed textarea { font: inherit; font-size: 15px; padding: 8px 10px; border: 1px solid #d5d9e0; border-radius: 10px; width: 100%; box-sizing: border-box; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); padding: 10px 16px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; z-index: 50; }
+  .bar .btn { padding: 11px 16px; }
+  @media (max-width: 560px) {
+    .it { grid-template-columns: 28px minmax(0, 1fr) auto; }
+    .it .th { display: none; }
+    .grid2 { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="gate" id="gate" hidden></div>
+<div class="wrap" id="app" hidden>
+  <div class="top"><a class="btn" href="index.html">← 홈</a><b style="font-size:20px">📅 예배 순서 만들기</b><span class="pill sv" id="saved">　</span></div>
+
+  <div class="box">
+    <div class="row" style="justify-content:space-between">
+      <span class="day" id="day"></span>
+      <label class="row" style="font-size:14px">날짜 <input type="date" id="date"></label>
+    </div>
+    <p class="hint" id="kind-hint"></p>
+  </div>
+
+  <div class="box" id="start-box" hidden>
+    <h2>이 날 예배가 아직 없습니다 — 어떻게 시작할까요?</h2>
+    <div class="starts">
+      <button class="btn" id="st-basic"><b>📋 기본 틀로 시작</b><small>표지 · 묵도기원 · 대표기도 · 말씀 · 축도 · 로고. 사이사이에 찬송·성경·PPT를 넣으세요.</small></button>
+      <button class="btn" id="st-blank"><b>⬜ 빈 순서로 시작</b><small>표지와 교회 로고만. 처음부터 마음대로.</small></button>
+      <div class="btn" style="cursor:default"><b>📑 다른 날 순서 복사</b><small>예) 지난 성탄절·수요기도회 순서를 그대로 가져와 고치기</small>
+        <div class="row" style="margin-top:6px"><input type="date" id="copy-from"><button class="btn primary" id="st-copy" type="button">복사</button></div></div>
+    </div>
+  </div>
+
+  <div class="box" id="info-box" hidden>
+    <div class="grid2">
+      <label class="f">예배 이름 (표지에 나옴)<input type="text" id="title" maxlength="40" placeholder="예) 성탄 감사 예배"></label>
+      <label class="f">화면 색<select id="theme"></select></label>
+    </div>
+  </div>
+
+  <div class="box" id="order-box" hidden>
+    <div class="row" style="justify-content:space-between"><h2>예배 순서 <span class="hint" id="count"></span></h2>
+      <button class="btn primary" id="add-end">＋ 화면 넣기</button></div>
+    <p class="hint" id="order-hint">두 순서 사이의 <b>＋ 여기에 넣기</b>를 누르면 그 자리에 그림·PPT·찬송·성경·글·영상이 들어갑니다. ▲▼로 자리를 바꾸고 ✕로 뺍니다. 고칠 때마다 바로 저장됩니다.</p>
+    <div class="ol" id="ol"></div>
+  </div>
+</div>
+<div class="bar" id="bar" hidden>
+  <a class="btn primary" id="go-pres" href="presenter.html">🖥 발표자 화면에서 열기</a>
+  <a class="btn" id="go-print" href="print.html">🖨 인쇄방</a>
+</div>
+
+<script type="module">
+import { watchUpdates } from "./js/update.js";
+watchUpdates();
+import { requireLogin } from "./js/firebase.js";
+import { watchDeck, saveDeck, loadDeck, expandItems, upcomingSunday, isSunday, dayLabel } from "./js/deck.js";
+import { loadManifest, pollMissingMedia } from "./js/media.js";
+import { mountStage } from "./js/render.js";
+import { SLIDE_THEMES, applySlideTheme } from "./js/themes.js";
+import { openAddDialog, requestMedia, itemLabel, reanchor } from "./js/itemkit.js";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function toast(msg, isErr) {
+  const t = document.createElement("div");
+  t.className = "toast" + (isErr ? " err" : ""); t.textContent = msg; t.setAttribute("role", "status");
+  document.body.appendChild(t); setTimeout(() => t.remove(), isErr ? 6000 : 2800);
+}
+let manifest = await loadManifest();
+
+/** 날짜로 짐작하는 예배 이름 */
+function guessTitle(d) {
+  const md = d.slice(5);
+  if (md === "12-24") return "성탄 전야 예배";
+  if (md === "12-25") return "성탄 감사 예배";
+  if (md === "12-31") return "송구영신 예배";
+  if (md === "01-01") return "신년 감사 예배";
+  const w = new Date(d + "T00:00:00Z").getUTCDay();
+  return w === 3 ? "수요기도회" : w === 5 ? "금요기도회" : w === 0 ? "주일 예배" : "예배";
+}
+
+requireLogin($("gate"), () => {
+  $("app").hidden = false;
+  $("theme").innerHTML = SLIDE_THEMES.map((t) => `<option value="${t.id}">${t.name} — ${t.desc}</option>`).join("");
+  const q = new URLSearchParams(location.search).get("date");
+  $("date").value = /^\d{4}-\d{2}-\d{2}$/.test(q || "") ? q : upcomingSunday();
+  let date = "", deck = null, unwatch = null, saving = false, baseHint = "";
+
+  const sunday = () => isSunday(date);
+  const editable = (it) => !sunday() || it.added;   // 주일: 주간 준비가 만든 순서는 그대로 두고 넣은 화면만 고침
+
+  function open(d) {
+    date = d; deck = null;
+    history.replaceState(null, "", "?date=" + d);
+    $("day").textContent = dayLabel(d);
+    $("go-pres").href = "presenter.html?deck=" + d;
+    $("go-print").href = "print.html?date=" + d;
+    baseHint = sunday()
+      ? `주일 예배는 <a href="prepare.html?date=${d}">주간 준비</a>에서 [확정하기]로 만듭니다. 여기서는 <b>원하는 자리에 화면을 더 넣을 수</b> 있고, 넣은 화면은 다시 확정해도 그 자리에 남습니다.`
+      : `주일이 아닌 날(수요기도회·성탄절·송구영신 등)은 여기서 <b>순서를 마음대로</b> 만듭니다. 만든 순서는 발표자 화면·폰 리모컨·송출 화면에서 이 날짜로 엽니다.`;
+    if (unwatch) unwatch();
+    unwatch = watchDeck(d, (dk, src) => {
+      if (saving && src === "cloud") return;
+      deck = dk; draw();
+    });
+  }
+
+  function draw() {
+    const has = !!deck;
+    $("start-box").hidden = has || sunday();
+    $("info-box").hidden = !has || sunday();
+    $("order-box").hidden = !has;
+    $("bar").hidden = !has;
+    $("kind-hint").innerHTML = baseHint + (sunday() && !has ? ` <b>이 주일은 아직 확정 전입니다.</b> 먼저 <a href="prepare.html?date=${date}">주간 준비</a>에서 확정해 주세요.` : "");
+    if (!has) return;
+    if (document.activeElement !== $("title")) $("title").value = deck.title || "";
+    $("theme").value = deck.theme || "navy";
+    applySlideTheme(deck.theme || "navy");
+    const items = deck.items || [];
+    $("count").textContent = `(${items.length}개)`;
+    const ins = (k) => `<div class="ins"><button type="button" data-ins="${k}">＋ 여기에 넣기</button></div>`;
+    const slides = expandItems(items, manifest);
+    const firstOf = new Map(); slides.forEach((s, j) => { if (!firstOf.has(s.itemIndex)) firstOf.set(s.itemIndex, j); });
+    const pages = (i) => slides.filter((s) => s.itemIndex === i).length;
+    $("ol").innerHTML = ins(-1) + items.map((it, i) => {
+      const ok = editable(it), j = firstOf.get(i), sl = slides[j];
+      const wait = sl && sl.type === "missing";
+      const canEdit = ok && ["title", "cover", "text"].includes(it.type);
+      return `<div class="it ${it.added ? "added" : ""}" data-i="${i}">
+        <span class="no">${i + 1}</span><div class="th" data-th="${j ?? ""}"></div>
+        <div class="lb">${esc(itemLabel(it))}<small>${esc(it.section || "")}${pages(i) > 1 ? ` · ${pages(i)}장` : ""}${it.added && sunday() ? " · ＋넣은 화면" : ""}${wait ? ` · <span class="wait">⏳ ${esc(sl.message)}</span>` : ""}</small></div>
+        <div class="acts">${ok ? `<button class="btn" data-up="${i}" title="위로" ${i === 0 ? "disabled" : ""}>▲</button><button class="btn" data-down="${i}" title="아래로" ${i === items.length - 1 ? "disabled" : ""}>▼</button>${canEdit ? `<button class="btn" data-edit="${i}" title="글 고치기">✏</button>` : ""}<button class="btn" data-del="${i}" title="빼기">✕</button>` : ""}</div>
+      </div>` + ins(i);
+    }).join("");
+    // 작은 미리보기 (보이는 것만)
+    const obs = new IntersectionObserver((ents) => ents.forEach((en) => {
+      if (!en.isIntersecting || en.target.dataset.done) return;
+      en.target.dataset.done = "1"; obs.unobserve(en.target);
+      const sj = slides[+en.target.dataset.th];
+      if (sj) try { mountStage(en.target)(sj); } catch (e) {}
+    }), { rootMargin: "300px" });
+    $("ol").querySelectorAll(".th[data-th]").forEach((el) => { if (el.dataset.th !== "") obs.observe(el); });
+  }
+
+  async function save(items, patch = {}) {
+    saving = true; $("saved").textContent = "저장 중…";
+    deck = { ...(deck || { date, title: guessTitle(date), theme: "navy", bgm: [] }), ...patch, date, items: sunday() ? reanchor(items) : items };
+    draw();
+    try { await saveDeck(date, deck); $("saved").textContent = "✔ 저장됨"; }
+    catch (e) { $("saved").textContent = "⚠ 저장 실패"; toast("저장하지 못했습니다: " + e.message, true); }
+    finally { setTimeout(() => { saving = false; }, 800); }
+  }
+
+  function addAt(after) {
+    openAddDialog({
+      date, items: [...(deck.items || [])], after,
+      title: `＋ 화면 넣기 · ${dayLabel(date)}`,
+      onAdd: async (newItems, at) => {
+        const old = deck.items || [];
+        await save([...old.slice(0, at + 1), ...newItems, ...old.slice(at + 1)]);
+        try { if (await requestMedia(date, newItems, manifest)) toast("악보·그림을 만드는 중입니다 (3~5분). 다 되면 저절로 나옵니다."); }
+        catch (e) { toast("그림 만들기 부탁 실패: " + e.message, true); }
+      },
+      onRemove: async (i) => { await save((deck.items || []).filter((_, k) => k !== i)); },
+    });
+  }
+
+  $("ol").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b || !deck) return;
+    const items = [...(deck.items || [])];
+    if (b.dataset.ins !== undefined) return addAt(+b.dataset.ins);
+    if (b.dataset.del !== undefined) {
+      const i = +b.dataset.del;
+      if (!confirm(`'${itemLabel(items[i])}'을 순서에서 뺄까요?`)) return;
+      items.splice(i, 1); return save(items);
+    }
+    if (b.dataset.up !== undefined || b.dataset.down !== undefined) {
+      const i = +(b.dataset.up ?? b.dataset.down), j = b.dataset.up !== undefined ? i - 1 : i + 1;
+      if (j < 0 || j >= items.length) return;
+      [items[i], items[j]] = [items[j], items[i]]; return save(items);
+    }
+    if (b.dataset.edit !== undefined) {
+      const i = +b.dataset.edit, it = items[i], row = b.closest(".it");
+      if (row.querySelector(".ed")) { row.querySelector(".ed").remove(); return; }
+      row.insertAdjacentHTML("beforeend", `<div class="ed">
+        <input type="text" data-et value="${esc(it.title || "")}" placeholder="제목">
+        ${it.type === "text" ? `<textarea data-eb rows="6">${esc(it.body || "")}</textarea>` : `<input type="text" data-es value="${esc(it.subtitle || "")}" placeholder="작은 글">`}
+        <div class="row"><button class="btn primary" data-esave="${i}">고친 내용 저장</button></div></div>`);
+      return;
+    }
+    if (b.dataset.esave !== undefined) {
+      const i = +b.dataset.esave, row = b.closest(".it");
+      const it = { ...items[i], title: row.querySelector("[data-et]").value.trim() };
+      if (it.type === "text") it.body = row.querySelector("[data-eb]").value; else it.subtitle = row.querySelector("[data-es]").value.trim();
+      items[i] = it; return save(items);
+    }
+  });
+  $("add-end").onclick = () => addAt((deck.items || []).length - 1);
+
+  // 시작하기
+  const cover = () => ({ section: "예배 전", type: "cover", title: guessTitle(date), subtitle: dayLabel(date) });
+  $("st-basic").onclick = () => save([cover(),
+    { section: "묵도기원", type: "title", title: "묵도기원" },
+    { section: "대표기도", type: "title", title: "대표기도", subtitle: "" },
+    { section: "말씀", type: "title", title: "말씀", subtitle: "" },
+    { section: "축도", type: "title", title: "축도", subtitle: "" },
+    { section: "예배 후", type: "logo" }], { title: guessTitle(date), free: true });
+  $("st-blank").onclick = () => save([cover(), { section: "예배 후", type: "logo" }], { title: guessTitle(date), free: true });
+  $("st-copy").onclick = async () => {
+    const from = $("copy-from").value;
+    if (!from) return toast("복사해 올 날짜를 골라 주세요.", true);
+    const src = await loadDeck(from).catch(() => null);
+    if (!src) return toast(`${from} 예배 순서가 없습니다.`, true);
+    const items = (src.items || []).map(({ added, anchor, ...x }) => (x.type === "cover" ? { ...x, subtitle: dayLabel(date) } : x));
+    await save(items, { title: src.title || guessTitle(date), theme: src.theme || "navy", bgm: src.bgm || [], free: true });
+    try { if (await requestMedia(date, items, manifest)) toast("악보·그림을 만드는 중입니다 (3~5분)."); } catch (e) {}
+    toast(`${from} 순서를 복사했습니다.`);
+  };
+
+  // 예배 이름·화면 색
+  let titleT = null;
+  $("title").addEventListener("input", () => {
+    clearTimeout(titleT);
+    titleT = setTimeout(() => {
+      const t = $("title").value.trim();
+      const items = (deck.items || []).map((x, i) => (i === 0 && x.type === "cover" ? { ...x, title: t || x.title } : x));
+      save(items, { title: t });
+    }, 700);
+  });
+  $("theme").onchange = () => save(deck.items || [], { theme: $("theme").value });
+
+  $("date").addEventListener("change", () => { if (/^\d{4}-\d{2}-\d{2}$/.test($("date").value)) open($("date").value); });
+  $("date").addEventListener("click", () => { try { $("date").showPicker(); } catch (e) {} });
+
+  // PPT·찬송이 그림으로 바뀌면 저절로 다시 그림
+  pollMissingMedia(() => deck ? expandItems(deck.items || [], manifest) : [], null, (m) => { manifest = m; draw(); toast("새 악보·그림이 준비되었습니다."); });
+
+  open($("date").value);
+});
+</script>
+</body>
+</html>

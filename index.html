@@ -23,6 +23,11 @@
   .wk-steps { display: flex; gap: 6px; flex-wrap: wrap; }
   .wk-steps a { font-size: 14px; padding: 5px 10px; border-radius: 999px; background: #f1f3f6; color: var(--muted); text-decoration: none; }
   .wk-steps a.ok { background: #e7f6ee; color: var(--ok); }
+  .dpick { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .dpick .chip { font: inherit; font-size: 15px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: #f6f7f9; cursor: pointer; color: inherit; text-decoration: none; }
+  .dpick .chip.on { background: #e8f0fe; border-color: #1a6fd6; color: #1a6fd6; font-weight: 700; }
+  .dpick input[type=date] { font: inherit; font-size: 15px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  .wk-acts { display: flex; gap: 8px; flex-wrap: wrap; }
 </style>
 </head>
 <body>
@@ -38,6 +43,12 @@
   <p style="margin:0 0 22px; color:var(--muted)">주보와 예배 슬라이드를 준비하고, 예배당 화면을 PC나 폰으로 넘깁니다.</p>
 
   <div class="notice" id="kid-alert" hidden style="margin-bottom:16px;background:#fff4e5;border:1px solid #f0c36a;border-radius:12px;padding:14px 16px;line-height:1.7"></div>
+  <div class="dpick" id="dpick" hidden>
+    <b>📅 준비할 날</b>
+    <button class="chip on" id="d-sun" type="button"></button>
+    <span id="d-others"></span>
+    <label class="chip" style="display:inline-flex;gap:6px;align-items:center">다른 날 <input type="date" id="d-pick" aria-label="다른 날 고르기"></label>
+  </div>
   <div class="wk" id="wk" hidden>
     <div class="wk-head"><b id="wk-title">이번 주 준비</b><span class="wk-bar"><i id="wk-fill"></i></span><span id="wk-n"></span></div>
     <div class="wk-steps" id="wk-steps"></div>
@@ -113,15 +124,16 @@
 import { watchUpdates } from "./js/update.js";
 watchUpdates();
 import { auth, login, logout, isAllowed, db, doc, getDoc } from "./js/firebase.js";
-import { nextSunday, upcomingSunday } from "./js/deck.js";
+import { nextSunday, upcomingSunday, isSunday, dayLabel, todayKST } from "./js/deck.js";
+import { collection, query, where, getDocs } from "./js/firebase.js";
 import { isFifthSunday, koreanDate } from "./js/worship.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 
 const who = document.getElementById("who"), btn = document.getElementById("auth-btn");
 
 /** 이번 주 진행 띠: 다가오는 주일 준비가 어디까지 됐는지 */
-async function weekProgress() {
-  const d = upcomingSunday();
+async function weekProgress(d = upcomingSunday()) {
+  if (!isSunday(d)) return otherDay(d);
   let w = {}, m = {};
   try { const s = await getDoc(doc(db, "weeks", d)); w = s.exists() ? s.data() : {}; } catch (e) {}
   try { m = await (await fetch("media/manifest.json", { cache: "no-store" })).json(); } catch (e) {}
@@ -139,8 +151,53 @@ async function weekProgress() {
   document.getElementById("wk-title").textContent = `${koreanDate(d)} 준비`;
   document.getElementById("wk-n").textContent = `${n} / ${steps.length}`;
   document.getElementById("wk-fill").style.width = Math.round(n / steps.length * 100) + "%";
-  document.getElementById("wk-steps").innerHTML = steps.map(([t, ok, href]) => `<a class="${ok ? "ok" : ""}" href="${href}">${ok ? "✅" : "⬜"} ${t}</a>`).join("");
+  document.getElementById("wk-steps").innerHTML = steps.map(([t, ok, href]) => `<a class="${ok ? "ok" : ""}" href="${href}${d !== upcomingSunday() && href === "prepare.html" ? "?date=" + d : ""}">${ok ? "✅" : "⬜"} ${t}</a>`).join("")
+    + `<a href="service.html?date=${d}">＋ 화면 더 넣기</a>`;
   document.getElementById("wk").hidden = false;
+}
+
+/** 주일이 아닌 날(수요기도회·성탄절·송구영신 등): 그날 예배 순서가 있는지 + 바로 가기 */
+async function otherDay(d) {
+  let deck = null;
+  try { const s = await getDoc(doc(db, "decks", d)); deck = s.exists() ? s.data() : null; } catch (e) {}
+  const n = deck ? (deck.items || []).length : 0;
+  document.getElementById("wk-title").textContent = `${dayLabel(d)} ${deck ? (deck.title || "예배") : "예배"} 준비`;
+  document.getElementById("wk-n").textContent = deck ? `순서 ${n}개` : "아직 없음";
+  document.getElementById("wk-fill").style.width = deck ? "100%" : "0%";
+  document.getElementById("wk-steps").innerHTML = `<div class="wk-acts">
+    <a class="btn primary" href="service.html?date=${d}">${deck ? "✏ 순서 고치기·화면 넣기" : "📅 이 날 예배 순서 만들기"}</a>
+    ${deck ? `<a class="btn" href="presenter.html?deck=${d}">🖥 발표자 화면에서 열기</a>` : ""}
+    <a class="btn" href="print.html?date=${d}">🖨 인쇄방</a></div>`;
+  document.getElementById("wk").hidden = false;
+}
+
+/** 날짜 고르기: 기본은 이번 주일, 다른 날짜는 자유롭게 */
+async function datePicker() {
+  const sun = upcomingSunday();
+  const chips = document.getElementById("dpick");
+  const sunBtn = document.getElementById("d-sun");
+  sunBtn.textContent = `${dayLabel(sun).replace(/^\d+년 /, "")} 주일 (기본)`;
+  let cur = sun;
+  const pick = (d) => {
+    cur = d;
+    chips.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c.dataset.d === d));
+    sunBtn.classList.toggle("on", d === sun);
+    document.getElementById("d-pick").value = d === sun ? "" : d;
+    weekProgress(d);
+  };
+  sunBtn.dataset.d = sun; sunBtn.onclick = () => pick(sun);
+  document.getElementById("d-pick").addEventListener("change", (e) => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) pick(e.target.value); });
+  // 다가오는 다른 날 예배 (이미 만든 것)
+  try {
+    const snap = await getDocs(query(collection(db, "decks"), where("date", ">=", todayKST())));
+    const list = snap.docs.map((x) => ({ id: x.id, ...x.data() })).filter((x) => !isSunday(x.id) && /^\d{4}-\d{2}-\d{2}$/.test(x.id)).sort((a, b) => a.id.localeCompare(b.id)).slice(0, 6);
+    document.getElementById("d-others").innerHTML = list.map((x) => `<button class="chip" type="button" data-d="${x.id}">${dayLabel(x.id).replace(/^\d+년 /, "")} ${String(x.title || "").replace(/</g, "&lt;")}</button>`).join(" ");
+    document.getElementById("d-others").onclick = (e) => { const b = e.target.closest("[data-d]"); if (b) pick(b.dataset.d); };
+  } catch (e) { console.warn("다른 날 예배 목록", e); }
+  chips.hidden = false;
+  // 오늘이 주일이 아닌데 오늘 예배가 있으면 그것부터
+  const t = todayKST();
+  if (!isSunday(t) && document.querySelector(`#d-others [data-d="${t}"]`)) pick(t);
 }
 
 
@@ -150,7 +207,7 @@ onAuthStateChanged(auth, (user) => {
   who.className = "pill " + (isAllowed(user) ? "ok" : "warn");
   who.textContent = isAllowed(user) ? user.email : `${user.email} (권한 없음)`;
   btn.textContent = "로그아웃"; btn.onclick = () => logout();
-  if (isAllowed(user)) weekProgress();
+  if (isAllowed(user)) { weekProgress(); datePicker(); }
   // 다섯째 주(원로목사님 설교)가 다가오면 어린이 설교 준비 알림
   if (isAllowed(user)) {
     const d = nextSunday();

@@ -66,7 +66,7 @@
 <script type="module">
 import { watchDeck, expandItems } from "./js/deck.js";
 import { createLive } from "./js/live.js";
-import { loadManifest } from "./js/media.js";
+import { loadManifest, pollMissingMedia } from "./js/media.js";
 import { mountStage } from "./js/render.js";
 
 const $ = (id) => document.getElementById(id);
@@ -117,7 +117,7 @@ if (!inObs) {
   $("sp-hide").onclick = () => { $("setp").hidden = true; };
 }
 
-const manifest = await loadManifest();
+let manifest = await loadManifest();
 const live = createLive({ canWrite: false, who: "overlay" });
 const drawPic = mountStage($("picin"));
 let slides = [], deckId = null, unwatch = null, demo = false, lastKey = "";
@@ -173,6 +173,8 @@ function useDeck(id) {
   deckId = id; if (unwatch) unwatch();
   unwatch = watchDeck(id, (deck) => { slides = deck ? expandItems(deck.items, manifest) : []; lastKey = "-"; render(); });
 }
+// 새로 넣은 PPT·찬송이 그림으로 바뀌면(3~5분 뒤) 저절로 다시 그림
+pollMissingMedia(() => slides, loadManifest, (m) => { manifest = m; const id = deckId; deckId = null; if (unwatch) { unwatch(); unwatch = null; } useDeck(id); });
 live.onState((s) => { if (s.deckId) useDeck(s.deckId); render(); });
 applyOpt();
 </script>

@@ -75,11 +75,11 @@ watchUpdates();
 import { mountStage, slideLabel, preloadSlides } from "./js/render.js";
 import { watchDeck, expandItems } from "./js/deck.js";
 import { createLive, keepAwake } from "./js/live.js";
-import { loadManifest } from "./js/media.js";
+import { loadManifest, pollMissingMedia } from "./js/media.js";
 import { watchStage, timerView } from "./js/stage.js";
 
 const $ = (id) => document.getElementById(id);
-const manifest = await loadManifest();
+let manifest = await loadManifest();
 const live = createLive({ canWrite: false, who: "stage" });
 const drawCur = mountStage($("cur")), drawNext = mountStage($("next"));
 let slides = [], deckId = null, unwatch = null, stage = { timer: null, msg: null }, lastMsgAt = 0;
@@ -96,6 +96,8 @@ function useDeck(id) {
   deckId = id; if (unwatch) unwatch();
   unwatch = watchDeck(id, (deck) => { slides = deck ? expandItems(deck.items, manifest) : []; render(); });
 }
+// 새로 넣은 PPT·찬송이 그림으로 바뀌면(3~5분 뒤) 저절로 다시 그림
+pollMissingMedia(() => slides, loadManifest, (m) => { manifest = m; const id = deckId; deckId = null; if (unwatch) { unwatch(); unwatch = null; } useDeck(id); });
 live.onState((s) => { if (s.deckId) useDeck(s.deckId); render(); });
 live.onConnection((on) => { $("conn").className = "pill sg-conn " + (on ? "ok" : "warn"); $("conn").textContent = on ? "연결됨" : "연결 끊김"; });
 

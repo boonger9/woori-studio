@@ -43,7 +43,7 @@
 import { mountStage, preloadSlides } from "./js/render.js";
 import { watchDeck, expandItems } from "./js/deck.js";
 import { createLive, keepAwake } from "./js/live.js";
-import { loadManifest } from "./js/media.js";
+import { loadManifest, pollMissingMedia } from "./js/media.js";
 import { createVideoPlayer } from "./js/video.js";
 import { createBgmPlayer, watchBgm, driveAudioUrl } from "./js/bgm.js";
 import { announceViewer, watchLiveConfig } from "./js/viewers.js";
@@ -127,6 +127,8 @@ function useDeck(id) {
   unwatch = watchDeck(id, (deck) => { slides = deck ? expandItems(deck.items, manifest) : []; render(); },
     (err) => console.warn("덱 읽기 오류", err));
 }
+// 새로 넣은 PPT·찬송이 그림으로 바뀌면(3~5분 뒤) 저절로 다시 그림
+pollMissingMedia(() => slides, loadManifest, (m) => { manifest = m; const id = deckId; deckId = null; if (unwatch) { unwatch(); unwatch = null; } useDeck(id); });
 
 function pump() {
   const wait = delayNow() * 1000, t = performance.now();

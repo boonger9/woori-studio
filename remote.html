@@ -79,16 +79,16 @@ import { watchUpdates } from "./js/update.js";
 watchUpdates();
 import { requireLogin } from "./js/firebase.js";
 import { mountStage, slideLabel } from "./js/render.js";
-import { watchDeck, expandItems, sectionsOf, songRange, verseTarget, refrainTarget, pageCaption, isPastDeck, nextSunday } from "./js/deck.js";
+import { watchDeck, expandItems, sectionsOf, songRange, verseTarget, refrainTarget, pageCaption, isPastDeck, nextSunday, loadDeck, todayKST } from "./js/deck.js";
 import { createLive, clamp, keepAwake, watchDisplayPresence } from "./js/live.js";
 import { mountViewerButton } from "./js/viewers.js";
 import { mountThemePicker } from "./js/theme.js";
-import { loadManifest } from "./js/media.js";
+import { loadManifest, pollMissingMedia } from "./js/media.js";
 import { videoControls, fmtTime } from "./js/video.js";
 import { watchStage, startTimer, sendMessage, timerView, QUICK_MESSAGES } from "./js/stage.js";
 import { mountBgmControls, stopBgmForVideo } from "./js/bgm.js";
 
-const manifest = await loadManifest(); // 이번 주 악보 PPT 그림 목록
+let manifest = await loadManifest(); // 이번 주 악보 PPT 그림 목록
 
 const $ = (id) => document.getElementById(id);
 const buzz = () => { try { navigator.vibrate && navigator.vibrate(15); } catch (e) {} };
@@ -147,6 +147,8 @@ requireLogin($("gate"), () => {
       render();
     });
   }
+  // 새로 넣은 PPT·찬송이 그림으로 바뀌면(3~5분 뒤) 저절로 다시 그림
+  pollMissingMedia(() => slides, loadManifest, (m) => { manifest = m; const id = deckId; deckId = null; if (unwatch) { unwatch(); unwatch = null; } useDeck(id); });
 
   // 지금 곡(곡이 아니면 다음 곡): 절 버튼 + 장 그림
   let songKey = "";
@@ -251,7 +253,12 @@ requireLogin($("gate"), () => {
   };
   keepAwake();
   // 지난 주일 예배가 송출 상태로 남아 있으면 이번 주일 예배로
-  live.ready.then(() => { if (isPastDeck(live.state.deckId)) go({ deckId: nextSunday(), index: 0, mode: "slide" }); });
+  live.ready.then(async () => {
+    if (!isPastDeck(live.state.deckId)) return;
+    const t = todayKST(); let id = nextSunday();
+    try { if (t !== id && await loadDeck(t)) id = t; } catch (e) {}   // 오늘 다른 날 예배(수요·성탄 등)가 있으면 그것
+    go({ deckId: id, index: 0, mode: "slide" });
+  });
 });
 </script>
 </body>

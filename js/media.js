@@ -47,3 +47,21 @@ export function gospelPages(manifest, id) {
 
 /** 복음송가 장마다 첫 줄 가사 (PPT에 글자로 들어 있을 때만) */
 export const gospelLyrics = (manifest, id) => (manifest.lyrics || {})[id] || [];
+
+/** 덱에 아직 그림이 안 된 악보·그림이 있으면 30초마다 그림 목록을 다시 받아, 새로 생기면 onNew(manifest) */
+export function pollMissingMedia(getSlides, _unused, onNew, everyMs = 30000) {
+  let sig = "";
+  const tick = async () => {
+    const miss = (getSlides() || []).some((s) => s && s.type === "missing");
+    if (!miss || document.hidden) return;
+    try {
+      const m = await loadManifest();
+      const s = JSON.stringify([m.hymns, m.responsive, m.gospel]);
+      if (sig && s !== sig) onNew(m);
+      sig = s;
+    } catch (e) {}
+  };
+  loadManifest().then((m) => { sig = JSON.stringify([m.hymns, m.responsive, m.gospel]); }).catch(() => {});
+  return setInterval(tick, everyMs);
+}
+

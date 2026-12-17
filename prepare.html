@@ -452,7 +452,8 @@ import { loadCatalog, hymnTitle, responsiveTitle, fixNumberByTitle, maskNames, u
 import { findSermonSlides, fillVerseText, passageSlides, passageBook, bookName } from "./js/sermon.js";
 import { matchScores, contiSections, buildContiPdf } from "./js/conti.js";
 import { THEMES, FIXED_DEFAULT, defaultTheme, defaultIssueNo, defaultHeidelberg, buildBulletinData } from "./js/bulletin-data.js";
-import { saveDeck, nextSunday } from "./js/deck.js";
+import { saveDeck, loadDeck, nextSunday, isSunday } from "./js/deck.js";
+import { keepAddedItems } from "./js/itemkit.js";
 import { loadManifest } from "./js/media.js";
 import { mountStage, slideLabel } from "./js/render.js";
 import { expandItems } from "./js/deck.js";
@@ -666,7 +667,7 @@ requireLogin($("gate"), async () => {
   document.querySelectorAll("[data-printroom]").forEach((el) => el.addEventListener("click", () => { el.href = "print.html?date=" + $("date").value; }));
 
   /* ----- 1. 날짜 ----- */
-  $("date").value = nextSunday();
+  { const q = new URLSearchParams(location.search).get("date"); $("date").value = q && isSunday(q) ? q : nextSunday(); }   // 홈에서 다른 주일을 골라 들어온 경우
   let shownDate = "";
   async function onDate() {
     const d = $("date").value; shownDate = d;
@@ -1900,7 +1901,11 @@ requireLogin($("gate"), async () => {
       weekConfirmedAt = Date.now();
       await setDoc(doc(db, "weeks", w.date), { ...w, confirmedAt: weekConfirmedAt });
       dirty = false;
-      const items = buildWorshipItems(w);
+      let items = buildWorshipItems(w), keptAdded = 0;
+      // 발표자 화면·순서 편집에서 '＋ 화면 넣기'로 넣은 화면은 다시 확정해도 그 자리에 남김
+      if (mode !== "bulletin") {
+        try { const oldDeck = await loadDeck(w.date); if (oldDeck) { const r = keepAddedItems(oldDeck.items || [], items); items = r.items; keptAdded = r.kept; } } catch (e) { console.warn("넣은 화면 확인 실패", e); }
+      }
       let weekly;
       try { weekly = await fetch("weekly.json", { cache: "no-cache" }).then((r) => r.json()); } catch (e) { weekly = {}; }
       if (mode === "bulletin") {
@@ -1945,6 +1950,7 @@ requireLogin($("gate"), async () => {
       $("done-note").className = "notice ok";
       $("done-note").textContent = onlySlides ? `예배 화면만 다시 저장했습니다 (${items.length}개 항목, 주보는 그대로). 새 악보가 있으면 그림을 만드는 중입니다 (2~4분).`
         : `확정했습니다. 슬라이드 ${items.length}개 항목을 저장했고, 찬송·찬양 PPT 화면과 주보 PDF를 만들고 있습니다 (보통 4~6분).`;
+      if (keptAdded) $("done-note").textContent += ` 발표자 화면에서 넣은 화면 ${keptAdded}개는 그 자리에 그대로 두었습니다.`;
       // 콘티: 찬양예배·오후 예배 찬양이 있으면 함께 만듦 (실패해도 확정은 그대로)
       if (contiSections(w).length) makeConti().then(async (r) => {
         await setDoc(doc(db, "weeks", w.date), { ...collect(), confirmedAt: Date.now() });
