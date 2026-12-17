@@ -132,8 +132,10 @@ import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/fi
 const who = document.getElementById("who"), btn = document.getElementById("auth-btn");
 
 /** 이번 주 진행 띠: 다가오는 주일 준비가 어디까지 됐는지 */
+let wkReq = 0;   // 날짜를 빨리 바꾸면 늦게 끝난 옛 날짜가 덮어쓰지 않게
 async function weekProgress(d = upcomingSunday()) {
-  if (!isSunday(d)) return otherDay(d);
+  const my = ++wkReq;
+  if (!isSunday(d)) return otherDay(d, my);
   let w = {}, m = {};
   try { const s = await getDoc(doc(db, "weeks", d)); w = s.exists() ? s.data() : {}; } catch (e) {}
   try { m = await (await fetch("media/manifest.json", { cache: "no-store" })).json(); } catch (e) {}
@@ -148,6 +150,7 @@ async function weekProgress(d = upcomingSunday()) {
     ["콘티", !!w.contiDoc, "print.html?date=" + d],
   ];
   const n = steps.filter((x) => x[1]).length;
+  if (my !== wkReq) return;
   document.getElementById("wk-title").textContent = `${koreanDate(d)} 준비`;
   document.getElementById("wk-n").textContent = `${n} / ${steps.length}`;
   document.getElementById("wk-fill").style.width = Math.round(n / steps.length * 100) + "%";
@@ -157,9 +160,10 @@ async function weekProgress(d = upcomingSunday()) {
 }
 
 /** 주일이 아닌 날(수요기도회·성탄절·송구영신 등): 그날 예배 순서가 있는지 + 바로 가기 */
-async function otherDay(d) {
+async function otherDay(d, my) {
   let deck = null;
   try { const s = await getDoc(doc(db, "decks", d)); deck = s.exists() ? s.data() : null; } catch (e) {}
+  if (my !== wkReq) return;
   const n = deck ? (deck.items || []).length : 0;
   document.getElementById("wk-title").textContent = `${dayLabel(d)} ${deck ? (deck.title || "예배") : "예배"} 준비`;
   document.getElementById("wk-n").textContent = deck ? `순서 ${n}개` : "아직 없음";
@@ -195,9 +199,9 @@ async function datePicker() {
     document.getElementById("d-others").onclick = (e) => { const b = e.target.closest("[data-d]"); if (b) pick(b.dataset.d); };
   } catch (e) { console.warn("다른 날 예배 목록", e); }
   chips.hidden = false;
-  // 오늘이 주일이 아닌데 오늘 예배가 있으면 그것부터
+  // 오늘이 주일이 아닌데 오늘 예배가 있으면 그것부터, 아니면 이번 주일
   const t = todayKST();
-  if (!isSunday(t) && document.querySelector(`#d-others [data-d="${t}"]`)) pick(t);
+  pick(!isSunday(t) && document.querySelector(`#d-others [data-d="${t}"]`) ? t : sun);
 }
 
 
@@ -207,7 +211,7 @@ onAuthStateChanged(auth, (user) => {
   who.className = "pill " + (isAllowed(user) ? "ok" : "warn");
   who.textContent = isAllowed(user) ? user.email : `${user.email} (권한 없음)`;
   btn.textContent = "로그아웃"; btn.onclick = () => logout();
-  if (isAllowed(user)) { weekProgress(); datePicker(); }
+  if (isAllowed(user)) datePicker();
   // 다섯째 주(원로목사님 설교)가 다가오면 어린이 설교 준비 알림
   if (isAllowed(user)) {
     const d = nextSunday();
