@@ -496,7 +496,7 @@ requireLogin($("gate"), async () => {
   });
 
   /* ----- 🩺 점검 ----- */
-  const EXPECTED_GAS = "2026-12-09b";   // apps-script/Code.gs의 GAS_VERSION과 같아야 함
+  const EXPECTED_GAS = "2026-12-17a";   // apps-script/Code.gs의 GAS_VERSION과 같아야 함
   const RULES_VERSION = 4;               // database.rules.json의 live/rulesVersion 값
   const GAS_RAW = "https://raw.githubusercontent.com/boonger9/woori-studio/main/apps-script/Code.gs";
   const GAS_EDIT = "https://script.google.com/home/projects/1px1c3DIOpP2Yj8Wjac0wMqL1jusvZsWDW7L2_JDlUZL1MYVpjNfxB1CK/edit";
@@ -521,6 +521,8 @@ requireLogin($("gate"), async () => {
       if (h) {
         if (h.version === EXPECTED_GAS) add("ok", "Apps Script 버전", `최신입니다 (${h.version})`);
         else add("bad", "Apps Script 버전", `배포된 것 ${h.version || "알 수 없음"} · 필요한 것 ${EXPECTED_GAS}`, GAS_FIX);
+        if ("docsApi" in h) add(h.docsApi ? "ok" : "warn", "워크북 인쇄 굵은 글씨 (Google Docs API)", h.docsApi ? "켜져 있습니다 — 폰에서 뽑아도 굵은 글씨·쪽 수가 PC와 같습니다" : "꺼져 있습니다 — 쪽 수는 맞지만 굵은 글씨가 얇게 나올 수 있습니다",
+          h.docsApi ? "" : `${A(GAS_EDIT, "Apps Script 열기")} → 왼쪽 '서비스' 옆 ＋ → 목록에서 <b>Google Docs API</b> → [추가] → 배포 → 배포 관리 → ✏️ → '새 버전' → 배포`);
         add(h.gemini ? "ok" : "bad", "AI 추천 (Gemini 키)", h.gemini ? "키가 들어 있습니다" : "스크립트 속성에 GEMINI_API_KEY가 없습니다", h.gemini ? "" : `${A(GAS_EDIT, "Apps Script")} → ⚙ 프로젝트 설정 → 스크립트 속성에 GEMINI_API_KEY 추가`);
         const badF = Object.entries(h.folders || {}).filter(([, v]) => !v).map(([k]) => k);
         add(badF.length ? "bad" : "ok", "드라이브 폴더", badF.length ? `열 수 없는 폴더: ${badF.join(", ")}` : `원고·설교그림·악보·하이델베르크 폴더 모두 열립니다`, badF.length ? "폴더가 지워졌거나 옮겨졌는지 드라이브에서 확인해 주세요." : "");

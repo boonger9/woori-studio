@@ -101,7 +101,7 @@ watchUpdates();
 import { requireLogin, db, doc, getDoc, setDoc, onSnapshot, collection, getDocs, query, orderBy, limit } from "./js/firebase.js";
 import { upcomingSunday as nextSunday } from "./js/deck.js";
 import { callGas } from "./js/backend.js";
-import { printSource, openSource, sendJob, parsePages, makePrintFile, sharePrintFile, IS_IOS, IS_PHONE } from "./js/printkit.js";
+import { printSource, openSource, sendJob, parsePages, makePrintFile, sharePrintFile, matchTabs, IS_IOS, IS_PHONE } from "./js/printkit.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -227,7 +227,9 @@ async function loadTabs(r, f) {
 function tabIdsOf(r) {
   const f = r.kind === "workbook" && fileOf(r); const t = f && docTabs[f.id];
   if (!t || !t.tabs || !(r.tabNames || []).length) return [];
-  return t.tabs.filter((x) => r.tabNames.includes(x.title)).map((x) => x.id);
+  const m = matchTabs(t.tabs, r.tabNames);
+  if (m.changed && m.ids.length) { r.tabNames = m.titles; savePrefs(); }   // 이번 원고의 탭 이름으로 기억을 바꿔 둠
+  return m.ids;
 }
 function tabChips(r) {
   if (r.kind !== "workbook") return "";

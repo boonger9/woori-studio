@@ -52,7 +52,7 @@ import { watchUpdates } from "./js/update.js";
 watchUpdates();
 import { requireLogin, db, doc, getDoc, setDoc } from "./js/firebase.js";
 import { callGas } from "./js/backend.js";
-import { fetchPdf, printSource, makePrintFile, sharePrintFile, openSource, IS_IOS, IS_PHONE } from "./js/printkit.js";
+import { fetchPdf, printSource, makePrintFile, sharePrintFile, openSource, matchTabs, IS_IOS, IS_PHONE } from "./js/printkit.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -146,7 +146,13 @@ requireLogin($("gate"), async () => {
   }
   // 구글 문서의 탭: 고른 탭만 인쇄 (탭 이름으로 기억 → 다음 주 새 원고에서도 같은 이름의 탭을 고름)
   const tabCache = {};   // fileId → { tabs } | { error } | "loading"
-  const tabIds = (w) => { const f = picked(w), t = f && tabCache[f.id]; return t && t.tabs && (w.tabNames || []).length ? t.tabs.filter((x) => w.tabNames.includes(x.title)).map((x) => x.id) : []; };
+  const tabIds = (w) => {
+    const f = picked(w), t = f && tabCache[f.id];
+    if (!(t && t.tabs && (w.tabNames || []).length)) return [];
+    const m = matchTabs(t.tabs, w.tabNames);
+    if (m.changed && m.ids.length) { w.tabNames = m.titles; save().catch(() => {}); }   // 탭 이름이 조금 바뀐 새 원고: 비슷한 탭으로 고르고 기억도 바꿈
+    return m.ids;
+  };
   async function showTabs(w, f) {
     const box = q(w, "[data-tabs]"); if (!box) return;
     if (!f || f.type !== "application/vnd.google-apps.document") { box.innerHTML = ""; return; }

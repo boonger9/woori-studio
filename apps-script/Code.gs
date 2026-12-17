@@ -3,7 +3,7 @@
  * 목사님 구글 계정으로 실행되어 드라이브를 대신 읽고 씁니다.
  *
  * 설치: script.google.com → 새 프로젝트 → 이 내용 붙여넣기
- *   → 서비스 +: Drive API 추가
+ *   → 서비스 +: Drive API 추가, Google Docs API 추가 (워크북 인쇄 굵은 글씨·쪽 수)
  *   → 프로젝트 설정 → 스크립트 속성 3개:
  *        STUDIO_SECRET  (20자 이상 임의 문자열, 예배 스튜디오 설정과 같은 값)
  *        GEMINI_API_KEY (AI Studio 무료 키, 결제 연결 금지)
@@ -29,12 +29,12 @@ const CONFIG = {
 };
 
 /** 예배 스튜디오가 기대하는 Apps Script 버전 (주간 준비 ⚙ 점검에서 비교) — 코드를 바꿀 때마다 올림 */
-const GAS_VERSION = '2026-12-09b';
+const GAS_VERSION = '2026-12-17a';
 
 /** ⚙ 점검: 이 Apps Script가 할 수 있는 것과 폴더·키 상태 */
 function health_() {
   const props = PropertiesService.getScriptProperties();
-  const out = { ok: true, version: GAS_VERSION, gemini: !!props.getProperty('GEMINI_API_KEY'), folders: {}, bgm: { files: 0, unshared: 0 } };
+  const out = { ok: true, version: GAS_VERSION, gemini: !!props.getProperty('GEMINI_API_KEY'), docsApi: typeof Docs !== 'undefined' && !!Docs.Documents, folders: {}, bgm: { files: 0, unshared: 0 } };
   const check = (name, id) => { try { DriveApp.getFolderById(id).getName(); out.folders[name] = true; } catch (e) { out.folders[name] = false; } };
   check('생명의삶(원고)', CONFIG.MANUSCRIPT_ROOT_ID);
   check('설교그림', CONFIG.SERMON_ART_FOLDER_ID);
@@ -333,13 +333,130 @@ function workbookPdf_({ folderId, id, tabs }) {
 }
 
 const PRINT_FONT_ = 'Noto Sans KR';
+/* 쪽 수를 화면(편집기)과 같게 맞추는 값
+ *  편집기는 글꼴이 Arial(기본)이면 한글도 'Arial 줄 높이'(글자 크기의 1.15배)로 줄을 쌓지만,
+ *  Noto Sans KR은 구글 PDF에서 줄 높이가 글자 크기의 약 1.88배라 그대로 바꾸면 4쪽 → 7쪽이 됨 (2026-12-17 실측).
+ *  그래서 글꼴을 바꾼 문단은 줄 간격을 0.57배로 줄여 편집기와 같은(조금 더 촘촘한) 줄 높이로 맞춤.
+ *  실측: 수요 워크북(막14:32–72) 편집기 4쪽 → 그대로 7쪽 · 0.6배 4쪽+한 줄 · 0.57배 4쪽 (굵은 글씨 포함) */
+const PRINT_LINE_SCALE_ = 0.57;
+/** 이미 한글이 들어 있는 글꼴 (이런 글꼴로 쓴 글은 편집기와 PDF가 같으므로 손대지 않음) */
+const KOREAN_FONT_RE_ = /KR\b|Nanum|Gothic A1|Gowun|Hahmlet|Do Hyeon|Jua|Black Han Sans|Sunflower|Song Myung|Gaegu|Gamja|Hi Melody|Cute Font|Dokdo|Kirang|Poor Story|Single Day|Stylish|Yeon Sung|Gugi|Dongle|Orbit|Diphylleia|Bagel Fat|Moirai|Gasoek|Grandiflora|Hanna|Malgun|Gulim|Batang|Dotum|Gungsuh/i;
+
 function flatTabs_(doc) {
   const out = [];
   const walk = function (list) { list.forEach(function (tab) { out.push(tab); walk(tab.getChildTabs()); }); };
   walk(doc.getTabs());
   return out;
 }
-/** 인쇄용 PDF: 사본 → (고른 탭만) 글꼴 바꾸기·끝의 빈 줄 지우기 → PDF → 사본은 휴지통 (원본은 그대로) */
+
+/**
+ * Docs API 문서(JSON)에서 고른 탭들의 '인쇄용 글꼴 바꾸기' 요청 목록을 만듦 (순수 함수 — 시험하기 쉽게)
+ *  - 글꼴이 비었거나(Arial 기본) 한글 없는 글꼴인 글 → Noto Sans KR, 굵은 글씨는 굵기 700으로 (굵기를 안 주면 PDF에서 굵은 글씨가 사라짐)
+ *  - 그렇게 바꾼 문단은 줄 간격 × 0.6 (편집기와 같은 쪽 수)
+ *  - 이미 한글 글꼴로 쓴 글·문단은 그대로
+ */
+function printFontRequests_(docJson, tabIds) {
+  const reqs = [];
+  const all = [];
+  const walkTabs = function (list) { (list || []).forEach(function (t) { all.push(t); walkTabs(t.childTabs); }); };
+  walkTabs(docJson.tabs);
+  all.forEach(function (tab) {
+    const tabId = tab.tabProperties.tabId;
+    if (tabIds && tabIds.indexOf(tabId) < 0) return;
+    const dt = tab.documentTab; if (!dt) return;
+    const named = {};
+    ((dt.namedStyles || {}).styles || []).forEach(function (st) { named[st.namedStyleType] = st; });
+    const normalTs = (named.NORMAL_TEXT || {}).textStyle || {};
+    const segs = [{ id: '', content: (dt.body || {}).content || [] }];
+    Object.keys(dt.headers || {}).forEach(function (k) { segs.push({ id: k, content: dt.headers[k].content || [] }); });
+    Object.keys(dt.footers || {}).forEach(function (k) { segs.push({ id: k, content: dt.footers[k].content || [] }); });
+    segs.forEach(function (seg) {
+      const last = seg.content.length ? seg.content[seg.content.length - 1].endIndex || 0 : 0;
+      // 구간 끝의 마지막 줄바꿈은 건드릴 수 없으므로 빼고, 빈 구간은 버림
+      const range = function (a, b) { b = Math.min(b, last - 1); if (!(b > a)) return null; const r = { startIndex: a, endIndex: b, tabId: tabId }; if (seg.id) r.segmentId = seg.id; return r; };
+      let run = null;   // 이어진 같은 굵기 구간은 한 요청으로
+      const flush = function () {
+        const rg = run && range(run.a, run.b);
+        if (rg) reqs.push({ updateTextStyle: { range: rg, textStyle: { weightedFontFamily: { fontFamily: PRINT_FONT_, weight: run.w } }, fields: 'weightedFontFamily' } });
+        run = null;
+      };
+      let lsRun = null;
+      const flushLs = function () {
+        const rg = lsRun && range(lsRun.a, lsRun.b);
+        if (rg) reqs.push({ updateParagraphStyle: { range: rg, paragraphStyle: { lineSpacing: lsRun.v }, fields: 'lineSpacing' } });
+        lsRun = null;
+      };
+      const walk = function (content) {
+        (content || []).forEach(function (el) {
+          if (el.table) { flush(); flushLs(); (el.table.tableRows || []).forEach(function (r) { (r.tableCells || []).forEach(function (c) { walk(c.content); flush(); flushLs(); }); }); return; }
+          if (el.tableOfContents) { flush(); flushLs(); walk(el.tableOfContents.content); flush(); flushLs(); return; }
+          if (!el.paragraph) { flush(); flushLs(); return; }
+          const p = el.paragraph, ps = p.paragraphStyle || {};
+          const nst = named[ps.namedStyleType || 'NORMAL_TEXT'] || {};
+          const baseTs = Object.assign({}, normalTs, nst.textStyle || {});
+          let changed = 0, korean = 0;
+          (p.elements || []).forEach(function (e) {
+            const tr = e.textRun;
+            if (!tr) { flush(); return; }
+            const ts = tr.textStyle || {};
+            const fam = ((ts.weightedFontFamily || baseTs.weightedFontFamily || {}).fontFamily) || 'Arial';
+            if (KOREAN_FONT_RE_.test(fam)) { korean++; flush(); return; }
+            const bold = ts.bold !== undefined ? ts.bold : !!baseTs.bold;
+            const w0 = (ts.weightedFontFamily || {}).weight || 400;
+            const w = bold ? Math.max(700, w0) : w0;
+            changed++;
+            const ea = e.startIndex || 0, eb = e.endIndex || 0;
+            if (run && run.w === w && run.b === ea) run.b = eb;
+            else { flush(); run = { a: ea, b: eb, w: w }; }
+          });
+          if (changed && !korean) {
+            const ls = ps.lineSpacing || (nst.paragraphStyle || {}).lineSpacing || ((named.NORMAL_TEXT || {}).paragraphStyle || {}).lineSpacing || 100;
+            const v = Math.max(50, Math.round(ls * PRINT_LINE_SCALE_));
+            const pa = el.startIndex || 0, pb = el.endIndex || 0;
+            if (lsRun && lsRun.v === v && lsRun.b === pa) lsRun.b = pb;
+            else { flushLs(); lsRun = { a: pa, b: pb, v: v }; }
+          } else flushLs();
+        });
+      };
+      walk(seg.content);
+      flush(); flushLs();
+    });
+  });
+  return reqs;
+}
+
+/** 사본에 인쇄용 글꼴 적용. Docs API 서비스가 있으면 정확하게(굵은 글씨 유지), 없으면 DocumentApp으로 비슷하게 */
+function applyPrintFont_(copyId, ctabs, pickIdx) {
+  if (typeof Docs !== 'undefined' && Docs.Documents) {
+    const json = Docs.Documents.get(copyId, { includeTabsContent: true });
+    const reqs = printFontRequests_(json, pickIdx.map(function (i) { return ctabs[i].getId(); }));
+    for (let k = 0; k < reqs.length; k += 400) Docs.Documents.batchUpdate({ requests: reqs.slice(k, k + 400) }, copyId);
+    return 'docs';
+  }
+  // Docs API 서비스가 없을 때: 문단마다 글꼴·줄 간격 (굵은 글씨는 얇게 나올 수 있음)
+  const cdoc = DocumentApp.openById(copyId);
+  const tabsNow = flatTabs_(cdoc);
+  pickIdx.forEach(function (i) {
+    const dt = tabsNow[i] && tabsNow[i].asDocumentTab(); if (!dt) return;
+    [dt.getBody(), dt.getHeader(), dt.getFooter()].forEach(function (part) {
+      if (!part) return;
+      part.getParagraphs().forEach(function (p) {
+        const tx = p.editAsText(), str = tx.getText();
+        if (!str.length) return;
+        const idx = tx.getTextAttributeIndices();
+        const kor = idx.some(function (k) { return KOREAN_FONT_RE_.test(tx.getFontFamily(k) || ''); });
+        if (kor) return;
+        tx.setFontFamily(PRINT_FONT_);
+        const ls = p.getLineSpacing() || 1.15;
+        p.setLineSpacing(Math.max(0.5, ls * PRINT_LINE_SCALE_));
+      });
+    });
+  });
+  cdoc.saveAndClose();
+  return 'documentapp';
+}
+
+/** 인쇄용 PDF: 사본 → (고른 탭만) 끝의 빈 줄 지우기·글꼴 바꾸기 → PDF → 사본은 휴지통 (원본은 그대로) */
 function docPrintPdf_(f, tabs) {
   tabs.forEach(function (tabId) { if (!/^[-_.A-Za-z0-9]{1,60}$/.test(tabId)) throw new Error('탭 번호가 올바르지 않습니다'); });
   const id = f.getId();
@@ -361,13 +478,9 @@ function docPrintPdf_(f, tabs) {
         if (body.getChild(k + 1).getType() !== DocumentApp.ElementType.PARAGRAPH || body.getChild(k + 1).asParagraph().getText().trim() !== '') break;
         body.removeChild(el);
       }
-      [body, dt.getHeader(), dt.getFooter()].forEach(function (part) {
-        if (!part) return;
-        const tx = part.editAsText();
-        if (tx.getText().length) tx.setFontFamily(PRINT_FONT_);
-      });
     });
     cdoc.saveAndClose();
+    const how = applyPrintFont_(copy.getId(), ctabs, pickIdx);
     const token = ScriptApp.getOAuthToken(), parts = [];
     let total = 0;
     if (tabs.length) {
@@ -380,11 +493,11 @@ function docPrintPdf_(f, tabs) {
         if (total > CONFIG.MAX_PDF_BYTES) throw new Error('PDF가 너무 큽니다');
         parts.push(Utilities.base64Encode(b));
       });
-      return { ok: true, id: id, name: f.getName(), url: f.getUrl(), parts: parts, font: PRINT_FONT_ };
+      return { ok: true, id: id, name: f.getName(), url: f.getUrl(), parts: parts, font: PRINT_FONT_, how: how };
     }
     const bytes = DriveApp.getFileById(copy.getId()).getAs('application/pdf').getBytes();
     if (bytes.length > CONFIG.MAX_PDF_BYTES) throw new Error('PDF가 너무 큽니다');
-    return { ok: true, id: id, name: f.getName(), url: f.getUrl(), base64: Utilities.base64Encode(bytes), font: PRINT_FONT_ };
+    return { ok: true, id: id, name: f.getName(), url: f.getUrl(), base64: Utilities.base64Encode(bytes), font: PRINT_FONT_, how: how };
   } finally {
     try { copy.setTrashed(true); } catch (e) {}
   }

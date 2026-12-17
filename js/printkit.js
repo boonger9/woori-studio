@@ -235,3 +235,27 @@ export async function sendJob(stationId, job) {
   await setDoc(doc(db, "printKick", stationId), { at: Date.now(), id });   // 대기 PC를 바로 깨움
   return j;
 }
+
+/**
+ * 지난번에 고른 탭 이름(names)으로 이번 원고의 탭을 찾음.
+ * 원고마다 탭 이름이 조금씩 바뀌어도("워크북" → "4. 학습자 워크북") 같은 탭을 고르도록
+ * 같은 이름 → 앞 번호를 뺀 이름이 같음 → 한쪽 이름이 다른 쪽에 들어 있음 순서로 찾음.
+ * 반환: { ids, titles, changed } (changed: 이름이 달라서 비슷한 탭으로 고름)
+ */
+export function matchTabs(tabs, names) {
+  const norm = (s) => String(s || "").replace(/^[\s\d.)\-·└]+/, "").replace(/\s+/g, "").toLowerCase();
+  const ids = [], titles = [];
+  let changed = false;
+  for (const n of names || []) {
+    let t = tabs.find((x) => x.title === n);
+    if (!t) {
+      const k = norm(n);
+      t = k && (tabs.find((x) => norm(x.title) === k)
+        || (k.length >= 2 && tabs.find((x) => norm(x.title).includes(k)))
+        || tabs.find((x) => norm(x.title).length >= 2 && k.includes(norm(x.title))));
+      if (t) changed = true;
+    }
+    if (t && !ids.includes(t.id)) { ids.push(t.id); titles.push(t.title); }
+  }
+  return { ids, titles, changed };
+}
