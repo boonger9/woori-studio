@@ -29,7 +29,7 @@ const CONFIG = {
 };
 
 /** 예배 스튜디오가 기대하는 Apps Script 버전 (주간 준비 ⚙ 점검에서 비교) — 코드를 바꿀 때마다 올림 */
-const GAS_VERSION = '2026-12-17a';
+const GAS_VERSION = '2026-12-17b';
 
 /** ⚙ 점검: 이 Apps Script가 할 수 있는 것과 폴더·키 상태 */
 function health_() {
@@ -88,7 +88,7 @@ function doPost(e) {
       listGospel: listGospel_, getGospelFile: getGospelFile_, getMediaFile: getGospelFile_,
       listSermonArt: listSermonArt_, uploadSermonArt: uploadSermonArt_, listBgm: listBgm_, listHeidelberg: listHeidelberg_, saveBulletinData: saveBulletinData_, getBulletinData: getBulletinData_,
       createSchoolDoc: createSchoolDoc_, listScores: listScores_, uploadConti: uploadConti_,
-      aiGenerate: aiGenerate_, updateWeekly: updateWeekly_, ping: () => ({ ok: true, now: new Date().toISOString(), version: GAS_VERSION }),
+      aiGenerate: aiGenerate_, updateWeekly: updateWeekly_, addWeekly: addWeekly_, ping: () => ({ ok: true, now: new Date().toISOString(), version: GAS_VERSION }),
       health: health_, shareBgm: shareBgm_, backupWeek: backupWeek_, heidelbergPdf: heidelbergPdf_,
       listWorkbook: listWorkbook_, workbookPdf: workbookPdf_, printPdf: printPdf_, ytChannel: ytChannel_, docTabs: docTabs_
     };
@@ -190,6 +190,36 @@ function updateWeekly_({ weekly }) {
   const code = res.getResponseCode();
   if (code !== 200 && code !== 201) throw new Error('GitHub 저장 실패 ' + code + ': ' + res.getContentText().slice(0, 200));
   return { ok: true, weekly: clean };
+}
+
+/**
+ * 지금 GitHub의 weekly.json에 악보·그림을 '더하기'만 함 (주보 번호·다른 날짜 목록은 그대로)
+ *  발표자 화면·다른 날 예배에서 PPT·찬송을 넣을 때 사용. 웹사이트의 weekly.json은 배포가 끝나야 바뀌므로
+ *  화면에서 읽어 합치면 몇 분 사이에 두 번 넣을 때 앞의 것이 빠질 수 있어 서버에서 바로 합침.
+ *  add: { date, hymns:[], responsive:[], gospel:[{id,title}], art:[{id,title}] }
+ */
+function addWeekly_({ add }) {
+  const token = PropertiesService.getScriptProperties().getProperty('GITHUB_TOKEN');
+  if (!token) throw new Error('스크립트 속성에 GITHUB_TOKEN이 없습니다');
+  const api = 'https://api.github.com/repos/boonger9/woori-studio/contents/weekly.json';
+  const headers = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' };
+  const cur = UrlFetchApp.fetch(api, { headers: headers, muteHttpExceptions: true });
+  let w = {};
+  if (cur.getResponseCode() === 200) {
+    try { w = JSON.parse(Utilities.newBlob(Utilities.base64Decode(JSON.parse(cur.getContentText()).content.replace(/\n/g, ''))).getDataAsString()); } catch (e) { w = {}; }
+  }
+  const a = add || {};
+  const uniqBy = function (list) { return list.filter(function (g, i) { return g && list.findIndex(function (x) { return x && x.id === g.id; }) === i; }); };
+  const today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+  const merged = Object.assign({}, w, {
+    dates: Array.from(new Set((w.dates || []).filter(function (d) { return d >= today; }).concat(/^\d{4}-\d{2}-\d{2}$/.test(a.date || '') ? [a.date] : []))).sort(),
+    hymns: Array.from(new Set((w.hymns || []).concat(a.hymns || []))),
+    responsive: Array.from(new Set((w.responsive || []).concat(a.responsive || []))),
+    gospel: uniqBy((w.gospel || []).concat(a.gospel || [])),
+    art: uniqBy((w.art || []).concat(a.art || [])),
+    bgm: w.bgm || []
+  });
+  return updateWeekly_({ weekly: merged });
 }
 
 /* ---------- 복음송가 (찬양/악보ppt 폴더) ---------- */
