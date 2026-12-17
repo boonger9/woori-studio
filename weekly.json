@@ -1,47 +1,48 @@
 {
   "note": "주간 준비 화면이 자동으로 고친 파일입니다. 여기 있는 곡만 그림으로 바꿔 웹사이트에 올립니다.",
   "dates": [
-    "2026-12-17"
+    "2026-12-20"
   ],
   "hymns": [
-    438,
-    430,
-    36,
-    450,
+    91,
+    88,
+    37,
+    524,
+    341,
     54
   ],
   "responsive": [
-    21
+    115
   ],
   "gospel": [
     {
-      "id": "1AyEcdOvBAWlCTg-WS7igU4iqrVi3JOrS",
-      "title": "갈길을밝히보이시니"
+      "id": "1RMXSszPFbgOOOY-OACMRxr5q8RV7JYi7",
+      "title": "나의 가장 낮은 마음 주님께서 기뻐하시고 (낮은 자의 하나님)"
     },
     {
-      "id": "11mHE2Fp6vgvsW-6d9JcBMvQbCDdGFnwA",
-      "title": "괴로울때주님의얼굴보라"
+      "id": "1ksVXJ-gOIOwOj6Uj_-CIUfU9kEN0pEYn",
+      "title": "나의힘이되신여호와여"
     }
   ],
   "art": [
     {
-      "id": "1qi_ChwlutX0FAz8lCmcJaesj1-Ec7gbk",
+      "id": "1VnxgxpDrW_m446wbnYvIYRSQNf3t0SUo",
       "title": "원고 그림 1"
     },
     {
-      "id": "1XuRl70AQfXkVH4KdG0OPSYZFEZojimYO",
+      "id": "1KaCkfQpSFIXet1NSp4eHkPIHnpdU7_iq",
       "title": "원고 그림 2"
     },
     {
-      "id": "12ACHy2Oovs4quWWTE2lOoFnnYJ8uZ4lR",
+      "id": "1euHUCnghgSaDVn1gocLCODIuYSBREocA",
       "title": "원고 그림 3"
     },
     {
-      "id": "1q7LcK6wpxCVMr_wZ6RsVzN3wKFYUHoI4nS2qY33zWoY",
-      "title": "대구우리교회_AI_사례발표_PPT"
+      "id": "16zmk5UqX28CTy7blK8JlBglpu2euHefB",
+      "title": "원고 그림 4"
     }
   ],
   "bgm": [],
-  "bulletin": "2026-12-13",
-  "bulletinRev": 1797036641833
+  "bulletin": "2026-12-20",
+  "bulletinRev": 1797547008341
 }
