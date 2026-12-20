@@ -178,7 +178,7 @@ function buildSundayItems(w) {
   items.push(...videoAt(w, "before-notice", "교회 소식"));
   items.push({ section: "교회 소식", type: "title", title: "교회 소식" });
   items.push(...videoAt(w, "after-notice", "교회 소식"));
-  items.push(H("폐회 찬송", CLOSING_HYMN.no));
+  items.push(H("폐회 찬송", (w.closing && w.closing.no) || CLOSING_HYMN.no));   // 특별예배는 폐회 찬송을 고를 수 있음
   items.push({ section: "축도", type: "title", title: "축도", subtitle: w.preacher || "" });
   items.push(...videoAt(w, "end", "예배 후"));
   items.push({ section: "예배 후", type: "logo" });
