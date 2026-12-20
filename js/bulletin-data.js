@@ -90,7 +90,7 @@ export function buildBulletinData(w, fixed) {
     R(false, "봉헌", hy(w.offertory));
     if (w.isCommunion) R(false, "성찬", `${COMMUNION_HYMN.no}장`, "1절만");
     R(false, "교회소식", "사회자");
-    R(true, "폐회찬송", `${(w.closing && w.closing.no) || CLOSING_HYMN.no}장`);
+    R(true, "폐회찬송", `${(w.closing && w.closing.no) || CLOSING_HYMN.no}장`, w.closing && +w.closing.upTo === 1 ? "1절만" : w.closing && +w.closing.upTo > 1 ? `1~${w.closing.upTo}절` : "");
     R(true, "축도", w.preacher);
   }
   if (w.special) {   // 특별예배: 호수·오후 예배 없음, 표지만 바뀜 (교회 소식·말씀 메모는 주일 주보와 같음)

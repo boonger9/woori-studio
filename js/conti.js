@@ -75,7 +75,7 @@ export function contiSections(w) {
     day.push(hy("기도송", { no: PRAYER_SONG }, [p, 0]));
     day.push(hy("설교 후(봉헌)", w.offertory, [p + 1, 1]));
     if (w.isCommunion) day.push(hy("성찬", { no: COMMUNION_HYMN.no }, [p + 2, 0]));
-    day.push(hy("폐회송", { no: (w.closing && w.closing.no) || CLOSING_HYMN.no }, [p, 0]));
+    day.push(hy(w.closing && +w.closing.upTo === 1 ? "폐회송(1절)" : w.closing && +w.closing.upTo > 1 ? `폐회송(1~${w.closing.upTo}절)` : "폐회송", { no: (w.closing && w.closing.no) || CLOSING_HYMN.no }, [p, 0]));
   }
   const dayItems = day.filter(Boolean);
   if (dayItems.length) out.push({ section: w.isPraise ? "온 세대 찬양예배" : "주일 낮 예배", items: dayItems });

@@ -74,7 +74,7 @@ export function expandItems(items = [], manifest = { hymns: {}, responsive: {} }
       return;
     }
     if (it.type === "hymn") {
-      const pages = hymnPages(manifest, it.no, isFirstVerseOnly(it));
+      const pages = hymnPages(manifest, it.no, isFirstVerseOnly(it), it.upTo || 0);
       if (!pages.length) {
         slides.push({ ...base, type: "missing", no: it.no, title: it.title || "",
           message: it.added ? `${it.no}장 악보를 그림으로 만드는 중입니다 (3~5분, 다 되면 저절로 나옵니다)` : `${it.no}장 악보 PPT가 아직 준비되지 않았습니다` });

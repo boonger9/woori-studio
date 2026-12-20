@@ -25,12 +25,16 @@ export function hymnMeta(manifest, no) {
   return Array.isArray(m) ? m.map((x) => ({ verse: parseInt(x, 10) || 1, refrain: /R/.test(x) })) : null;
 }
 
-/** 찬송 번호 → 그림 주소 목록. firstVerseOnly면 1절 전체(후렴 포함), 절 정보가 없으면 앞 2장 */
-export function hymnPages(manifest, no, firstVerseOnly = false) {
+/** 찬송 번호 → 그림 주소 목록. firstVerseOnly(또는 upTo=1)면 1절 전체(후렴 포함), 절 정보가 없으면 앞 2장
+ *  upTo=k: 1~k절까지 (악보에 절 표시가 없으면 전체) */
+export function hymnPages(manifest, no, firstVerseOnly = false, upTo = 0) {
   const n = manifest.hymns[String(parseInt(no, 10))] || 0;
   const meta = hymnMeta(manifest, no);
-  const v1 = meta && meta.length === n ? meta.filter((m) => m.verse === 1).length : 0;
-  const count = firstVerseOnly ? (v1 || Math.min(2, n)) : n;
+  const okMeta = meta && meta.length === n;
+  const k = firstVerseOnly ? 1 : (parseInt(upTo, 10) || 0);
+  let count = n;
+  if (k === 1) count = (okMeta ? meta.filter((m) => m.verse === 1).length : 0) || Math.min(2, n);
+  else if (k > 1 && okMeta) { const c = meta.filter((m) => m.verse <= k).length; if (c) count = c; }
   return Array.from({ length: count }, (_, i) => `media/h${pad3(no)}-${i + 1}.webp`);
 }
 

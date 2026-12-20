@@ -145,6 +145,9 @@ export const VIDEO_SPOTS = [
 const videoAt = (w, at, section) => (w.videos || []).filter((v) => v && v.yt && v.at === at)
   .map((v) => ({ section, type: "video", title: v.title || "영상", yt: v.yt, start: v.start || 0, ...(v.dur ? { dur: v.dur } : {}) }));
 
+/** 부를 절: upTo 1 = 1절만, 2~ = 1~k절, 0 = 전체 */
+export const verseNote = (o) => { const k = o && parseInt(o.upTo, 10); return k === 1 ? "1절만" : k > 1 ? `1~${k}절` : ""; };
+const verseExtra = (o) => { const k = o && parseInt(o.upTo, 10); return k === 1 ? { note: "1절만", firstVerseOnly: true } : k > 1 ? { note: `1~${k}절`, upTo: k } : {}; };
 const H = (section, no, extra = {}) => ({ section, type: "hymn", no: Number(no), title: hymnTitle(no), ...extra });
 /** 복음송가 한 곡: 악보 PPT(드라이브) 또는 가사로 만든 곡(lyrics) */
 export const G = (section, g, fallback = "") => g.lyrics
@@ -178,7 +181,7 @@ function buildSundayItems(w) {
   items.push(...videoAt(w, "before-notice", "교회 소식"));
   items.push({ section: "교회 소식", type: "title", title: "교회 소식" });
   items.push(...videoAt(w, "after-notice", "교회 소식"));
-  items.push(H("폐회 찬송", (w.closing && w.closing.no) || CLOSING_HYMN.no));   // 특별예배는 폐회 찬송을 고를 수 있음
+  items.push(H("폐회 찬송", (w.closing && w.closing.no) || CLOSING_HYMN.no, verseExtra(w.closing)));   // 특별예배는 폐회 찬송·부를 절을 고를 수 있음
   items.push({ section: "축도", type: "title", title: "축도", subtitle: w.preacher || "" });
   items.push(...videoAt(w, "end", "예배 후"));
   items.push({ section: "예배 후", type: "logo" });

@@ -318,7 +318,7 @@
     <div class="grid2">
       <div class="f only-regular"><b>설교 전 찬송</b><div class="hymn"><input type="number" id="h-before" min="1" max="645"><span class="t" data-for="h-before"></span><span class="why" id="why-before"></span></div></div>
       <div class="f"><b>봉헌송 (설교 후)</b><div class="hymn"><input type="number" id="h-offer" min="1" max="645"><span class="t" data-for="h-offer"></span><span class="why" id="why-offer"></span></div></div>
-      <div class="f only-special"><b>폐회 찬송 <small class="hint" style="font-weight:400">(특별예배만 고름 · 주일은 54장 고정)</small></b><div class="hymn"><input type="number" id="h-close" min="1" max="645" placeholder="54"><span class="t" data-for="h-close"></span></div></div>
+      <div class="f only-special"><b>폐회 찬송 <small class="hint" style="font-weight:400">(특별예배만 고름 · 주일은 54장 고정)</small></b><div class="hymn"><input type="number" id="h-close" min="1" max="645" placeholder="54"><select id="h-close-v" aria-label="부를 절" style="width:auto"><option value="0">전체</option><option value="1">1절만</option><option value="2">1~2절</option><option value="3">1~3절</option><option value="4">1~4절</option></select><span class="t" data-for="h-close"></span></div></div>
       <div class="f only-regular"><b>성시교독</b><div class="hymn"><input type="number" id="resp" min="1" max="137"><span class="t" data-for="resp" data-kind="resp"></span><span class="why" id="why-resp"></span></div></div>
     </div>
   </div>
@@ -862,7 +862,7 @@ requireLogin($("gate"), async () => {
       v("sermon-title", w.sermonTitle); v("passage", w.passage); v("sum-full", w.summaryFull); v("sum-short", w.summaryShort);
       v("med1", (w.meditation || [])[0]); v("med2", (w.meditation || [])[1]);
       v("h-before", w.hymnBefore?.no); v("h-offer", w.offertory?.no); v("resp", w.responsive?.no);
-      v("h-close", sp ? ((w.closing && w.closing.no) || 54) : "");
+      v("h-close", sp ? ((w.closing && w.closing.no) || 54) : ""); $("h-close-v").value = String((w.closing && w.closing.upTo) || 0);
       pinned.clear(); (w.pinned || []).forEach((id) => pinned.add(id));
       if (!w.pinned && w.isElder && w.offertory) pinned.add("h-offer");   // 예전에 저장한 원로목사님 봉헌송은 목사님이 적은 것으로 봄
       v("pre1", (w.prelude || [])[0]); v("pre2", (w.prelude || [])[1]); v("first", w.first?.no);
@@ -887,7 +887,7 @@ requireLogin($("gate"), async () => {
       toast("저장해 둔 이 주의 자료를 불러왔습니다.");
     } else {
       ["sermon-title", "passage", "sum-full", "sum-short", "med1", "med2", "h-before", "h-offer", "resp", "pre1", "pre2", "first", "prayer"].forEach((id) => v(id, ""));
-      v("h-close", sp ? 54 : "");
+      v("h-close", sp ? 54 : ""); $("h-close-v").value = "0";
       pinned.clear(); Object.values(WHY).forEach((x) => { $(x).textContent = ""; });
       $("notices").value = prevs[0]?.notices || "";
       gospelPicked = []; gospelAfter = null; renderGospel();
@@ -1934,7 +1934,7 @@ requireLogin($("gate"), async () => {
       bulletinTheme: themeValue(), slideTheme: slideThemeChoice, bgm: bgmPicked, videos: videoList, issueNo: num("b-issue"), heidelberg: num("b-heid"),
       pinned: [...pinned], pinV: 2, contiDoc, ...(weekConfirmedAt ? { confirmedAt: weekConfirmedAt } : {}),
       afternoon: { on: $("pm-on").checked, title: $("pm-title").value.trim(), songs: pmSongs.filter(Boolean).map(freshSong) },
-      ...(isSpecial($("date").value) ? { special: readSpecial(), closing: num("h-close") ? { no: num("h-close"), title: hymnTitle(num("h-close")) } : { no: 54, title: hymnTitle(54) }, isCommunion: false, isPraise: false, isElder: false, issueNo: null, heidelberg: null,
+      ...(isSpecial($("date").value) ? { special: readSpecial(), closing: { no: num("h-close") || 54, title: hymnTitle(num("h-close") || 54), upTo: +$("h-close-v").value || 0 }, isCommunion: false, isPraise: false, isElder: false, issueNo: null, heidelberg: null,
         afternoon: { on: false, title: "", songs: [] } } : {}),
     };
   }
