@@ -69,7 +69,7 @@
 
     <!-- ② 가운데 세로 줄: 예배 전체 화면 (위아래로 스크롤, 누르면 바로 이동) -->
     <div class="pr-thumbs">
-      <div class="pr-label"><span id="strip-title">전체 화면</span><span id="strip-hint"></span><span class="pr-drag-tip" title="슬라이드를 마우스로 누른 채 끌어서 놓으면 순서가 바뀝니다 (한 번 누르면 송출)">↕ 끌어서 순서 바꾸기</span></div>
+      <div class="pr-label"><span id="strip-title">전체 화면</span><span id="strip-hint"></span><span class="pr-drag-tip" title="슬라이드를 마우스로 누른 채 끌어서 놓으면 순서가 바뀝니다. 한 번 누르면 송출 · 오른쪽 예배 순서 목록에서도 끌 수 있음 · Ctrl+Z 되돌리기">↕ 끌어서 순서 바꾸기</span></div>
       <div class="pr-vstrip" id="strip" aria-label="예배 전체 화면"></div>
     </div>
 
@@ -212,13 +212,14 @@ requireLogin($("gate"), (user) => {
     $("m-logo").classList.toggle("on", s.mode === "logo");
     document.querySelectorAll("#list button").forEach((b) => b.classList.toggle("cur", +b.dataset.i === i));
     const cur = document.querySelector("#list button.cur");
-    if (cur) scrollInside($("list"), cur, false);
+    if (cur && Date.now() > followHoldUntil) scrollInside($("list"), cur, false);
     preloadSlides(slides.slice(i, i + 4));
     renderStrip(i);
   }
 
   // ② 가운데 세로 줄: 예배 전체 화면 (위아래로 스크롤, 누르면 바로 이동)
-  let stripKey = "", thObs = null, userScrollAt = 0, autoScrolling = false;
+  let undoStack = [], undoTimer = 0;   // 순서 옮기기 되돌리기 (예배를 바꿔 불러오면 비움)
+  let stripKey = "", thObs = null, userScrollAt = 0, autoScrolling = false, followHoldUntil = 0;   // 옮긴 직후엔 송출 화면 쪽으로 따라가지 않음
   $("strip").addEventListener("scroll", () => { if (!autoScrolling) userScrollAt = Date.now(); }, { passive: true });
   const stripSig = () => `${deckId}:` + slides.map((s) => `${s.itemIndex}.${s.type}.${s.image || s.title || ""}`).join("|");
   function buildStrip() {
@@ -228,6 +229,7 @@ requireLogin($("gate"), (user) => {
       if (r && r.from !== j) { const c = pageCaption(s); if (c) return `${j + 1} · ${c}`; }   // 곡의 둘째 장부터는 "2절 후렴"처럼
       return `${j + 1} · ${slideLabel(s)}`;
     };
+    const keepTop = $("strip").scrollTop, keepLeft = $("strip").scrollLeft;   // 다시 그려도 보던 자리 그대로
     $("strip").innerHTML = slides.map((s, j) => (secs.has(j) ? `<div class="vs-sec">${String(secs.get(j)).replace(/</g, "&lt;")}</div>` : "")
       + `<button data-i="${j}" class="${s.vstart && s.verse > 0 ? "vs" : ""}${s.refrain ? " rf" : ""}"><div class="th" data-th="${j}"></div><span>${cap(s, j).replace(/</g, "&lt;")}</span></button>`).join("");
     if (thObs) thObs.disconnect();
@@ -237,6 +239,7 @@ requireLogin($("gate"), (user) => {
       try { mountStage(en.target)(slides[+en.target.dataset.th]); } catch (e) {}
     }), { root: $("strip"), rootMargin: "600px 600px" });
     $("strip").querySelectorAll(".th").forEach((el) => thObs.observe(el));
+    autoScrolling = true; $("strip").scrollTop = keepTop; $("strip").scrollLeft = keepLeft; setTimeout(() => { autoScrolling = false; }, 50);
     $("strip-title").textContent = `전체 ${slides.length}장`;
   }
   function renderStrip(i) {
@@ -247,7 +250,7 @@ requireLogin($("gate"), (user) => {
     $("strip-hint").textContent = verses.size > 1 ? `숫자 1~${verses.size}: 절` : "";
     document.querySelectorAll("#strip button").forEach((b) => b.classList.toggle("cur", +b.dataset.i === i && live.state.mode === "slide"));
     const c = document.querySelector("#strip button.cur");
-    if (c && Date.now() - userScrollAt > 5000) {   // 손으로 스크롤하는 중에는 5초 동안 따라가지 않음
+    if (c && Date.now() - userScrollAt > 5000 && Date.now() > followHoldUntil) {   // 손으로 스크롤하는 중(5초)·방금 옮긴 뒤에는 따라가지 않음
       autoScrolling = true;
       scrollInside($("strip"), c, true);
       setTimeout(() => { autoScrolling = false; }, 700);
@@ -257,6 +260,7 @@ requireLogin($("gate"), (user) => {
   const goRefrain = () => { const j = refrainTarget(slides, live.state.index || 0); if (j >= 0) go({ index: j, mode: "slide" }); else toast("후렴이 없는 곡입니다."); };
 
   function renderList() {
+    const keepList = $("list").scrollTop;
     const secs = sectionsOf(slides);
     const starts = new Map(secs.map((s) => [s.index, s.label]));
     $("list").innerHTML = slides.map((s, i) => {
@@ -266,10 +270,12 @@ requireLogin($("gate"), (user) => {
       return (starts.has(i) ? `<div class="sec">${starts.get(i)}</div>` : "") +
         `<button data-i="${i}" class="${sub ? "sub" : ""}${s.vstart && sub ? " vs" : ""}${s.refrain ? " rf" : ""}"><span class="no">${i + 1}</span><span>${label.replace(/</g, "&lt;")}</span></button>`;
     }).join("");
+    $("list").scrollTop = keepList;
   }
 
   function openDeck(id, { takeOver = false } = {}) {
     if (!id) return toast("예배 날짜를 골라 주세요.", true);
+    if (id !== deckId) { undoStack = []; const ub = document.querySelector(".undo-bar"); if (ub) ub.hidden = true; }
     deckId = id;
     $("date").value = id;
     if (document.activeElement === $("date")) $("date").blur();   // 화살표가 날짜를 바꾸지 않고 화면을 넘기도록
@@ -371,7 +377,10 @@ requireLogin($("gate"), (user) => {
   $("nextbtn").onclick = () => step(1);
   $("m-black").onclick = () => toggle("black");
   $("m-logo").onclick = () => toggle("logo");
-  $("list").onclick = (e) => { const b = e.target.closest("button"); if (b) go({ index: +b.dataset.i, mode: "slide" }); };
+  $("list").onclick = (e) => {
+    if (stripDragged) { stripDragged = false; return; }   // 방금 끌어서 옮긴 것은 송출로 치지 않음
+    const b = e.target.closest("button"); if (b && b.dataset.i !== undefined) go({ index: +b.dataset.i, mode: "slide" });
+  };
   let stripDragged = false;   // 방금 끌어서 옮겼으면 그 '누름'은 송출로 치지 않음
   $("strip").onclick = (e) => {
     if (stripDragged) { stripDragged = false; return; }
@@ -470,9 +479,11 @@ requireLogin($("gate"), (user) => {
   }
   // 누르는 즉시 화면에 반영하고, 저장은 차례로 (빠르게 여러 번 옮겨도 하나도 빠지지 않게)
   let saveChain = Promise.resolve(), localEdits = 0, pendingRealIdx = null;
-  function moveItem(from, to) {
+  function moveItem(from, to, { undo = false } = {}) {
     const old = (curDeck && curDeck.items) || [];
     if (from === to || from < 0 || to < 0 || from >= old.length || to >= old.length) return;
+    const short = (it) => String(itemLabel(it) || "").split(" · ")[0].replace(/^[^\p{L}\p{N}]+/u, "").slice(0, 30);   // "📝 찬송 가사 · 1번째 줄…" → "찬송 가사"
+    const movedName = short(old[from]) || "화면";
     const order = old.map((_, k) => k);
     const [m] = order.splice(from, 1); order.splice(to, 0, m);
     let items = order.map((k) => old[k]);
@@ -487,7 +498,13 @@ requireLogin($("gate"), (user) => {
     }
     if (rehearse && rstate) rstate = { ...rstate, index: remapIndex(oldSlides, newSlides, order, rstate.index || 0) };
     curDeck = { ...curDeck, items }; slides = newSlides;
+    followHoldUntil = Date.now() + 10000;   // 10초 동안 송출 화면 쪽으로 끌려가지 않고, 옮긴 자리를 보여 줌
     renderList(); render();
+    showMoved(to);
+    if (!undo) undoStack.push({ from: to, to: from });
+    if (undoStack.length > 20) undoStack.shift();
+    const where = to === 0 ? "맨 앞으로" : to === items.length - 1 ? "맨 끝으로" : `'${short(items[to + 1]) || "다음 순서"}' 앞으로`;
+    showUndo(undo ? `↩ '${movedName}'을(를) 되돌렸습니다.` : `↕ '${movedName}' → ${where} 옮겼습니다.`);
     const deck = curDeck, id = deckId;
     localEdits++;
     saveChain = saveChain.then(async () => {
@@ -501,11 +518,50 @@ requireLogin($("gate"), (user) => {
       finally { localEdits--; }
     });
   }
+  // 옮긴 순서를 그 자리에서 보이게: 보던 자리를 그대로 두고, 안 보이면 살짝만 스크롤 + 2.5초 반짝임 (오른쪽 순서 목록도)
+  function showMoved(it) {
+    const pick = (box) => [...box.querySelectorAll("button[data-i]")].filter((b) => (slides[+b.dataset.i] || {}).itemIndex === it);
+    for (const box of [$("strip"), $("list")]) {
+      const bs = pick(box); if (!bs.length) continue;
+      bs.forEach((b) => { b.classList.remove("just-moved"); void b.offsetWidth; b.classList.add("just-moved"); });
+      autoScrolling = box === $("strip") ? true : autoScrolling;
+      scrollInside(box, bs[0], false);
+      if (bs[0].getBoundingClientRect().top < box.getBoundingClientRect().top + 30) box.scrollTop -= 30;   // 위쪽 소제목에 가리지 않게
+      setTimeout(() => { autoScrolling = false; bs.forEach((b) => b.classList.remove("just-moved")); }, 2500);
+    }
+  }
+  // 되돌리기: 옮긴 뒤 아래에 [↩ 되돌리기] (10초), Ctrl+Z로도
+  const undoBar = document.createElement("div");
+  undoBar.className = "undo-bar"; undoBar.hidden = true;
+  undoBar.innerHTML = `<span class="ub-msg"></span><button type="button" class="ub-undo">↩ 되돌리기 <small>Ctrl+Z</small></button><button type="button" class="ub-x" aria-label="닫기">✕</button>`;
+  document.body.appendChild(undoBar);
+  function showUndo(msg) {
+    undoBar.querySelector(".ub-msg").textContent = msg;
+    undoBar.querySelector(".ub-undo").hidden = !undoStack.length;
+    undoBar.hidden = false;
+    clearTimeout(undoTimer); undoTimer = setTimeout(() => { undoBar.hidden = true; }, 10000);
+  }
+  function undoMove() {
+    const u = undoStack.pop();
+    if (!u) return toast("되돌릴 옮기기가 없습니다.");
+    moveItem(u.from, u.to, { undo: true });
+  }
+  undoBar.addEventListener("click", (e) => {
+    if (e.target.closest(".ub-undo")) undoMove();
+    else if (e.target.closest(".ub-x")) { undoBar.hidden = true; clearTimeout(undoTimer); }
+  });
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === "z" || e.key === "Z" || e.code === "KeyZ")
+        && !e.target.matches?.("input:not([type=range]):not([type=date]), textarea") && !document.querySelector(".ak-dlg")) {
+      if (!undoStack.length) return;
+      e.preventDefault(); undoMove();
+    }
+  });
+
   // 끌어서 옮기기: 마우스는 누른 채 8px 넘게 움직이면 시작 (그냥 누르면 송출), 터치는 0.4초 꾹 누른 뒤 끌기 (그냥 밀면 스크롤)
-  (() => {
-    const strip = $("strip");
+  function enableDrag(strip) {
     let drag = null, ghost = null;
-    const horiz = () => getComputedStyle(strip).flexDirection === "row";
+    const horiz = () => { const cs = getComputedStyle(strip); return /flex/.test(cs.display) && cs.flexDirection.startsWith("row"); };   // 폰 화면에서 가로로 늘어선 줄
     // 슬라이드 단추들을 '예배 순서' 묶음으로: [{it, first, last}]
     const groups = () => {
       const out = [];
@@ -543,15 +599,27 @@ requireLogin($("gate"), (user) => {
         if (others[to]) others[to].first.classList.add("drop-before");
         else if (others.length) others[others.length - 1].last.classList.add("drop-after");
       }
-      // 끝 가까이 가면 저절로 스크롤
-      const b = strip.getBoundingClientRect(), edge = 50;
-      if (h) { if (e.clientX < b.left + edge) strip.scrollLeft -= 16; else if (e.clientX > b.right - edge) strip.scrollLeft += 16; }
-      else { if (e.clientY < b.top + edge) strip.scrollTop -= 16; else if (e.clientY > b.bottom - edge) strip.scrollTop += 16; }
+      // 위·아래 끝 가까이 가져가면 손을 멈춰도 저절로 계속 스크롤 (끝에 가까울수록 빠르게)
+      const b = strip.getBoundingClientRect(), edge = 60;
+      const q = h ? e.clientX : e.clientY, lo = h ? b.left : b.top, hi = h ? b.right : b.bottom;
+      drag.vel = q < lo + edge ? -Math.ceil((lo + edge - q) / 4) : q > hi - edge ? Math.ceil((q - (hi - edge)) / 4) : 0;
+      drag.lastE = { clientX: e.clientX, clientY: e.clientY };
+      if (drag.vel && !drag.raf) {
+        const d = drag;
+        const tick = () => {
+          if (drag !== d || !d.vel) { d.raf = 0; return; }
+          if (h) strip.scrollLeft += d.vel; else strip.scrollTop += d.vel;
+          userScrollAt = Date.now();
+          moveTo(d.lastE);
+          d.raf = requestAnimationFrame(tick);
+        };
+        d.raf = requestAnimationFrame(tick);
+      }
     }
     function stop(e, cancel) {
       if (!drag) return;
       const d = drag; drag = null;
-      clearTimeout(d.timer);
+      clearTimeout(d.timer); d.vel = 0;
       if (!d.on) return;
       mark(d.from, false); clearDrop();
       document.body.classList.remove("strip-dragging");
@@ -585,7 +653,9 @@ requireLogin($("gate"), (user) => {
     strip.addEventListener("dragstart", (e) => e.preventDefault());
     strip.addEventListener("contextmenu", (e) => { if (drag) e.preventDefault(); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && drag && drag.on) stop(e, true); }, true);
-  })();
+  }
+  enableDrag($("strip"));   // 왼쪽 '전체 화면' 그림 줄
+  enableDrag($("list"));    // 오른쪽 '예배 순서' 글 목록 (멀리 옮길 때 편함)
 
   // ＋ 화면 넣기: 원하는 두 화면 사이에 그림·PPT·찬송·성경·글·영상 (주간 준비에서 다시 확정해도 그 자리에 남음)
   async function saveItems(items) {
