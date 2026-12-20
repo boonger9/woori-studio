@@ -93,8 +93,9 @@ export async function requestMedia(date, items, manifest = null) {
   if (!need.hymns.length && !need.responsive.length && !need.gospel.length && !need.art.length) return false;
   try {
     await callGas("addWeekly", { add: { date, ...need } });
+    markAsked(needKeys(need));
   } catch (e) {
-    if (!/알 수 없는 요청/.test(String(e && e.message))) throw e;
+    if (!/알 수 없는 요청/.test(String(e && e.message))) throw new Error(friendlyMediaError(e));
     // Apps Script가 옛 버전: 웹사이트의 weekly.json에 더해서 저장 (몇 분 안에 두 번 넣으면 앞의 것이 빠질 수 있음)
     let w = {};
     try { w = await fetch("weekly.json", { cache: "no-cache" }).then((r) => r.json()); } catch (e2) {}
@@ -103,9 +104,119 @@ export async function requestMedia(date, items, manifest = null) {
       dates: [...new Set([...(w.dates || []), date])].sort(),
       hymns: [...new Set([...(w.hymns || []), ...need.hymns])],
       responsive: [...new Set([...(w.responsive || []), ...need.responsive])],
-      gospel: uniq([...(w.gospel || []), ...need.gospel]), art: uniq([...(w.art || []), ...need.art]) } });
+      gospel: uniq([...(w.gospel || []), ...need.gospel]), art: uniq([...(w.art || []), ...need.art]) } })
+      .catch((e3) => { throw new Error(friendlyMediaError(e3)); });
+    markAsked(needKeys(need));
   }
   return true;
+}
+
+/* ---------- 그림 만들기 지킴이 ----------
+ * 넣은 PPT·찬송이 '그림으로 바꿀 목록(weekly.json)'에 빠져 있으면 저절로 다시 부탁하고,
+ * 기다리는 중·실패 이유를 화면 오른쪽 위 띠에 계속 보여 줌 (예전에는 잠깐 뜨는 알림 한 번으로 끝나 묻혀 버렸음)
+ */
+const ASK_KEY = "woori-studio:media-asked";
+const ASK_AGAIN_MS = 15 * 60e3;   // 부탁한 뒤 배포(3~5분)가 끝날 때까지 넉넉히 기다림 → 같은 부탁을 되풀이해 배포를 끊지 않게
+const ERR_AGAIN_MS = 3 * 60e3;
+
+function needKeys(need) {
+  return [...need.hymns.map((n) => "h:" + n), ...need.responsive.map((n) => "r:" + n),
+    ...need.gospel.map((g) => "g:" + g.id), ...need.art.map((g) => "g:" + g.id)];
+}
+function askedMap() { try { return JSON.parse(localStorage.getItem(ASK_KEY) || "{}") || {}; } catch (e) { return {}; } }
+function markAsked(keys) {
+  const m = askedMap(), now = Date.now();
+  for (const k of Object.keys(m)) if (now - m[k] > 7 * 86400e3) delete m[k];
+  keys.forEach((k) => { m[k] = now; });
+  try { localStorage.setItem(ASK_KEY, JSON.stringify(m)); } catch (e) {}
+}
+
+/** Apps Script·GitHub 오류를 목사님이 알아볼 수 있는 말로 */
+export function friendlyMediaError(e) {
+  const t = String((e && e.message) || e || "");
+  if (/GITHUB_TOKEN이 없습니다/.test(t)) return "Apps Script에 깃허브 열쇠(GITHUB_TOKEN)가 없습니다. 스크립트 속성에 넣어 주세요.";
+  if (/저장 실패 401|Bad credentials/i.test(t)) return "깃허브 열쇠(GITHUB_TOKEN)가 만료되었거나 틀렸습니다. 새 열쇠를 만들어 Apps Script 스크립트 속성에 바꿔 넣어 주세요.";
+  if (/저장 실패 40[34]|Resource not accessible/i.test(t)) return "깃허브 열쇠(GITHUB_TOKEN)에 woori-studio 저장소 '쓰기' 권한이 없습니다.";
+  if (/저장 실패 409|저장 실패 422/.test(t)) return "다른 기기와 동시에 목록을 고치다 겹쳤습니다. 잠시 뒤 저절로 다시 부탁합니다.";
+  return t || "알 수 없는 오류";
+}
+
+/** 덱 항목 중 그림이 아직 없는 것: [{key, label, item}] */
+function pendingMedia(items, m) {
+  const out = [], seen = new Set();
+  for (const it of items || []) {
+    let key = "", label = "";
+    if (it.type === "hymn" && !(m.hymns || {})[String(it.no)]) { key = "h:" + it.no; label = `찬송 ${it.no}`; }
+    else if (it.type === "responsive" && !(m.responsive || {})[String(it.no)]) { key = "r:" + it.no; label = `교독문 ${it.no}`; }
+    else if ((it.type === "gospel" || it.type === "art") && it.id && !(m.gospel || {})[it.id]) {
+      key = "g:" + it.id; label = `${it.type === "art" ? "설교그림" : "복음송가"} ${it.title || it.id}`;
+    }
+    if (key && !seen.has(key)) { seen.add(key); out.push({ key, label, item: it }); }
+  }
+  return out;
+}
+function weeklyKeys(w) {
+  return new Set([...(w.hymns || []).map((n) => "h:" + n), ...(w.responsive || []).map((n) => "r:" + n),
+    ...(w.gospel || []).map((g) => "g:" + (g && g.id)), ...(w.art || []).map((g) => "g:" + (g && g.id))]);
+}
+
+/**
+ * 발표자 화면·순서 편집에 붙이는 지킴이
+ *  getDate() 예배 날짜, getItems() 지금 덱 항목, getManifest() 지금 그림 목록
+ */
+export function mountMediaWatch({ getDate, getItems, getManifest, host = null, everyMs = 60000 }) {
+  // host가 있으면 그 안(발표자 화면 위쪽 줄)에 작은 알림 단추로, 없으면 화면 오른쪽 아래에 떠 있게
+  const bar = document.createElement("div");
+  bar.className = "media-bar" + (host ? " inline" : ""); bar.hidden = true; bar.setAttribute("role", "status");
+  (host || document.body).appendChild(bar);
+  let lastErr = null, lastErrAt = 0, open = null, busy = false, last = { pend: [], failed: [] };
+
+  async function tick(force = false) {
+    if (busy) return;
+    const date = getDate(), items = getItems(), m = getManifest() || {};
+    const pend = date ? pendingMedia(items, m) : [];
+    if (!pend.length) { bar.hidden = true; lastErr = null; open = null; return; }
+    busy = true;
+    try {
+      let listed = null;
+      try { listed = weeklyKeys(await fetch("weekly.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json())); } catch (e) {}
+      const failed = pend.filter((p) => (m.missing || []).includes(p.label));
+      const asked = askedMap(), now = Date.now();
+      // 목록에 없는 것 = 부탁이 빠진 것 → 다시 부탁 (방금 부탁했으면 배포가 끝날 때까지 기다림)
+      const lost = listed ? pend.filter((p) => !listed.has(p.key) && !failed.includes(p)) : [];
+      const toAsk = lost.filter((p) => force || !asked[p.key] || now - asked[p.key] > ASK_AGAIN_MS);
+      if (toAsk.length && (force || !lastErr || now - lastErrAt > ERR_AGAIN_MS)) {
+        try { await requestMedia(date, toAsk.map((p) => p.item), m); lastErr = null; }
+        catch (e) { lastErr = (e && e.message) || String(e); lastErrAt = Date.now(); }
+      }
+      last = { pend, failed };
+      draw();
+    } finally { busy = false; }
+  }
+
+  function draw() {
+    const { pend, failed } = last;
+    const name = (p) => esc(p.label.replace(/^(설교그림|복음송가) /, ""));
+    const waiting = pend.filter((p) => !failed.includes(p));
+    const bad = !!(lastErr || failed.length);
+    const rows = [];
+    if (lastErr) rows.push(`<div class="mb-err">⚠ 그림 만들기 부탁이 안 됐습니다.<br>${esc(lastErr)}</div>`);
+    if (failed.length) rows.push(`<div class="mb-err">⚠ 그림으로 바꾸지 못함: ${failed.map(name).join(", ")}<br><small>파일을 PDF로 저장해 [＋ 화면 넣기]로 다시 넣어 보세요.</small></div>`);
+    if (waiting.length && !lastErr) rows.push(`<div>⏳ 그림으로 바꾸는 중입니다 (3~5분, 다 되면 저절로 나옵니다): ${waiting.map(name).join(", ")}</div>`);
+    const isOpen = open === null ? bad : open;   // 문제가 있으면 처음엔 펼쳐서 보여 줌
+    bar.className = "media-bar" + (host ? " inline" : "") + (bad ? " bad" : "") + (isOpen ? " open" : "");
+    bar.innerHTML = `<button type="button" class="mb-pill">${bad ? "⚠ 그림 문제" : `⏳ 그림 만드는 중 ${waiting.length}`}</button>`
+      + `<div class="mb-body">${rows.join("")}<div class="mb-acts">${lastErr ? `<button type="button" class="btn mb-retry">다시 부탁하기</button>` : ""}<button type="button" class="btn mb-close">접기</button></div></div>`;
+    bar.hidden = false;
+  }
+  bar.addEventListener("click", (e) => {
+    if (e.target.closest(".mb-pill")) { open = !bar.classList.contains("open"); draw(); }
+    else if (e.target.closest(".mb-close")) { open = false; draw(); }
+    else if (e.target.closest(".mb-retry")) { e.target.textContent = "부탁하는 중…"; lastErr = null; open = null; tick(true); }
+  });
+  setTimeout(() => tick(), 8000);   // 화면을 열고 덱을 받은 뒤 한 번
+  const t = setInterval(() => { if (!document.hidden) tick(); }, everyMs);
+  return { refresh: () => tick(), stop: () => { clearInterval(t); bar.remove(); } };
 }
 
 /* ---------- ＋ 화면 넣기 창 ---------- */

@@ -98,7 +98,7 @@ import { watchDeck, saveDeck, loadDeck, expandItems, upcomingSunday, isSunday, d
 import { loadManifest, pollMissingMedia } from "./js/media.js";
 import { mountStage } from "./js/render.js";
 import { SLIDE_THEMES, applySlideTheme } from "./js/themes.js";
-import { openAddDialog, requestMedia, itemLabel, reanchor } from "./js/itemkit.js";
+import { openAddDialog, requestMedia, itemLabel, reanchor, mountMediaWatch } from "./js/itemkit.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -201,6 +201,7 @@ requireLogin($("gate"), () => {
         await save([...old.slice(0, at + 1), ...newItems, ...old.slice(at + 1)]);
         try { if (await requestMedia(date, newItems, manifest)) toast("악보·그림을 만드는 중입니다 (3~5분). 다 되면 저절로 나옵니다."); }
         catch (e) { toast("그림 만들기 부탁 실패: " + e.message, true); }
+        mediaWatch.refresh();
       },
       onRemove: async (i) => { await save((deck.items || []).filter((_, k) => k !== i)); },
     });
@@ -274,7 +275,8 @@ requireLogin($("gate"), () => {
   $("date").addEventListener("click", () => { try { $("date").showPicker(); } catch (e) {} });
 
   // PPT·찬송이 그림으로 바뀌면 저절로 다시 그림
-  pollMissingMedia(() => deck ? expandItems(deck.items || [], manifest) : [], null, (m) => { manifest = m; draw(); toast("새 악보·그림이 준비되었습니다."); });
+  const mediaWatch = mountMediaWatch({ getDate: () => date, getItems: () => (deck && deck.items) || [], getManifest: () => manifest });
+  pollMissingMedia(() => deck ? expandItems(deck.items || [], manifest) : [], null, (m) => { manifest = m; draw(); toast("새 악보·그림이 준비되었습니다."); mediaWatch.refresh(); });
 
   open($("date").value);
 });

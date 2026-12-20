@@ -20,57 +20,62 @@
 <div class="rm" id="app" hidden>
   <div class="rm-top">
     <a class="btn rm-home" href="index.html" aria-label="예배 스튜디오 홈">← 홈</a>
-    <span class="pill" id="disp">송출 화면 확인 중</span>
+    <span class="pill" id="disp">송출 확인 중</span>
     <span class="pill" id="conn">연결 확인 중</span>
+    <span class="grow"></span>
     <span id="viewers-slot"></span>
     <span id="theme-slot"></span>
   </div>
-  <div class="rm-now" id="now">불러오는 중…</div>
-  <div class="rm-previews">
-    <div><div class="cap">지금</div><div id="cur"></div></div>
-    <div><div class="cap">다음</div><div id="next"></div></div>
+
+  <!-- 지금 송출 화면: 폭 가득 크게 -->
+  <div class="rm-live">
+    <div class="rm-cap"><span class="rm-nowt"><b>지금 송출</b> <span id="now-title"></span></span><span id="count"></span></div>
+    <div id="cur"></div>
   </div>
+  <!-- 다음 화면(작게) + 지금 순서 이름 -->
+  <div class="rm-nextrow">
+    <div class="rm-nextbox"><div class="rm-cap">다음</div><div id="next"></div></div>
+    <div class="rm-now" id="now">불러오는 중…</div>
+  </div>
+
   <div class="rm-song" id="song" hidden>
-    <div class="cap" id="song-title"></div>
+    <div class="rm-song-head"><span class="cap" id="song-title"></span><button type="button" class="rm-mini" id="song-pages" aria-expanded="false">장 그림 ▾</button></div>
     <div class="rm-vbtns" id="vbtns"></div>
-    <div class="rm-strip" id="rstrip"></div>
+    <div class="rm-strip" id="rstrip" hidden></div>
   </div>
-  <details class="rm-sermon rm-fold" id="secs-box" open>
-    <summary>순서 바로가기 <span class="rm-fold-cur" id="secs-cur"></span></summary>
-    <div class="rm-secs" id="secs" aria-label="순서 바로가기"></div>
-  </details>
-  <details class="rm-sermon" id="sermon-box" hidden>
-    <summary>설교 중 화면 바로가기 <span id="sermon-n"></span></summary>
-    <div class="rm-secs" id="sermon" aria-label="설교 중 화면 바로가기"></div>
-  </details>
-  <div style="display:grid; gap:10px">
-    <div class="v-ctl" id="vctl" hidden>
-      <div class="v-row">
-        <button class="btn next" id="v-play">▶ 재생</button>
-        <button class="btn" id="v-back">⏪ 10초</button>
-        <button class="btn" id="v-fwd">10초 ⏩</button>
-        <button class="btn" id="v-restart">⏮</button>
-      </div>
-      <div class="v-row"><span class="v-time" id="v-time">0:00</span><input type="range" id="v-seek" min="0" max="600" step="1" value="0" aria-label="영상 위치"><span class="v-dur" id="v-dur">-:--</span></div>
-      <div class="v-row"><span class="v-vic">🔊</span><input type="range" id="v-vol" min="0" max="100" step="1" value="100" aria-label="영상 소리 크기"><span class="v-volv" id="v-volv">100</span></div>
+
+  <div class="v-ctl" id="vctl" hidden>
+    <div class="v-row">
+      <button class="btn next" id="v-play">▶ 재생</button>
+      <button class="btn" id="v-back">⏪ 10초</button>
+      <button class="btn" id="v-fwd">10초 ⏩</button>
+      <button class="btn" id="v-restart">⏮</button>
     </div>
-    <details class="rm-stage" id="stage-box">
-      <summary>📣 설교자에게 <span id="st-timer"></span></summary>
-      <div class="rm-stage-btns" id="st-quick"></div>
-      <div class="rm-stage-btns"><button class="btn" id="st-start">⏱ 타이머 0부터</button><button class="btn" id="st-clear">메시지 지우기</button></div>
-    </details>
-    <details class="rm-sermon rm-fold" id="bgm-box">
-      <summary>🎵 배경음악 <span class="rm-fold-cur" id="bgm-cur"></span></summary>
-      <div class="bgm-ctl empty" id="bgm" style="margin-top:8px"></div>
-    </details>
-    <div class="rm-modes">
-      <button class="btn" id="m-black">검은 화면</button>
-      <button class="btn" id="m-logo">교회 로고</button>
-    </div>
-    <div class="rm-pad">
-      <button class="btn" id="prev" aria-label="이전">◀</button>
-      <button class="btn next" id="nextbtn" aria-label="다음">다음 ▶</button>
-    </div>
+    <div class="v-row"><span class="v-time" id="v-time">0:00</span><input type="range" id="v-seek" min="0" max="600" step="1" value="0" aria-label="영상 위치"><span class="v-dur" id="v-dur">-:--</span></div>
+    <div class="v-row"><span class="v-vic">🔊</span><input type="range" id="v-vol" min="0" max="100" step="1" value="100" aria-label="영상 소리 크기"><span class="v-volv" id="v-volv">100</span></div>
+  </div>
+
+  <!-- 나머지 기능: 평소엔 접어 두고, 단추를 누르면 그 칸만 펼침 -->
+  <div class="rm-tools" id="tools">
+    <button type="button" class="rm-chip" data-p="secs">☰ 순서<span class="rm-chip-cur" id="secs-cur"></span></button>
+    <button type="button" class="rm-chip" data-p="sermon" id="sermon-chip" hidden>✝ 설교 화면 <span id="sermon-n"></span></button>
+    <button type="button" class="rm-chip" data-p="stage">📣 설교자<span class="rm-chip-cur" id="st-timer"></span></button>
+    <button type="button" class="rm-chip" data-p="bgm">🎵 음악<span class="rm-chip-cur" id="bgm-cur"></span></button>
+    <button type="button" class="rm-chip mode" id="m-black">⬛ 검은 화면</button>
+    <button type="button" class="rm-chip mode" id="m-logo">⛪ 로고</button>
+  </div>
+  <div class="rm-panel" id="p-secs" hidden><div class="rm-secs" id="secs" aria-label="순서 바로가기"></div></div>
+  <div class="rm-panel" id="p-sermon" hidden><div class="rm-secs" id="sermon" aria-label="설교 중 화면 바로가기"></div></div>
+  <div class="rm-panel" id="p-stage" hidden>
+    <div class="rm-stage-btns" id="st-quick"></div>
+    <div class="rm-stage-btns"><button class="btn" id="st-start">⏱ 타이머 0부터</button><button class="btn" id="st-clear">메시지 지우기</button></div>
+  </div>
+  <div class="rm-panel" id="p-bgm" hidden><div class="bgm-ctl empty" id="bgm"></div></div>
+
+  <!-- 이전·다음: 화면 맨 아래에 늘 같은 자리 (위 내용이 늘거나 줄어도 움직이지 않음) -->
+  <div class="rm-pad" id="pad">
+    <button class="btn" id="prev" aria-label="이전">◀</button>
+    <button class="btn next" id="nextbtn" aria-label="다음">다음 ▶</button>
   </div>
 </div>
 
@@ -101,15 +106,23 @@ requireLogin($("gate"), () => {
   const drawCur = mountStage($("cur"));
   const drawNext = mountStage($("next"));
   let slides = [], deckId = null, unwatch = null, deckBgm = [];
-  // 접었다 폈다 한 상태 기억 (폰 화면이 짧아지게)
-  for (const id of ["secs-box", "bgm-box", "sermon-box", "stage-box"]) {
-    const k = "woori-studio:rm-fold:" + id, el = $(id);
-    try { const v = localStorage.getItem(k); if (v !== null) el.open = v === "1"; } catch (e) {}
-    el.addEventListener("toggle", () => { try { localStorage.setItem(k, el.open ? "1" : "0"); } catch (e) {} });
+  // 나머지 기능 칸: 단추를 누르면 그 칸 하나만 펼침 (다시 누르면 접힘). 평소엔 모두 접혀서 송출 화면이 크게 보임
+  function openPanel(name) {
+    document.querySelectorAll(".rm-panel").forEach((p) => { p.hidden = p.id !== "p-" + name || !p.hidden; });
+    document.querySelectorAll(".rm-chip[data-p]").forEach((c) => c.classList.toggle("open", !$("p-" + c.dataset.p).hidden));
+    const open = document.querySelector(".rm-panel:not([hidden])");
+    if (open) setTimeout(() => open.scrollIntoView({ block: "nearest", behavior: "smooth" }), 30);
   }
+  $("tools").addEventListener("click", (e) => { const c = e.target.closest(".rm-chip[data-p]"); if (c) { buzz(); openPanel(c.dataset.p); } });
+  $("song-pages").onclick = () => {
+    const show = $("rstrip").hidden; $("rstrip").hidden = !show;
+    $("song-pages").textContent = show ? "장 그림 ▴" : "장 그림 ▾"; $("song-pages").setAttribute("aria-expanded", String(show));
+    try { localStorage.setItem("woori-studio:rm-pages", show ? "1" : "0"); } catch (e) {}
+  };
+  try { if (localStorage.getItem("woori-studio:rm-pages") === "1") $("song-pages").click(); } catch (e) {}
   // 배경음악이 나오는 중이면 접혀 있어도 제목 옆에 표시
   new MutationObserver(() => {
-    $("bgm-cur").textContent = $("bgm").classList.contains("playing") ? "· 🔊 " + ($("bgm").dataset.title || "나오는 중") : "";
+    $("bgm-cur").textContent = $("bgm").classList.contains("playing") ? " 🔊" : "";
   }).observe($("bgm"), { attributes: true, attributeFilter: ["class", "data-title"] });
   const bgmCtl = mountBgmControls($("bgm"), { tracks: () => deckBgm, srcOf: (id) => ((manifest.bgm || {})[id] ? "media/" + manifest.bgm[id] : null),  now: () => live.now(), who: "remote", onError: (m) => { $("now").textContent = m; } });
 
@@ -118,15 +131,17 @@ requireLogin($("gate"), () => {
     const i = clamp(s.index || 0, 0, Math.max(0, slides.length - 1));
     drawCur(s.mode === "black" ? { type: "black" } : s.mode === "logo" ? { type: "logo" } : slides[i]);
     drawNext(slides[i + 1] || { type: "black" });
-    $("now").innerHTML = slides.length
-      ? `${(s.mode === "slide" ? slideLabel(slides[i]) : s.mode === "black" ? "검은 화면 송출 중" : "교회 로고 송출 중").replace(/</g, "&lt;")}<small>${i + 1} / ${slides.length} · ${deckId || ""}</small>`
-      : "송출할 예배가 없습니다.<small>PC 발표자 화면에서 예배를 먼저 불러와 주세요.</small>";
+    const esc1 = (t) => String(t || "").replace(/</g, "&lt;");
+    $("now-title").textContent = slides.length ? "· " + (s.mode === "slide" ? slideLabel(slides[i]) : s.mode === "black" ? "검은 화면" : "교회 로고") : "";
+    $("now").innerHTML = !slides.length ? "송출할 예배가 없습니다.<small>PC 발표자 화면에서 예배를 먼저 불러와 주세요.</small>"
+      : slides[i + 1] ? `${esc1(slideLabel(slides[i + 1]))}<small>${esc1(slides[i + 1].section)} · ${deckId || ""}</small>` : `마지막 장입니다<small>${deckId || ""}</small>`;
+    $("count").textContent = slides.length ? `${i + 1} / ${slides.length}` : "";
     $("m-black").classList.toggle("on", s.mode === "black");
     $("m-logo").classList.toggle("on", s.mode === "logo");
     const secs = sectionsOf(slides);
     let curSec = -1; secs.forEach((sec, k) => { if (sec.index <= i) curSec = k; });
     document.querySelectorAll("#secs button").forEach((b, k) => b.classList.toggle("cur", k === curSec));
-    $("secs-cur").textContent = secs[curSec] ? "· 지금 " + secs[curSec].label : "";
+    $("secs-cur").textContent = secs[curSec] ? " · " + secs[curSec].label : "";
     document.querySelectorAll("#sermon button").forEach((b) => b.classList.toggle("cur", +b.dataset.i === i));
     renderSong(i);
   }
@@ -141,7 +156,8 @@ requireLogin($("gate"), () => {
       $("secs").innerHTML = sectionsOf(slides).map((s) => `<button data-i="${s.index}">${s.label.replace(/</g, "&lt;")}</button>`).join("");
       // 설교 중 화면(구절·그림)은 한 장씩 바로 갈 수 있게
       const ser = slides.map((s, i) => ({ s, i })).filter((x) => x.s.sermon);
-      $("sermon-box").hidden = !ser.length;
+      $("sermon-chip").hidden = !ser.length;
+      if (!ser.length) $("p-sermon").hidden = true;
       $("sermon-n").textContent = ser.length ? `(${ser.length})` : "";
       $("sermon").innerHTML = ser.map(({ s, i }) => `<button data-i="${i}">${(s.type === "image" ? "🖼 " : s.type === "video" ? "🎬 " : s.type === "external" ? "🖥 " : "") + String(s.title || "").replace(/</g, "&lt;")}${s.page ? " " + s.page : ""}</button>`).join("");
       render();
@@ -226,24 +242,37 @@ requireLogin($("gate"), () => {
   watchStage((st) => { stage = st; });
   setInterval(() => {
     const v = timerView(stage.timer, live.now());
-    $("st-timer").textContent = v.state === "idle" ? "" : `· ${v.elapsed} (${v.remain})` + (stage.msg && stage.msg.text ? ` · "${stage.msg.text}"` : "");
+    $("st-timer").textContent = v.state === "idle" ? "" : ` · ${v.elapsed}`;
   }, 1000);
 
   live.onState((s) => { if (s.deckId) useDeck(s.deckId); render(); renderVideo(); });
   live.onConnection((on) => {
     $("conn").className = "pill " + (on ? "ok" : "warn");
-    $("conn").textContent = on ? "인터넷 연결됨" : "연결 끊김 · 다시 연결 중";
+    $("conn").textContent = on ? "인터넷 ●" : "인터넷 끊김";
   });
   watchDisplayPresence((on) => {
     $("disp").className = "pill " + (on ? "ok" : "warn");
-    $("disp").textContent = on ? "송출 화면 켜짐" : "송출 화면 꺼짐";
+    $("disp").textContent = on ? "송출 ●" : "송출 꺼짐";
   });
 
-  $("prev").onclick = () => step(-1);
-  $("nextbtn").onclick = () => step(1);
+  // 이전·다음: 손가락이 닿는 순간 바로 넘김 (클릭 지연·두 번 눌림 없이), 연타는 0.25초 간격으로만
+  let lastTap = 0;
+  const tapStep = (d) => (e) => { e.preventDefault(); const t = Date.now(); if (t - lastTap < 250) return; lastTap = t; step(d); };
+  for (const [id, d] of [["prev", -1], ["nextbtn", 1]]) {
+    $(id).addEventListener("pointerdown", tapStep(d));
+    $(id).addEventListener("click", (e) => { if (e.detail === 0) tapStep(d)(e); });   // 키보드·접근성 도구로 누른 경우
+    $(id).addEventListener("contextmenu", (e) => e.preventDefault());
+  }
   $("m-black").onclick = () => toggle("black");
   $("m-logo").onclick = () => toggle("logo");
   $("secs").onclick = (e) => { const b = e.target.closest("button"); if (b) go({ index: +b.dataset.i, mode: "slide" }); };
+  // 폰에 블루투스 키보드·클리커를 연결했을 때도 넘기기 (누르고 있어도 한 장씩)
+  document.addEventListener("keydown", (e) => {
+    if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.target.matches("input:not([type=range]), textarea")) return;
+    const d = { ArrowRight: 1, PageDown: 1, " ": 1, Enter: 1, ArrowDown: 1, ArrowLeft: -1, PageUp: -1, ArrowUp: -1 }[e.key];
+    if (!d) return;
+    e.preventDefault(); if (!e.repeat) step(d);
+  });
   $("sermon").onclick = $("secs").onclick;
   $("rstrip").onclick = $("secs").onclick;
   $("vbtns").onclick = (e) => {
