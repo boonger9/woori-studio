@@ -14,7 +14,9 @@
     115,
     123,
     125,
-    112
+    112,
+    109,
+    116
   ],
   "responsive": [
     115,
@@ -54,9 +56,17 @@
     {
       "id": "1bBhRucJj2FSNtSUYcGstNauaZp5CPUSEt8bAmlil6qc",
       "title": "디트리히 본회퍼"
+    },
+    {
+      "id": "1UV1lTui3c7h3dHOANeYi1DY5gAmr9L8z",
+      "title": "원고 그림 1"
+    },
+    {
+      "id": "1YsqDNZvBw4TvaeMrL1DLmHThfFqSdsgv",
+      "title": "원고 그림 2"
     }
   ],
   "bgm": [],
   "bulletin": "2026-12-20",
-  "bulletinRev": 1797770682411
+  "bulletinRev": 1797771335230
 }
