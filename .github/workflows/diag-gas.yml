@@ -1,4 +1,4 @@
-name: 진단 - Apps Script 그림 목록 부탁
+name: 진단 - 오늘 덱 읽기
 on:
   push:
     branches: [diag-gas]
@@ -8,30 +8,22 @@ jobs:
   diag:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    env:
-      GAS_URL: ${{ secrets.GAS_URL }}
-      STUDIO_SECRET: ${{ secrets.STUDIO_SECRET }}
     steps:
-      - name: Apps Script 호출
+      - name: 덱 읽기 (송출 화면처럼 로그인 없이)
         run: |
           python3 - <<'PY'
-          import json, os, urllib.request
-          url, sec = os.environ["GAS_URL"], os.environ["STUDIO_SECRET"]
-          def call(action, **kw):
-              body = json.dumps({"action": action, "secret": sec, **kw}).encode()
-              req = urllib.request.Request(url, data=body, headers={"Content-Type": "text/plain;charset=utf-8"})
-              try:
-                  with urllib.request.urlopen(req, timeout=120) as r:
-                      t = r.read().decode("utf-8", "replace")
-              except Exception as e:
-                  t = "HTTP 오류: " + repr(e)
-              if action == "addWeekly":
-                  try:
-                      d = json.loads(t); d.pop("weekly", None); t = json.dumps(d, ensure_ascii=False) + "  (weekly 생략)"
-                  except Exception: pass
-              print(f"=== {action} ===\n{t[:1500]}\n")
-          call("ping")
-          call("health")
-          # 오늘 목록에 아무것도 더하지 않고 '목록 저장'만 시험 (내용은 그대로)
-          call("addWeekly", add={"date": "2026-12-20"})
+          import json, urllib.request
+          url = "https://firestore.googleapis.com/v1/projects/gen-lang-client-0290328056/databases/(default)/documents/decks/2026-12-20?key=AIzaSyB71l-CKvh8IXQAUEsG58iJLql9-nlDt7M"
+          d = json.load(urllib.request.urlopen(url, timeout=60))
+          def val(v):
+              k, x = next(iter(v.items()))
+              if k == "mapValue": return {a: val(b) for a, b in x.get("fields", {}).items()}
+              if k == "arrayValue": return [val(y) for y in x.get("values", [])]
+              if k == "integerValue": return int(x)
+              return x
+          f = {k: val(v) for k, v in d["fields"].items()}
+          print("updateTime", d.get("updateTime"), "updatedAt", f.get("updatedAt"))
+          for i, it in enumerate(f.get("items", [])):
+              keep = {k: it[k] for k in ("section", "type", "title", "id", "no", "added", "anchor", "sermon", "fileId") if k in it}
+              print(i, json.dumps(keep, ensure_ascii=False))
           PY
