@@ -91,7 +91,8 @@ function setState(kind, text) { $("dot").className = "dot " + kind; $("state").t
 
 /** 날짜의 주보 데이터 (주간 준비에서 저장한 것 + 주보 고정 내용) */
 async function bulletinFor(date) {
-  const w = await getDoc(doc(db, "weeks", date));
+  const sunday = new Date(date + "T00:00:00Z").getUTCDay() === 0;
+  const w = await getDoc(doc(db, sunday ? "weeks" : "specials", date));   // 주일이 아닌 날은 특별예배 칸
   if (!w.exists()) throw new Error(`${date} 주보가 아직 저장되지 않았습니다 (주간 준비에서 저장·확정하세요)`);
   const f = await getDoc(doc(db, "config", "bulletin")).catch(() => null);
   return buildBulletinData({ date, ...w.data() }, f && f.exists() ? { ...FIXED_DEFAULT, ...f.data() } : null);

@@ -99,6 +99,19 @@ b, strong, .b { font-weight: 700; }
 .memo.lined { column-count: 1; display: grid; grid-template-rows: auto auto auto 1fr; }
 .memo .write { margin: 2mm 0 0; color: var(--c); font-weight: 700; font-size: .95em; }
 .memo .lines { background: linear-gradient(to top, var(--c-soft) 0, var(--c-soft) .35mm, transparent .35mm) 0 0 / 100% 10mm repeat-y; border-top: .35mm solid var(--c-soft); margin-top: 2mm; }
+/* 특별예배(성탄 등) 표지 띠 */
+.right.sp { grid-template-rows: auto auto 1fr auto; }
+.sp-band { position: relative; display: grid; grid-template-columns: 15mm 1fr 15mm; align-items: center; gap: 2mm; background: var(--c-light); border-radius: 3mm; padding: 2.2mm 3mm 2mm; overflow: hidden;
+  background-image: radial-gradient(circle, rgba(255,255,255,.95) 0 .45mm, transparent .5mm), radial-gradient(circle, rgba(255,255,255,.8) 0 .3mm, transparent .35mm);
+  background-size: 9mm 7mm, 6mm 9mm; background-position: 0 0, 3mm 4mm; }
+.sp-band svg { width: 13mm; height: 13mm; justify-self: center; }
+.sp-band .tx { text-align: center; }
+.sp-band .hl { font-weight: 700; font-size: 17pt; color: var(--c); letter-spacing: .04em; line-height: 1.2; }
+.sp-band .vs { font-size: 8.8pt; line-height: 1.45; margin-top: .6mm; word-break: keep-all; }
+.sp-band .vs b { color: var(--c); font-weight: 700; white-space: nowrap; }
+.head .no.sp { font-size: 12.5pt; }
+.right.sp .row { padding: .5mm 0; }
+.right.sp .order { padding-top: 1.6mm; padding-bottom: 1.4mm; }
 .warn { position: absolute; right: 4mm; bottom: 2mm; color: #c0392b; font-size: 8pt; font-family: sans-serif; }
 @media print { .warn { display: none; } }
 
@@ -150,6 +163,17 @@ b, strong, .b { font-weight: 700; }
   const kv = (l) => { const k = l.split(/\s*\|\s*/); return k.length > 1 ? k : [l, ""]; };
   const boldLabel = (l) => { const i = l.indexOf(":"); return i > 0 ? `<b>${esc(l.slice(0, i + 1))}</b>${esc(l.slice(i + 1))}` : esc(l); };
 
+  // 특별예배 표지 장식: 별 + 호랑가시 잎·열매 (성탄), 그 밖의 특별예배는 별만
+  function ornament(flip) {
+    const star = `<path d="M50 6 L59 36 L91 36 L65 54 L75 85 L50 66 L25 85 L35 54 L9 36 L41 36 Z" fill="#d9a521" stroke="#b9871a" stroke-width="2"/>`;
+    const leaf = (x, y, r) => `<path transform="translate(${x} ${y}) rotate(${r})" d="M0 0 C6 -9 16 -9 22 -2 C18 -1 17 4 20 7 C13 9 8 6 0 0 Z" fill="var(--c)"/>`;
+    return `<svg viewBox="0 0 100 100" ${flip ? 'style="transform:scaleX(-1)"' : ""} aria-hidden="true">${star}
+      <g opacity=".95">${leaf(52, 88, -20)}${leaf(48, 88, 200)}</g><circle cx="50" cy="90" r="4.2" fill="#c0392b"/><circle cx="57" cy="94" r="3.4" fill="#c0392b"/><circle cx="43" cy="94" r="3.4" fill="#c0392b"/></svg>`;
+  }
+  function specialBand(sp) {
+    if (!sp || !(sp.headline || sp.verse)) return "";
+    return `<div class="sp-band">${ornament(false)}<div class="tx">${sp.headline ? `<div class="hl">${esc(sp.headline)}</div>` : ""}${sp.verse ? `<div class="vs">“${esc(sp.verse)}” ${sp.verseRef ? `<b>(${esc(sp.verseRef)})</b>` : ""}</div>` : ""}</div>${ornament(true)}</div>`;
+  }
   async function render(d) {
     applyTheme(d.theme);
     const mapSrc = await tintMap(getComputedStyle(document.documentElement).getPropertyValue("--c").trim());
@@ -166,12 +190,13 @@ b, strong, .b { font-weight: 700; }
       <div class="box"><div class="tab">우리에게 오시는 길</div><div class="card map"><img id="map-img" alt="약도"></div></div>
     </div>
   </div>
-  <div class="col right">
+  <div class="col right${d.special && specialBand(d.special) ? " sp" : ""}">
     <div class="head">
       <div class="logos"><img class="hs" src="assets/bulletin/hapshin.png" alt=""><img class="lg" src="assets/bulletin/logo.png" alt="대구우리교회"></div>
-      <div class="no">제 ${esc(d.issueNo)}호 <span>_</span> ${esc(d.dateText)}</div>
+      ${d.special ? `<div class="no sp">${esc(d.dateText)}</div>` : `<div class="no">제 ${esc(d.issueNo)}호 <span>_</span> ${esc(d.dateText)}</div>`}
       <div class="motto">바른신학<br>바른교회<br>바른생활</div>
     </div>
+    ${d.special ? specialBand(d.special) : ""}
     <div class="mid">
       <div class="order-wrap">
         <div class="box"><div class="tab">${esc(d.serviceName || "주일 낮 예배")}</div>
@@ -179,7 +204,7 @@ b, strong, .b { font-weight: 700; }
         <div class="small">${f.offering ? "※ 헌금위원 - " + esc(f.offering) : ""}</div>
       </div>
       <div class="side">
-        <div class="box"><div class="tab">주일 오후 예배</div><div class="card center">${lines(d.afternoon).map(esc).join("<br>")}</div></div>
+        ${String(d.afternoon || "").trim() ? `<div class="box"><div class="tab">주일 오후 예배</div><div class="card center">${lines(d.afternoon).map(esc).join("<br>")}</div></div>` : ""}
         <div class="box"><div class="tab">주중 예배 안내 <small>(생명의삶 Q.T)</small></div><div class="card center">${lines(f.weekday).map(esc).join("<br>")}</div></div>
         <div class="box"><div class="tab">우리의 일꾼</div><div class="card workers fit" data-max="8.6" data-min="6.5">${lines(f.workers).map(boldLabel).join("<br>")}</div></div>
         <div class="box"><div class="tab">교회 비전 — ${esc(f.visionTitle || "제자 양육")}</div><div class="card">${lines(f.vision).map(esc).join("<br>")}</div></div>
@@ -196,7 +221,7 @@ b, strong, .b { font-weight: 700; }
   </div>
 </section>
 <section class="page p2">
-  <div class="tab">주일 말씀 메모</div>
+  <div class="tab">${esc(d.memoTitle || "주일 말씀 메모")}</div>
   ${String(d.summary || "").trim() ? `<div class="memo fitcol" data-max="13" data-min="8.5">
     <p class="title">${esc(d.sermonTitle)}</p><p class="pass">${esc(d.passage)}${d.preacher && d.preacher !== "이상후 목사" ? " · " + esc(d.preacher) : ""}</p>
     ${memoHtml(d.summary)}

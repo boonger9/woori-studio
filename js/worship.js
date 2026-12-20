@@ -106,7 +106,8 @@ export function buildPassageMessage(title, passage, passageText) {
 
 export function koreanDate(date) {
   const [y, m, d] = date.split("-").map(Number);
-  return `${y}년 ${m}월 ${d}일 주일`;
+  const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();   // 주일이 아닌 날(성탄절 등)은 요일로
+  return `${y}년 ${m}월 ${d}일 ${wd === 0 ? "주일" : "(" + "일월화수목금토"[wd] + ")"}`;
 }
 
 /* ---------- 예배 순서 → 슬라이드 항목 ---------- */
@@ -156,7 +157,7 @@ const CREED = [
 
 /** 주일 낮 예배 (8월 2일 주보 순서 기준) */
 function buildSundayItems(w) {
-  const items = [{ section: "예배 전", type: "cover", title: "주일 낮 예배", subtitle: koreanDate(w.date) }];
+  const items = [{ section: "예배 전", type: "cover", title: (w.special && w.special.name) || "주일 낮 예배", subtitle: koreanDate(w.date) }];
   items.push(...videoAt(w, "start", "예배 전"));
   // 주보에는 '묵도기원' 옆에 적지만 실제로는 예배 전 찬양 → 두 곡을 부른 뒤 묵도기원
   (w.prelude || []).filter(Boolean).forEach((n) => items.push(H("예배 전 찬양", n)));

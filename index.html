@@ -127,6 +127,7 @@ import { auth, login, logout, isAllowed, db, doc, getDoc } from "./js/firebase.j
 import { nextSunday, upcomingSunday, isSunday, dayLabel, todayKST } from "./js/deck.js";
 import { collection, query, where, getDocs } from "./js/firebase.js";
 import { isFifthSunday, koreanDate } from "./js/worship.js";
+import { bulletinFor } from "./js/media.js";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 
 const who = document.getElementById("who"), btn = document.getElementById("auth-btn");
@@ -146,7 +147,7 @@ async function weekProgress(d = upcomingSunday()) {
     ["기도·소식", !!w.prayer, "prepare.html"],
     ["오후 예배", !!(w.afternoon && (w.afternoon.title || w.afternoon.on === false)), "prepare.html"],
     ["확정", !!w.confirmedAt, "prepare.html"],
-    ["주보 PDF", !!(m.bulletin && m.bulletin.date === d && m.bulletin.ok), "print.html?date=" + d],
+    ["주보 PDF", !!(bulletinFor(m, d) || {}).ok, "print.html?date=" + d],
     ["콘티", !!w.contiDoc, "print.html?date=" + d],
   ];
   const n = steps.filter((x) => x[1]).length;
@@ -161,17 +162,25 @@ async function weekProgress(d = upcomingSunday()) {
 
 /** 주일이 아닌 날(수요기도회·성탄절·송구영신 등): 그날 예배 순서가 있는지 + 바로 가기 */
 async function otherDay(d, my) {
-  let deck = null;
+  let deck = null, sp = null, m = {};
   try { const s = await getDoc(doc(db, "decks", d)); deck = s.exists() ? s.data() : null; } catch (e) {}
+  try { const s = await getDoc(doc(db, "specials", d)); sp = s.exists() ? s.data() : null; } catch (e) {}
+  try { m = await (await fetch("media/manifest.json", { cache: "no-store" })).json(); } catch (e) {}
   if (my !== wkReq) return;
   const n = deck ? (deck.items || []).length : 0;
-  document.getElementById("wk-title").textContent = `${dayLabel(d)} ${deck ? (deck.title || "예배") : "예배"} 준비`;
-  document.getElementById("wk-n").textContent = deck ? `순서 ${n}개` : "아직 없음";
-  document.getElementById("wk-fill").style.width = deck ? "100%" : "0%";
+  const name = (sp && sp.special && sp.special.name) || (deck && deck.title) || "예배";
+  const bul = bulletinFor(m, d);
+  const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  document.getElementById("wk-title").textContent = `${dayLabel(d)} ${name} 준비`;
+  document.getElementById("wk-n").textContent = sp ? (sp.confirmedAt ? "특별예배 확정됨" : "특별예배 작성 중") : deck ? `순서 ${n}개` : "아직 없음";
+  document.getElementById("wk-fill").style.width = sp && sp.confirmedAt ? "100%" : sp || deck ? "50%" : "0%";
+  // 두 갈래: ① 주보까지 만드는 특별예배(성탄·송구영신 등) ② 화면 순서만(수요기도회 등)
   document.getElementById("wk-steps").innerHTML = `<div class="wk-acts">
-    <a class="btn primary" href="service.html?date=${d}">${deck ? "✏ 순서 고치기·화면 넣기" : "📅 이 날 예배 순서 만들기"}</a>
+    <a class="btn primary" href="prepare.html?date=${d}">🎄 특별예배 준비 (주보 + 화면)</a>
+    <a class="btn" href="service.html?date=${d}">${deck ? "✏ 화면 순서 고치기·화면 넣기" : "📅 화면 순서만 만들기 (주보 없이)"}</a>
     ${deck ? `<a class="btn" href="presenter.html?deck=${d}">🖥 발표자 화면에서 열기</a>` : ""}
-    <a class="btn" href="print.html?date=${d}">🖨 인쇄방</a></div>`;
+    <a class="btn" href="print.html?date=${d}">🖨 인쇄방${bul && bul.ok ? " (주보 PDF ✅)" : ""}</a></div>
+    <p class="hint" style="margin:8px 0 0">성탄절처럼 <b>주보가 필요한 예배</b>는 [🎄 특별예배 준비]에서 — 주일 주보와 따로 만들어집니다. 수요기도회처럼 화면만 필요하면 [화면 순서만].${sp && !sp.confirmedAt ? " · <b>작성 중인 내용이 있습니다 (아직 확정 전)</b>" : ""}${bul && bul.ok ? ` · 주보: ${esc(bul.name)}` : ""}</p>`;
   document.getElementById("wk").hidden = false;
 }
 
@@ -194,7 +203,13 @@ async function datePicker() {
   // 다가오는 다른 날 예배 (이미 만든 것)
   try {
     const snap = await getDocs(query(collection(db, "decks"), where("date", ">=", todayKST())));
-    const list = snap.docs.map((x) => ({ id: x.id, ...x.data() })).filter((x) => !isSunday(x.id) && /^\d{4}-\d{2}-\d{2}$/.test(x.id)).sort((a, b) => a.id.localeCompare(b.id)).slice(0, 6);
+    let list = snap.docs.map((x) => ({ id: x.id, ...x.data() })).filter((x) => !isSunday(x.id) && /^\d{4}-\d{2}-\d{2}$/.test(x.id));
+    // 특별예배(아직 화면 확정 전이라 덱이 없는 것도)
+    try {
+      const sps = await getDocs(query(collection(db, "specials"), where("date", ">=", todayKST())));
+      sps.docs.forEach((x) => { const v = x.data(), t = (v.special && v.special.name) || "특별예배"; const o = list.find((y) => y.id === x.id); if (o) o.title = t; else list.push({ id: x.id, title: t }); });
+    } catch (e) { console.warn("특별예배 목록", e); }
+    list = list.sort((a, b) => a.id.localeCompare(b.id)).slice(0, 6);
     document.getElementById("d-others").innerHTML = list.map((x) => `<button class="chip" type="button" data-d="${x.id}">${dayLabel(x.id).replace(/^\d+년 /, "")} ${String(x.title || "").replace(/</g, "&lt;")}</button>`).join(" ");
     document.getElementById("d-others").onclick = (e) => { const b = e.target.closest("[data-d]"); if (b) pick(b.dataset.d); };
   } catch (e) { console.warn("다른 날 예배 목록", e); }

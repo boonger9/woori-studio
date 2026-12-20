@@ -46,6 +46,21 @@ export const defaultIssueNo = (date) => BASE.issue + weeksFrom(date);
 export const defaultHeidelberg = (date) => ((BASE.heidelberg - 1 + weeksFrom(date)) % 52 + 52) % 52 + 1;
 
 const dateText = (date) => { const [y, m, d] = date.split("-"); return `${y}. ${m}. ${d}`; };
+const WEEKDAY = ["일", "월", "화", "수", "목", "금", "토"];
+const weekday = (date) => WEEKDAY[new Date(date + "T00:00:00Z").getUTCDay()];
+
+/** 특별예배(주일이 아닌 날) 기본값: 날짜로 예배 이름·주보 이름·표지 문구를 짐작 (목사님이 고칠 수 있음)
+ *  표지 성경 구절은 저작권이 끝난 개역한글판 */
+export function specialDefaults(date) {
+  const md = String(date || "").slice(5);
+  if (md === "12-24" || md === "12-25") return { name: "성탄 감사 예배", label: "성탄", theme: "#2e7d4f",
+    headline: "기쁘다 구주 오셨네", verse: "오늘날 다윗의 동네에 너희를 위하여 구주가 나셨으니 곧 그리스도 주시니라", verseRef: "누가복음 2:11" };
+  if (md === "12-31") return { name: "송구영신 예배", label: "송구영신", theme: "#2b4c8c",
+    headline: "주님과 함께 새해로", verse: "보라 내가 새 일을 행하리니 이제 나타낼 것이라", verseRef: "이사야 43:19" };
+  if (md === "01-01") return { name: "신년 감사 예배", label: "신년", theme: "#2b4c8c",
+    headline: "새해에도 주님과 함께", verse: "보라 내가 새 일을 행하리니 이제 나타낼 것이라", verseRef: "이사야 43:19" };
+  return { name: "특별 예배", label: "특별", theme: "#217fac", headline: "", verse: "", verseRef: "" };
+}
 const hy = (o) => (o && o.no ? `${o.no}장` : "");
 
 /** w: 주간 준비 화면의 collect() 결과 */
@@ -78,8 +93,27 @@ export function buildBulletinData(w, fixed) {
     R(true, "폐회찬송", `${CLOSING_HYMN.no}장`);
     R(true, "축도", w.preacher);
   }
+  if (w.special) {   // 특별예배: 호수·오후 예배 없음, 표지만 바뀜 (교회 소식·말씀 메모는 주일 주보와 같음)
+    const sp = { ...specialDefaults(w.date), ...w.special };
+    return {
+      date: w.date, isPraise: false, rev: w.bulletinRev || undefined,
+      special: { name: sp.name, label: sp.label, headline: sp.headline || "", verse: sp.verse || "", verseRef: sp.verseRef || "" },
+      theme: w.bulletinTheme || sp.theme,
+      issueNo: "",
+      dateText: `${dateText(w.date)} (${weekday(w.date)})`,
+      serviceName: sp.name,
+      memoTitle: `${sp.label} 말씀 메모`,
+      preacher: w.preacher,
+      order,
+      afternoon: "",
+      notices: w.notices || "",
+      sermonTitle: w.sermonTitle, passage: w.passage,
+      summary: w.summaryFull || "",
+      fixed: f,
+    };
+  }
   return {
-    date: w.date, isPraise: !!w.isPraise,
+    date: w.date, isPraise: !!w.isPraise, rev: w.bulletinRev || undefined,
     theme: w.bulletinTheme || defaultTheme(w.isPraise),
     issueNo: w.issueNo || defaultIssueNo(w.date),
     dateText: dateText(w.date),

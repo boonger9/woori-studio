@@ -65,3 +65,12 @@ export function pollMissingMedia(getSlides, _unused, onNew, everyMs = 30000) {
   return setInterval(tick, everyMs);
 }
 
+
+/** 그 날짜의 주보 PDF 정보 (주일 주보·특별예배 주보 모두). 없으면 null
+ *  manifest.bulletins[날짜] (새 방식) → 예전 방식 manifest.bulletin(하나뿐) 순서로 찾음 */
+export function bulletinFor(manifest, date) {
+  if (!manifest || !date) return null;
+  const b = (manifest.bulletins || {})[date];
+  if (b) return b;
+  return manifest.bulletin && manifest.bulletin.date === date ? manifest.bulletin : null;
+}

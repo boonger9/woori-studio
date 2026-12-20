@@ -64,6 +64,7 @@
   <div class="box" id="start-box" hidden>
     <h2>이 날 예배가 아직 없습니다 — 어떻게 시작할까요?</h2>
     <div class="starts">
+      <a class="btn" id="st-special" href="prepare.html"><b>🎄 주보까지 함께 만들기 (특별예배)</b><small>성탄절·송구영신처럼 주보가 필요한 예배. 주일 주보 틀 그대로(표지만 바뀜), 주일 주보와 따로 만들어집니다.</small></a>
       <button class="btn" id="st-basic"><b>📋 기본 틀로 시작</b><small>표지 · 묵도기원 · 대표기도 · 말씀 · 축도 · 로고. 사이사이에 찬송·성경·PPT를 넣으세요.</small></button>
       <button class="btn" id="st-blank"><b>⬜ 빈 순서로 시작</b><small>표지와 교회 로고만. 처음부터 마음대로.</small></button>
       <div class="btn" style="cursor:default"><b>📑 다른 날 순서 복사</b><small>예) 지난 성탄절·수요기도회 순서를 그대로 가져와 고치기</small>
@@ -127,8 +128,9 @@ requireLogin($("gate"), () => {
   $("date").value = /^\d{4}-\d{2}-\d{2}$/.test(q || "") ? q : upcomingSunday();
   let date = "", deck = null, unwatch = null, saving = false, baseHint = "";
 
-  const sunday = () => isSunday(date);
-  const editable = (it) => !sunday() || it.added;   // 주일: 주간 준비가 만든 순서는 그대로 두고 넣은 화면만 고침
+  // 주일, 또는 특별예배 준비(주간 준비)에서 확정한 날: 순서는 주간 준비가 만들고 여기서는 넣은 화면만 고침
+  const sunday = () => isSunday(date) || !!(deck && deck.fromWeek);
+  const editable = (it) => !sunday() || it.added;
 
   function open(d) {
     date = d; deck = null;
@@ -136,6 +138,7 @@ requireLogin($("gate"), () => {
     $("day").textContent = dayLabel(d);
     $("go-pres").href = "presenter.html?deck=" + d;
     $("go-print").href = "print.html?date=" + d;
+    $("st-special").href = "prepare.html?date=" + d;
     baseHint = sunday()
       ? `주일 예배는 <a href="prepare.html?date=${d}">주간 준비</a>에서 [확정하기]로 만듭니다. 여기서는 <b>원하는 자리에 화면을 더 넣을 수</b> 있고, 넣은 화면은 다시 확정해도 그 자리에 남습니다.`
       : `주일이 아닌 날(수요기도회·성탄절·송구영신 등)은 여기서 <b>순서를 마음대로</b> 만듭니다. 만든 순서는 발표자 화면·폰 리모컨·송출 화면에서 이 날짜로 엽니다.`;
@@ -152,6 +155,7 @@ requireLogin($("gate"), () => {
     $("info-box").hidden = !has || sunday();
     $("order-box").hidden = !has;
     $("bar").hidden = !has;
+    if (has && deck.fromWeek && !isSunday(date)) baseHint = `이 날은 <a href="prepare.html?date=${date}">🎄 특별예배 준비</a>에서 [확정하기]로 만든 예배입니다 (주보와 같은 순서). 순서 자체는 그곳에서 고치고, 여기서는 <b>원하는 자리에 화면을 더 넣을 수</b> 있습니다. 넣은 화면은 다시 확정해도 그 자리에 남습니다.`;
     $("kind-hint").innerHTML = baseHint + (sunday() && !has ? ` <b>이 주일은 아직 확정 전입니다.</b> 먼저 <a href="prepare.html?date=${date}">주간 준비</a>에서 확정해 주세요.` : "");
     if (!has) return;
     if (document.activeElement !== $("title")) $("title").value = deck.title || "";

@@ -221,7 +221,7 @@ export function mountMediaWatch({ getDate, getItems, getManifest, host = null, e
 
 /* ---------- ＋ 화면 넣기 창 ---------- */
 const KINDS = [
-  ["file", "📎", "그림·PPT·PDF·영상 파일"],
+  ["file", "📎", "그림·PPT·영상 파일 · 구글 슬라이드 링크"],
   ["folder", "🗂", "설교그림 폴더에서"],
   ["hymn", "🎵", "찬송"],
   ["responsive", "📜", "교독문"],
@@ -296,7 +296,23 @@ export function openAddDialog(opts) {
   const forms = {
     file: () => {
       form.innerHTML = `<p class="hint">PPT·PDF는 장마다 그림으로 바뀌어 순서대로 나옵니다 (<b>3~5분</b> 걸림, 다 되면 저절로 보임). 그림·GIF는 한 장, 영상은 재생 화면이 됩니다. 여러 개를 한 번에 골라도 됩니다.</p>
-        ${row(`<input type="file" data-file multiple accept="image/*,.gif,.ppt,.pptx,.pdf,video/*">`)}`;
+        ${row(`<input type="file" data-file multiple accept="image/*,.gif,.ppt,.pptx,.pdf,video/*">`)}
+        <form class="ak-f" data-linkf style="margin-top:6px"><b>또는 구글 슬라이드 링크 붙여넣기</b>
+        ${row(`<input type="url" data-link placeholder="https://docs.google.com/presentation/d/… (드라이브의 PPT·PDF 링크도 됩니다)" style="flex:1;min-width:0">${goBtn("링크로 넣기")}`)}
+        <small class="hint">슬라이드를 PPT로 받아 그림으로 바꿉니다. 열리지 않으면 슬라이드 [공유]에서 "링크가 있는 모든 사용자"로 바꿔 주세요.</small></form>`;
+      form.querySelector("[data-linkf]").onsubmit = async (e) => {
+        e.preventDefault();
+        const inp = form.querySelector("[data-link]"), url = inp.value.trim();
+        if (!/docs\.google\.com|drive\.google\.com/.test(url)) { say("⚠ 구글 슬라이드·드라이브 주소를 붙여 넣어 주세요.", true); return; }
+        say("링크의 슬라이드를 가져오는 중… (10~30초)");
+        try {
+          const r = await callGas("importSlidesLink", { date, url });
+          inp.value = "";
+          await add([{ type: "art", id: r.file.id, title: r.file.title }], `✔ "${r.file.title}"을(를) 넣었습니다. 그림으로 바꾸는 중입니다 (3~5분, 다 되면 저절로 나옵니다).`);
+        } catch (er) {
+          say("⚠ " + (/알 수 없는 요청/.test(er.message) ? "Apps Script를 새 버전으로 배포해야 링크 넣기가 켜집니다 (주간 준비 → 🩺 점검 안내)." : er.message), true);
+        }
+      };
       form.querySelector("[data-file]").onchange = async (e) => {
         const list = [...e.target.files]; e.target.value = "";
         const out = [], bad = [];

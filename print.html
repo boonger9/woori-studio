@@ -99,7 +99,8 @@
 import { watchUpdates } from "./js/update.js";
 watchUpdates();
 import { requireLogin, db, doc, getDoc, setDoc, onSnapshot, collection, getDocs, query, orderBy, limit } from "./js/firebase.js";
-import { upcomingSunday as nextSunday } from "./js/deck.js";
+import { upcomingSunday as nextSunday, isSunday } from "./js/deck.js";
+import { bulletinFor } from "./js/media.js";
 import { callGas } from "./js/backend.js";
 import { printSource, openSource, sendJob, parsePages, makePrintFile, sharePrintFile, matchTabs, IS_IOS, IS_PHONE } from "./js/printkit.js";
 
@@ -127,7 +128,7 @@ requireLogin($("gate"), async () => {
   try { const d = localStorage.getItem("woori-studio:print-dest"); if (d) prefs.dest = d; } catch (e) {}
   const qd = new URLSearchParams(location.search).get("date");
   $("date").value = qd || (manifest.bulletin && manifest.bulletin.date >= nextSunday() ? manifest.bulletin.date : nextSunday());
-  $("date").onchange = async () => { await loadWeek(); render(); };
+  $("date").onchange = async () => { await loadWeek(); nameBulletin(); render(); };
   await loadWeek();
   buildRows(); render();
   workbooks.forEach((w) => loadWorkbook(w));
@@ -138,8 +139,17 @@ requireLogin($("gate"), async () => {
 
 async function loadWeek() {
   week = null;
-  try { const w = await getDoc(doc(db, "weeks", $("date").value)); week = w.exists() ? w.data() : null; } catch (e) {}
+  const d = $("date").value;
+  // 주일은 주일 칸(weeks), 주일이 아닌 날은 특별예배 칸(specials) — 둘은 섞이지 않음
+  try { const w = await getDoc(doc(db, isSunday(d) ? "weeks" : "specials", d)); week = w.exists() ? w.data() : null; } catch (e) {}
 }
+/** 주보 줄 이름: 주일 주보 / 성탄 주보 … */
+const bulletinRowName = () => {
+  if (isSunday($("date").value)) return "주일 주보";
+  const sp = (week && week.special) || {}, b = bulletinFor(manifest, $("date").value) || {};
+  return `${sp.label || b.label || "특별예배"} 주보`;
+};
+function nameBulletin() { rows.forEach((r) => { if (r.kind === "bulletin") r.name = bulletinRowName(); }); }
 async function loadWorkbook(w) {
   try {
     const r = await callGas("listWorkbook", { folderId: w.folderId });
@@ -151,7 +161,7 @@ async function loadWorkbook(w) {
 /** 기본 줄 + 지난번에 더해 둔 줄 */
 function buildRows() {
   const base = [
-    { key: "bulletin", kind: "bulletin", name: "주일 주보" },
+    { key: "bulletin", kind: "bulletin", name: bulletinRowName() },
     { key: "conti", kind: "conti", name: "콘티 (악보)" },
     ...workbooks.map((w) => ({ key: "wb:" + w.key, kind: "workbook", name: w.name + " 워크북", wb: w })),
   ];
@@ -178,11 +188,11 @@ function savePrefs() {
 function status(r) {
   const d = $("date").value;
   if (r.kind === "bulletin") {
-    const b = manifest.bulletin;
-    if (b && b.date === d && b.ok) return { cls: "ok", text: "확정 PDF 준비됨", sub: b.name || "" };
+    const b = bulletinFor(manifest, d);
+    if (b && b.ok) return { cls: "ok", text: "확정 PDF 준비됨", sub: b.name || "" };
     if (week && week.confirmedAt) return { cls: "warn", text: "PDF 만드는 중이거나 확인 필요", sub: `확정 ${hm(week.confirmedAt)} · 4~6분 뒤 새로 고침` };
     if (week) return { cls: "warn", text: "아직 확정 전", sub: "주간 준비에서 [확정하기]를 눌러야 PDF가 생깁니다" };
-    return { cls: "no", text: "이 주일 자료 없음", sub: "" };
+    return { cls: "no", text: isSunday(d) ? "이 주일 자료 없음" : "이 날 주보 자료 없음", sub: isSunday(d) ? "" : "주보가 필요하면 홈 → 날짜 고르기 → [🎄 특별예배 준비]" };
   }
   if (r.kind === "conti") {
     const c = week && week.contiDoc;

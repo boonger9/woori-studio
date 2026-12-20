@@ -29,7 +29,7 @@ const CONFIG = {
 };
 
 /** 예배 스튜디오가 기대하는 Apps Script 버전 (주간 준비 ⚙ 점검에서 비교) — 코드를 바꿀 때마다 올림 */
-const GAS_VERSION = '2026-12-17b';
+const GAS_VERSION = '2026-12-21a';
 
 /** ⚙ 점검: 이 Apps Script가 할 수 있는 것과 폴더·키 상태 */
 function health_() {
@@ -86,7 +86,7 @@ function doPost(e) {
       findManuscripts: findManuscripts_, getManuscript: getManuscript_,
       uploadBulletin: uploadBulletin_, publishBulletin: publishBulletin_, publishSermon: publishSermon_,
       listGospel: listGospel_, getGospelFile: getGospelFile_, getMediaFile: getGospelFile_,
-      listSermonArt: listSermonArt_, uploadSermonArt: uploadSermonArt_, listBgm: listBgm_, listHeidelberg: listHeidelberg_, saveBulletinData: saveBulletinData_, getBulletinData: getBulletinData_,
+      listSermonArt: listSermonArt_, uploadSermonArt: uploadSermonArt_, importSlidesLink: importSlidesLink_, listBgm: listBgm_, listHeidelberg: listHeidelberg_, saveBulletinData: saveBulletinData_, getBulletinData: getBulletinData_,
       createSchoolDoc: createSchoolDoc_, listScores: listScores_, uploadConti: uploadConti_,
       aiGenerate: aiGenerate_, updateWeekly: updateWeekly_, addWeekly: addWeekly_, ping: () => ({ ok: true, now: new Date().toISOString(), version: GAS_VERSION }),
       health: health_, shareBgm: shareBgm_, backupWeek: backupWeek_, heidelbergPdf: heidelbergPdf_,
@@ -276,6 +276,34 @@ function uploadSermonArt_({ date, name, mimeType, base64, to }) {
   const t = f.getMimeType();
   if (/^video\//.test(t)) { try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {} }
   return { ok: true, file: { id: f.getId(), name: f.getName(), title: f.getName().replace(/\.[^.]+$/, ''), mimeType: t, size: f.getSize() }, folderUrl: folder.getUrl() };
+}
+
+/**
+ * 구글 슬라이드(또는 드라이브의 PPT·PDF) 링크 → 설교그림/날짜 폴더에 PPT로 복사 (그 뒤는 올린 파일과 똑같이 그림으로 바뀜)
+ *  url: https://docs.google.com/presentation/d/…/edit  ·  https://drive.google.com/file/d/…/view
+ */
+function importSlidesLink_({ date, url }) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) throw new Error('날짜가 없습니다');
+  const m = String(url || '').match(/\/d\/([-\w]{20,})/) || String(url || '').match(/[?&]id=([-\w]{20,})/);
+  if (!m) throw new Error('구글 슬라이드·드라이브 주소를 알아보지 못했습니다. 주소 전체를 붙여 넣어 주세요.');
+  let src;
+  try { src = DriveApp.getFileById(m[1]); }
+  catch (e) { throw new Error('이 링크의 파일을 열 수 없습니다. 슬라이드에서 [공유] → "링크가 있는 모든 사용자"로 바꾸거나, 이 구글 계정에 공유해 주세요.'); }
+  const title = src.getName().replace(/\.[^.]+$/, '').replace(/[\\/]/g, '_').slice(0, 80) || '슬라이드';
+  const mt = src.getMimeType();
+  let blob;
+  if (mt === MimeType.GOOGLE_SLIDES) {
+    const res = UrlFetchApp.fetch('https://docs.google.com/presentation/d/' + m[1] + '/export/pptx',
+      { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+    if (res.getResponseCode() === 200) blob = res.getBlob().setName(title + '.pptx');
+    else blob = src.getAs(MimeType.PDF).setName(title + '.pdf');   // PPT로 못 받으면 PDF로 (그림으로 바뀌는 것은 같음)
+  } else if (/presentation|powerpoint|pdf/.test(mt) || /\.(pptx?|pdf)$/i.test(src.getName())) {
+    blob = src.getBlob().setName(src.getName());
+  } else throw new Error('구글 슬라이드·PPT·PDF 링크만 넣을 수 있습니다 (이 파일: ' + mt + ')');
+  if (blob.getBytes().length > 45 * 1024 * 1024) throw new Error('파일이 45MB를 넘습니다');
+  const folder = sermonArtFolder_(date);
+  const f = folder.createFile(blob);
+  return { ok: true, file: { id: f.getId(), name: f.getName(), title: title, mimeType: f.getMimeType(), size: f.getSize() }, folderUrl: folder.getUrl() };
 }
 
 /** 배경음악 폴더: 설교그림 폴더와 같은 곳(설교)의 'BGM' 폴더 (없으면 만듦) */
@@ -555,9 +583,19 @@ function printPdf_({ kind, date, folderId, fileId, tabs }) {
   if (kind === 'bulletin') {
     const review = subFolder_(DriveApp.getFolderById(CONFIG.BULLETIN_PARENT_ID), CONFIG.REVIEW_FOLDER_NAME);
     const pub = DriveApp.getFolderById(CONFIG.BULLETIN_FOLDER_ID);
-    for (const folder of [review, pub]) for (const praise of [false, true]) {
+    for (const folder of [review, pub]) {
+      for (const praise of [false, true]) {
+        if (file) break;
+        const it = folder.getFilesByName(bulletinName_(date, praise)); if (it.hasNext()) file = it.next();
+      }
+      // 특별예배 주보 (예: 251225성탄주보.pdf) — 날짜로 시작하고 '주보.pdf'로 끝나는 가장 최근 파일
+      if (!file) {
+        const yy = toYymmdd_(date), it = folder.searchFiles("title contains '" + yy + "' and trashed = false");
+        let best = null;
+        while (it.hasNext()) { const f = it.next(); const n = f.getName(); if (n.indexOf(yy) === 0 && /주보[^/]*\.pdf$/.test(n) && (!best || f.getLastUpdated() > best.getLastUpdated())) best = f; }
+        file = best;
+      }
       if (file) break;
-      const it = folder.getFilesByName(bulletinName_(date, praise)); if (it.hasNext()) file = it.next();
     }
     if (!file) throw new Error(date + ' 주보 PDF가 아직 없습니다. 주간 준비에서 [확정하기] 뒤 4~6분 기다려 주세요.');
   } else if (kind === 'conti') {
@@ -692,12 +730,15 @@ function manuscriptFlow_(body, date) {
 
 /* ---------- 주보 PDF ---------- */
 
-function bulletinName_(date, isPraise) {
+/** 주보 파일 이름: 251220주일주보.pdf · 251227주보(찬양예배).pdf · 특별예배는 251225성탄주보.pdf (label='성탄') */
+function bulletinName_(date, isPraise, label) {
+  const lb = String(label || '').replace(/[^0-9A-Za-z가-힣]/g, '').slice(0, 10);
+  if (lb) return toYymmdd_(date) + lb + '주보.pdf';
   return toYymmdd_(date) + (isPraise ? '주보(찬양예배).pdf' : '주일주보.pdf');
 }
 
-function uploadBulletin_({ date, isPraise, base64 }) {
-  const name = bulletinName_(date, isPraise);
+function uploadBulletin_({ date, isPraise, label, base64 }) {
+  const name = bulletinName_(date, isPraise, label);
   const bytes = Utilities.base64Decode(base64);
   if (bytes.length > CONFIG.MAX_PDF_BYTES) throw new Error('PDF가 20MB를 넘습니다');
   const review = subFolder_(DriveApp.getFolderById(CONFIG.BULLETIN_PARENT_ID), CONFIG.REVIEW_FOLDER_NAME);
@@ -705,8 +746,8 @@ function uploadBulletin_({ date, isPraise, base64 }) {
   return { ok: true, stage: 'review', name, id: file.getId(), url: file.getUrl() };
 }
 
-function publishBulletin_({ date, isPraise }) {
-  const name = bulletinName_(date, isPraise);
+function publishBulletin_({ date, isPraise, label }) {
+  const name = bulletinName_(date, isPraise, label);
   const review = subFolder_(DriveApp.getFolderById(CONFIG.BULLETIN_PARENT_ID), CONFIG.REVIEW_FOLDER_NAME);
   const src = review.getFilesByName(name);
   if (!src.hasNext()) throw new Error('검토본이 없습니다: ' + name);
