@@ -1,0 +1,37 @@
+name: 진단 - Apps Script 그림 목록 부탁
+on:
+  push:
+    branches: [diag-gas]
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GAS_URL: ${{ secrets.GAS_URL }}
+      STUDIO_SECRET: ${{ secrets.STUDIO_SECRET }}
+    steps:
+      - name: Apps Script 호출
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          url, sec = os.environ["GAS_URL"], os.environ["STUDIO_SECRET"]
+          def call(action, **kw):
+              body = json.dumps({"action": action, "secret": sec, **kw}).encode()
+              req = urllib.request.Request(url, data=body, headers={"Content-Type": "text/plain;charset=utf-8"})
+              try:
+                  with urllib.request.urlopen(req, timeout=120) as r:
+                      t = r.read().decode("utf-8", "replace")
+              except Exception as e:
+                  t = "HTTP 오류: " + repr(e)
+              if action == "addWeekly":
+                  try:
+                      d = json.loads(t); d.pop("weekly", None); t = json.dumps(d, ensure_ascii=False) + "  (weekly 생략)"
+                  except Exception: pass
+              print(f"=== {action} ===\n{t[:1500]}\n")
+          call("ping")
+          call("health")
+          # 오늘 목록에 아무것도 더하지 않고 '목록 저장'만 시험 (내용은 그대로)
+          call("addWeekly", add={"date": "2026-12-20"})
+          PY
