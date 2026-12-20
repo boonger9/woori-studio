@@ -68,9 +68,8 @@
     </div>
 
     <!-- ② 가운데 세로 줄: 예배 전체 화면 (위아래로 스크롤, 누르면 바로 이동) -->
-    <div class="pr-thumbs" id="thumbs">
-      <div class="pr-label"><span id="strip-title">전체 화면</span><span id="strip-hint"></span><button type="button" class="pr-ro-btn" id="reorder" title="예배 순서를 끌어서(또는 ▲▼로) 옮기기">↕ 순서 옮기기</button></div>
-      <div class="pr-ro-note" id="ro-note" hidden>⠿ 끌어서 옮기거나 ▲▼를 누르세요. 여러 장짜리 찬송·PPT는 통째로 움직이고, 송출 중인 화면은 그대로 이어집니다. 다 옮기면 위의 <b>✔ 다 옮겼음</b>.</div>
+    <div class="pr-thumbs">
+      <div class="pr-label"><span id="strip-title">전체 화면</span><span id="strip-hint"></span><span class="pr-drag-tip" title="슬라이드를 마우스로 누른 채 끌어서 놓으면 순서가 바뀝니다 (한 번 누르면 송출)">↕ 끌어서 순서 바꾸기</span></div>
       <div class="pr-vstrip" id="strip" aria-label="예배 전체 화면"></div>
     </div>
 
@@ -221,10 +220,8 @@ requireLogin($("gate"), (user) => {
   // ② 가운데 세로 줄: 예배 전체 화면 (위아래로 스크롤, 누르면 바로 이동)
   let stripKey = "", thObs = null, userScrollAt = 0, autoScrolling = false;
   $("strip").addEventListener("scroll", () => { if (!autoScrolling) userScrollAt = Date.now(); }, { passive: true });
-  let reorder = false;
-  const stripSig = () => `${deckId}:${reorder ? "ro" : "sl"}:` + slides.map((s) => `${s.itemIndex}.${s.type}.${s.image || s.title || ""}`).join("|");
+  const stripSig = () => `${deckId}:` + slides.map((s) => `${s.itemIndex}.${s.type}.${s.image || s.title || ""}`).join("|");
   function buildStrip() {
-    if (reorder) return buildReorder();
     const secs = new Map(sectionsOf(slides).map((x) => [x.index, x.label]));
     const cap = (s, j) => {
       const r = s.type === "image" ? songRange(slides, j) : null;
@@ -245,7 +242,6 @@ requireLogin($("gate"), (user) => {
   function renderStrip(i) {
     const key = stripSig();
     if (key !== stripKey) { stripKey = key; buildStrip(); }
-    if (reorder) { document.querySelectorAll("#strip .ro-it").forEach((r) => r.classList.toggle("cur", +r.dataset.it === (slides[i] || {}).itemIndex)); return; }
     const r = songRange(slides, i);
     const verses = r && r.current ? new Set(slides.slice(r.from, r.to + 1).map((s) => s.verse).filter(Boolean)) : new Set();
     $("strip-hint").textContent = verses.size > 1 ? `숫자 1~${verses.size}: 절` : "";
@@ -376,13 +372,9 @@ requireLogin($("gate"), (user) => {
   $("m-black").onclick = () => toggle("black");
   $("m-logo").onclick = () => toggle("logo");
   $("list").onclick = (e) => { const b = e.target.closest("button"); if (b) go({ index: +b.dataset.i, mode: "slide" }); };
+  let stripDragged = false;   // 방금 끌어서 옮겼으면 그 '누름'은 송출로 치지 않음
   $("strip").onclick = (e) => {
-    if (reorder) {   // 순서 옮기기 중: ▲▼만 동작, 화면은 넘기지 않음
-      const b = e.target.closest("button[data-mv]"); if (!b) return;
-      const from = +b.closest(".ro-it").dataset.it, to = from + (+b.dataset.mv);
-      moveItem(from, to);
-      return;
-    }
+    if (stripDragged) { stripDragged = false; return; }
     const b = e.target.closest("button"); if (b && b.dataset.i !== undefined) go({ index: +b.dataset.i, mode: "slide" });
   };
   // ③ 오른쪽 칸 감추기·보이기 (상태 기억 · 반쪽 화면에서는 처음엔 접힘)
@@ -467,39 +459,7 @@ requireLogin($("gate"), (user) => {
     qvBack = null; $("qv-back").hidden = true; qvMsg("");
   };
 
-  // ↕ 순서 옮기기: 전체 화면 줄을 '예배 순서' 단위로 바꿔 끌어 옮기기·▲▼ (여러 장짜리 찬송·PPT는 통째로 옮김)
-  function setReorder(on) {
-    if (on && !curDeck) return toast("먼저 예배를 불러와 주세요.", true);
-    reorder = on;
-    $("reorder").classList.toggle("on", on);
-    $("reorder").textContent = on ? "✔ 다 옮겼음" : "↕ 순서 옮기기";
-    $("ro-note").hidden = !on;
-    $("thumbs").classList.toggle("reordering", on);
-    stripKey = ""; render();
-    if (on) {   // 지금 송출 중인 순서가 보이게
-      const c = document.querySelector("#strip .ro-it.cur");
-      if (c) scrollInside($("strip"), c, true);
-    }
-  }
-  $("reorder").onclick = () => setReorder(!reorder);
-  function buildReorder() {
-    const items = (curDeck && curDeck.items) || [];
-    const first = new Map();
-    slides.forEach((s, j) => { if (!first.has(s.itemIndex)) first.set(s.itemIndex, j); });
-    const count = (i) => slides.filter((s) => s.itemIndex === i).length;
-    $("strip").innerHTML = items.map((it, i) => `<div class="ro-it" data-it="${i}">
-      <div class="th" data-th="${first.has(i) ? first.get(i) : ""}"></div>
-      <div class="ro-row"><span class="ro-grip" title="끌어서 옮기기">⠿</span><span class="ro-lb">${String(itemLabel(it) || it.section || "").replace(/</g, "&lt;")}${count(i) > 1 ? ` <small>${count(i)}장</small>` : ""}</span>
-      <button type="button" data-mv="-1" title="위로" ${i === 0 ? "disabled" : ""}>▲</button><button type="button" data-mv="1" title="아래로" ${i === items.length - 1 ? "disabled" : ""}>▼</button></div></div>`).join("");
-    if (thObs) thObs.disconnect();
-    thObs = new IntersectionObserver((ents) => ents.forEach((en) => {
-      if (!en.isIntersecting || en.target.dataset.done || en.target.dataset.th === "") return;
-      en.target.dataset.done = "1";
-      try { mountStage(en.target)(slides[+en.target.dataset.th]); } catch (e) {}
-    }), { root: $("strip"), rootMargin: "600px 600px" });
-    $("strip").querySelectorAll(".th").forEach((el) => thObs.observe(el));
-    $("strip-title").textContent = `순서 ${items.length}개`;
-  }
+  // ↕ 순서 바꾸기: 왼쪽 '전체 화면' 줄의 슬라이드를 마우스로 누른 채 끌어서 놓으면 그 순서(여러 장짜리 찬송·PPT는 통째로)가 옮겨짐
   // 옮긴 뒤에도 송출 중인 화면이 그대로 이어지도록, 옛 번호 → 새 번호
   function remapIndex(oldSlides, newSlides, order, idx) {
     const s = oldSlides[idx]; if (!s) return idx;
@@ -541,48 +501,90 @@ requireLogin($("gate"), (user) => {
       finally { localEdits--; }
     });
   }
-  // 끌어서 옮기기 (마우스는 어디를 잡아도, 손가락은 ⠿ 손잡이나 그림을 잡고)
+  // 끌어서 옮기기: 마우스는 누른 채 8px 넘게 움직이면 시작 (그냥 누르면 송출), 터치는 0.4초 꾹 누른 뒤 끌기 (그냥 밀면 스크롤)
   (() => {
     const strip = $("strip");
-    let drag = null;
+    let drag = null, ghost = null;
     const horiz = () => getComputedStyle(strip).flexDirection === "row";
+    // 슬라이드 단추들을 '예배 순서' 묶음으로: [{it, first, last}]
+    const groups = () => {
+      const out = [];
+      strip.querySelectorAll("button[data-i]").forEach((b) => {
+        const s = slides[+b.dataset.i]; if (!s) return;
+        const g = out[out.length - 1];
+        if (g && g.it === s.itemIndex) g.last = b; else out.push({ it: s.itemIndex, first: b, last: b });
+      });
+      return out;
+    };
+    const mark = (it, on) => strip.querySelectorAll("button[data-i]").forEach((b) => { if ((slides[+b.dataset.i] || {}).itemIndex === it) b.classList.toggle("dragging", on); });
+    const clearDrop = () => strip.querySelectorAll(".drop-before, .drop-after").forEach((r) => r.classList.remove("drop-before", "drop-after"));
+    function begin(e) {
+      drag.on = true;
+      mark(drag.from, true);
+      document.body.classList.add("strip-dragging");
+      const it = (curDeck && curDeck.items || [])[drag.from];
+      ghost = document.createElement("div");
+      ghost.className = "drag-ghost";
+      ghost.textContent = "↕ " + (itemLabel(it) || (slides[drag.i] && slideLabel(slides[drag.i])) || "옮기는 중");
+      document.body.appendChild(ghost);
+      try { strip.setPointerCapture(e.pointerId); } catch (er) {}
+      try { navigator.vibrate && navigator.vibrate(20); } catch (er) {}
+      moveTo(e);
+    }
+    function moveTo(e) {
+      if (ghost) { ghost.style.left = e.clientX + 14 + "px"; ghost.style.top = e.clientY + 10 + "px"; }
+      const h = horiz(), others = groups().filter((g) => g.it !== drag.from);
+      const p = h ? e.clientX : e.clientY;
+      const mid = (g) => { const a = g.first.getBoundingClientRect(), z = g.last.getBoundingClientRect(); return h ? (a.left + z.right) / 2 : (a.top + z.bottom) / 2; };
+      const to = others.filter((g) => mid(g) < p).length;
+      drag.to = to;
+      clearDrop();
+      if (to !== drag.from) {
+        if (others[to]) others[to].first.classList.add("drop-before");
+        else if (others.length) others[others.length - 1].last.classList.add("drop-after");
+      }
+      // 끝 가까이 가면 저절로 스크롤
+      const b = strip.getBoundingClientRect(), edge = 50;
+      if (h) { if (e.clientX < b.left + edge) strip.scrollLeft -= 16; else if (e.clientX > b.right - edge) strip.scrollLeft += 16; }
+      else { if (e.clientY < b.top + edge) strip.scrollTop -= 16; else if (e.clientY > b.bottom - edge) strip.scrollTop += 16; }
+    }
+    function stop(e, cancel) {
+      if (!drag) return;
+      const d = drag; drag = null;
+      clearTimeout(d.timer);
+      if (!d.on) return;
+      mark(d.from, false); clearDrop();
+      document.body.classList.remove("strip-dragging");
+      if (ghost) { ghost.remove(); ghost = null; }
+      stripDragged = true; setTimeout(() => { stripDragged = false; }, 400);
+      if (!cancel && d.to !== d.from) moveItem(d.from, d.to);
+    }
     strip.addEventListener("pointerdown", (e) => {
-      if (!reorder || e.button > 0) return;
-      const row = e.target.closest(".ro-it"); if (!row || e.target.closest("button")) return;
-      if (e.pointerType !== "mouse" && !e.target.closest(".ro-grip, .th")) return;
-      if (e.pointerType === "mouse") e.preventDefault();   // 글자 선택·그림 끌기가 같이 일어나 옮기기가 취소되지 않게
-      drag = { row, from: +row.dataset.it, x0: e.clientX, y0: e.clientY, on: false, to: +row.dataset.it, id: e.pointerId };
+      if (e.button > 0 || !curDeck) return;
+      const b = e.target.closest("button[data-i]"); if (!b) return;
+      const i = +b.dataset.i, s = slides[i]; if (!s) return;
+      if (e.pointerType === "mouse") e.preventDefault();   // 글자 선택·그림 끌기가 같이 일어나지 않게 (누르기는 그대로 송출)
+      drag = { i, from: s.itemIndex, to: s.itemIndex, x0: e.clientX, y0: e.clientY, on: false, id: e.pointerId, touch: e.pointerType !== "mouse" };
+      if (drag.touch) { const d = drag; d.timer = setTimeout(() => { if (drag === d) begin({ clientX: d.x, clientY: d.y, pointerId: d.id }); }, 400); d.x = e.clientX; d.y = e.clientY; }
     });
     strip.addEventListener("pointermove", (e) => {
       if (!drag || e.pointerId !== drag.id) return;
+      drag.x = e.clientX; drag.y = e.clientY;
       if (!drag.on) {
-        if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return;
-        drag.on = true; drag.row.classList.add("dragging");
-        try { strip.setPointerCapture(e.pointerId); } catch (er) {}
+        const moved = Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0);
+        if (drag.touch) { if (moved > 10) { clearTimeout(drag.timer); drag = null; } return; }   // 꾹 누르기 전에 밀면 스크롤
+        if (moved < 8) return;
+        begin(e);
       }
       e.preventDefault();
-      // 끌고 있는 것을 뺀 나머지 중 손가락(마우스)보다 앞에 있는 개수 = 옮길 자리
-      const h = horiz(), others = [...strip.querySelectorAll(".ro-it")].filter((r) => r !== drag.row);
-      const mid = (r) => { const q = r.getBoundingClientRect(); return h ? q.left + q.width / 2 : q.top + q.height / 2; };
-      const p = h ? e.clientX : e.clientY;
-      const to = others.filter((r) => mid(r) < p).length;
-      drag.to = to;
-      others.forEach((r, k) => { r.classList.toggle("drop-before", k === to && to !== drag.from); r.classList.toggle("drop-after", k === others.length - 1 && to === others.length && to !== drag.from); });
-      // 끝 가까이 가면 저절로 스크롤
-      const b = strip.getBoundingClientRect(), edge = 40;
-      if (h) { if (e.clientX < b.left + edge) strip.scrollLeft -= 14; else if (e.clientX > b.right - edge) strip.scrollLeft += 14; }
-      else { if (e.clientY < b.top + edge) strip.scrollTop -= 14; else if (e.clientY > b.bottom - edge) strip.scrollTop += 14; }
+      moveTo(e);
     });
-    const end = (e) => {
-      if (!drag || (e && e.pointerId !== drag.id)) return;
-      const d = drag; drag = null;
-      d.row.classList.remove("dragging");
-      strip.querySelectorAll(".drop-before, .drop-after").forEach((r) => r.classList.remove("drop-before", "drop-after"));
-      if (d.on && e.type === "pointerup" && d.to !== d.from) moveItem(d.from, d.to);
-    };
-    strip.addEventListener("dragstart", (e) => { if (reorder) e.preventDefault(); });
-    strip.addEventListener("pointerup", end);
-    strip.addEventListener("pointercancel", end);
+    strip.addEventListener("touchmove", (e) => { if (drag && drag.on) e.preventDefault(); }, { passive: false });   // 끄는 동안 화면이 같이 스크롤되지 않게
+    strip.addEventListener("pointerup", (e) => stop(e, false));
+    strip.addEventListener("pointercancel", (e) => stop(e, true));
+    strip.addEventListener("dragstart", (e) => e.preventDefault());
+    strip.addEventListener("contextmenu", (e) => { if (drag) e.preventDefault(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && drag && drag.on) stop(e, true); }, true);
   })();
 
   // ＋ 화면 넣기: 원하는 두 화면 사이에 그림·PPT·찬송·성경·글·영상 (주간 준비에서 다시 확정해도 그 자리에 남음)

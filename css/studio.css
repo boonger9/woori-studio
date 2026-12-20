@@ -574,30 +574,18 @@ html[data-theme="light"] .pr-vstrip button, html[data-theme="paper"] .pr-vstrip 
 .media-bar .mb-acts .btn { padding: 6px 12px; font-size: 14px; background: #e8ecf5; color: #1f2430; border: 0; border-radius: 8px; }
 .media-bar .mb-acts .mb-close { background: transparent; color: #c9d2e6; border: 1px solid #4a5a80; }
 
-/* ↕ 발표자 화면: 순서 옮기기 */
-.pr-thumbs.reordering { grid-template-rows: auto auto minmax(0, 1fr); }
-@media (max-width: 700px) { .pr-thumbs.reordering { grid-template-rows: auto auto auto; } }
+/* ↕ 발표자 화면: 왼쪽 '전체 화면' 줄의 슬라이드를 끌어서 순서 바꾸기 */
 .pr-thumbs .pr-label { align-items: center; gap: 6px; flex-wrap: wrap; }
-.pr-ro-btn { margin-left: auto; background: var(--ui-btn,#222c45); color: var(--ui-text,#e8ecf5); border: 1px solid var(--ui-line,#2b3755); border-radius: 8px; padding: 3px 8px; font-size: 12px; cursor: pointer; white-space: nowrap; }
-.pr-ro-btn.on { background: #2e7d32; border-color: #2e7d32; color: #fff; }
-.pr-ro-note[hidden] { display: none; }
-.pr-ro-note { font-size: 12px; line-height: 1.5; color: #f3d9a8; background: #2a1f10; border: 1px solid #6b4e1e; border-radius: 8px; padding: 6px 8px; }
-.pr-ro-note .btn { display: block; margin-top: 6px; width: 100%; padding: 6px; font-size: 13px; background: #2e7d32; border-color: #2e7d32; color: #fff; }
-.pr-thumbs.reordering, .pr-thumbs.reordering * { -webkit-user-select: none; user-select: none; }
-.pr-vstrip .ro-it { flex: none; display: grid; border: 2px solid var(--ui-line,#2b3755); border-radius: 8px; background: var(--ui-bg,#0f1523); overflow: hidden; cursor: grab; user-select: none; -webkit-user-select: none; position: relative; }
-.pr-vstrip .ro-it.cur { border-color: #e0483e; }
-.pr-vstrip .ro-it.dragging { opacity: .45; cursor: grabbing; }
-.pr-vstrip .ro-it.drop-before { box-shadow: 0 -4px 0 0 #f0a020; }
-.pr-vstrip .ro-it.drop-after { box-shadow: 0 4px 0 0 #f0a020; }
-.pr-vstrip .ro-it .th { pointer-events: auto; touch-action: none; }
-.pr-vstrip .ro-it .th * { pointer-events: none; }
-.pr-vstrip .ro-row { display: flex; align-items: center; gap: 4px; padding: 3px 4px; min-width: 0; }
-.pr-vstrip .ro-grip { font-size: 18px; color: var(--ui-muted,#8f9bb8); touch-action: none; padding: 0 2px; cursor: grab; }
-.pr-vstrip .ro-lb { flex: 1; min-width: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pr-vstrip .ro-lb small { color: var(--ui-muted,#8f9bb8); }
-.pr-vstrip .ro-row button { flex: none; width: 28px; height: 28px; padding: 0; border-radius: 6px; border: 1px solid var(--ui-line,#2b3755); background: var(--ui-btn,#222c45); color: var(--ui-text,#e8ecf5); cursor: pointer; font-size: 12px; }
-.pr-vstrip .ro-row button:disabled { opacity: .3; cursor: default; }
-@media (max-width: 700px) { .pr-vstrip .ro-it { width: 160px; } .pr-vstrip .ro-it.drop-before { box-shadow: -4px 0 0 0 #f0a020; } .pr-vstrip .ro-it.drop-after { box-shadow: 4px 0 0 0 #f0a020; } }
+.pr-drag-tip { margin-left: auto; font-size: 11px; color: var(--ui-muted,#8f9bb8); white-space: nowrap; cursor: help; }
+.pr-vstrip { -webkit-user-select: none; user-select: none; }
+.pr-vstrip button { cursor: grab; -webkit-touch-callout: none; }
+.pr-vstrip img { -webkit-user-drag: none; }
+.pr-vstrip button.dragging { opacity: .35; border-style: dashed; }
+.pr-vstrip button.drop-before { box-shadow: inset 0 6px 0 0 #f0a020; border-top-color: #f0a020; }
+.pr-vstrip button.drop-after { box-shadow: inset 0 -6px 0 0 #f0a020; border-bottom-color: #f0a020; }
+body.strip-dragging, body.strip-dragging * { cursor: grabbing !important; }
+.drag-ghost { position: fixed; z-index: 2000; pointer-events: none; max-width: 280px; padding: 6px 12px; border-radius: 10px; background: #f0a020; color: #1b1300; font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+@media (max-width: 700px) { .pr-vstrip button.drop-before { box-shadow: inset 6px 0 0 0 #f0a020; } .pr-vstrip button.drop-after { box-shadow: inset -6px 0 0 0 #f0a020; } .pr-drag-tip { display: none; } }
 
 /* ===== 폰 리모컨 (2026-12-20): 지금 송출 화면을 크게, 나머지는 접어 두고, 이전·다음은 맨 아래 고정 ===== */
 .rm { gap: 10px; padding-bottom: calc(118px + env(safe-area-inset-bottom)); }
