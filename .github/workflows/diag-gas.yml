@@ -22,8 +22,8 @@ jobs:
               if k == "integerValue": return int(x)
               return x
           f = {k: val(v) for k, v in d["fields"].items()}
-          print("updateTime", d.get("updateTime"), "updatedAt", f.get("updatedAt"))
+          print("RESULT updateTime=", d.get("updateTime"), "createTime=", d.get("createTime"), "updatedAt=", f.get("updatedAt"))
           for i, it in enumerate(f.get("items", [])):
               keep = {k: it[k] for k in ("section", "type", "title", "id", "no", "added", "anchor", "sermon", "fileId") if k in it}
-              print(i, json.dumps(keep, ensure_ascii=False))
+              pass
           PY
