@@ -148,14 +148,14 @@ async function weekProgress(d = upcomingSunday()) {
     ["오후 예배", !!(w.afternoon && (w.afternoon.title || w.afternoon.on === false)), "prepare.html"],
     ["확정", !!w.confirmedAt, "prepare.html"],
     ["주보 PDF", !!(bulletinFor(m, d) || {}).ok, "print.html?date=" + d],
-    ["콘티", !!w.contiDoc, "print.html?date=" + d],
+    ["콘티", !!w.contiDoc, w.contiDoc ? "print.html?date=" + d : `prepare.html?date=${d}&open=conti`],
   ];
   const n = steps.filter((x) => x[1]).length;
   if (my !== wkReq) return;
   document.getElementById("wk-title").textContent = `${koreanDate(d)} 준비`;
   document.getElementById("wk-n").textContent = `${n} / ${steps.length}`;
   document.getElementById("wk-fill").style.width = Math.round(n / steps.length * 100) + "%";
-  document.getElementById("wk-steps").innerHTML = steps.map(([t, ok, href]) => `<a class="${ok ? "ok" : ""}" href="${href}${d !== upcomingSunday() && href === "prepare.html" ? "?date=" + d : ""}">${ok ? "✅" : "⬜"} ${t}</a>`).join("")
+  document.getElementById("wk-steps").innerHTML = steps.map(([t, ok, href]) => `<a class="${ok ? "ok" : ""}" href="${href}${d !== upcomingSunday() && href === "prepare.html" ? "?date=" + d : ""}">${ok ? "✅" : "⬜"} ${t}${!ok && w.confirmedAt && t === "주보 PDF" ? " (만드는 중 · 5~8분)" : !ok && w.confirmedAt && t === "콘티" ? " (눌러서 만들기)" : ""}</a>`).join("")
     + `<a href="service.html?date=${d}">＋ 화면 더 넣기</a>`;
   document.getElementById("wk").hidden = false;
 }

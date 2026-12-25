@@ -22,10 +22,10 @@ export function cleanFolder(path) {
   const parts = nfc(path).split("/").map((p) => p.replace(/-\d{8}T\d{6}Z(-\d+)*$/, "").trim()).filter(Boolean);
   return parts.filter((p, i) => p !== parts[i - 1]);
 }
-/** "주님의 선하심 (A)" → { title: "주님의 선하심", key: "A" } — 주보·화면에는 코드 없이 제목만 */
+/** "주님의 선하심 (A)"·"주님의 선하심_A" → { title: "주님의 선하심", key: "A" } — 주보·화면에는 코드 없이 제목만 */
 export function splitKey(name) {
-  const m = name.match(/^(.*[가-힣\s).!?,])\(?\s*([A-G][#b♭♯]?m?)\s*\)?$/);
-  const title = m && m[1].replace(/[\s(]+$/, "");
+  const m = name.match(/^(.*[가-힣\s).!?,_-])\(?\s*([A-G][#b♭♯]?m?)\s*\)?$/);
+  const title = m && m[1].replace(/[\s(_-]+$/, "");
   return title ? { title, key: m[2] } : { title: name, key: "" };
 }
 
