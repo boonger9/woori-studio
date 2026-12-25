@@ -1912,7 +1912,8 @@ requireLogin($("gate"), async () => {
   /* ----- 4. 복음송가 ----- */
   /* ----- 악보로 고른 곡의 예배 화면: 가사 PPT를 저절로 붙이고, 틀리면 바꿀 수 있게 ----- */
   const withScreen = (g) => {
-    if (!g || !g.score || g.screen || g.screenOff || g.noAuto) return g;
+    if (!g || !g.score || g.screen || g.noAuto) return g;
+    if (g.screenOff) { const { screenOff, ...x } = g; g = x; }   // 예전 [악보로 바꾸기] 표시는 지우고 다시 가사 PPT를 찾음
     const s = screenFor(splitKey(g.title).title, gospelSongs, hymnList()); return s ? { ...g, screen: s.hymn ? s : pick(s) } : g;
   };
   const getSlot = (k) => (k === "offer" ? offerSong : k === "after" ? gospelAfter : k[0] === "p" ? pmSongs[+k[1]] : gospelPicked[+k.slice(1)]);
@@ -1921,21 +1922,23 @@ requireLogin($("gate"), async () => {
   function scrLine(g, k) {
     if (!g || !g.score) return "";
     const s = g.screen;
-    return `<small class="hint" style="display:block;font-weight:400">${s ? `🖥 화면: 가사 PPT — ${esc(s.title)}` : `<b style="color:#b35c00">🖥 화면: 악보 그림 (가사가 작게 보임)</b>`}
-      <button type="button" class="gs-link" data-scrpick="${k}">${s ? "다른 PPT" : "가사 PPT 고르기"}</button>${s ? ` · <button type="button" class="gs-link" data-scroff="${k}">악보로</button>` : ""}</small>`;
+    return `<small class="hint" style="display:block;font-weight:400">${s ? `🖥 화면: 가사 PPT — ${esc(s.title)}` : `<b style="color:#b35c00">🖥 화면: 악보 그림 — ${g.noAuto ? "직접 악보로 바꾸셨습니다" : "맞는 가사 PPT를 찾지 못했습니다"}</b>`}
+      <button type="button" class="gs-link" data-scrpick="${k}">${s ? "다른 PPT 고르기" : "가사 PPT 직접 고르기"}</button>${g.noAuto && !s ? ` · <button type="button" class="gs-link" data-scrback="${k}">가사 PPT로 되돌리기</button>` : ""}${s ? ` · <button type="button" class="gs-link" data-scroff="${k}">악보 그림으로 바꾸기</button>` : ""}</small>`;
   }
   document.addEventListener("click", (e) => {
-    const a = e.target.closest("[data-scrpick]"), b = e.target.closest("[data-scroff]"); if (!a && !b) return;
+    const a = e.target.closest("[data-scrpick]"), b = e.target.closest("[data-scroff]"), c = e.target.closest("[data-scrback]");
+    if (c) { e.preventDefault(); const { noAuto, screenOff, ...x } = getSlot(c.dataset.scrback) || {}; if (x.id) { const y = withScreen(x); setSlot(c.dataset.scrback, y); dirty = true; if (!y.screen) toast("맞는 가사 PPT를 찾지 못했습니다. [가사 PPT 직접 고르기]를 눌러 주세요.", true); } return; }
+    if (!a && !b) return;
     e.preventDefault();
     const k = (a || b).dataset[a ? "scrpick" : "scroff"], g = getSlot(k); if (!g) return;
-    const { screen, screenOff, ...base } = g;
+    const { screen, screenOff, noAuto, ...base } = g;
     if (b) { setSlot(k, { ...base, noAuto: true }); dirty = true; return; }   // 일부러 악보를 고른 곡에는 저절로 붙이지 않음
     openSongPicker({ title: `'${g.title}' 예배 화면에 띄울 가사 PPT`, screensOnly: true, load: loadSongs, selected: () => (screen && screen.id ? [screen] : []),
       onPick: (s) => { setSlot(k, { ...base, screen: pick(s) }); dirty = true; } });
   });
   /** 가사 PPT가 아직 안 붙은 곡에 붙임 (예전에 담아 둔 곡도). 화면을 열 때와 확정하기 직전에 */
   async function attachScreens() {
-    const need = (g) => g && g.score && !g.screen && !g.screenOff && !g.noAuto;
+    const need = (g) => g && g.score && !g.screen && !g.noAuto;
     if (![offerSong, gospelAfter, ...gospelPicked, ...pmSongs].some(need)) return;
     const day = $("date").value;
     if (!pptLoaded) { const r = await callGas("listGospel"); pptLoaded = true; setSongs(r.songs); }
