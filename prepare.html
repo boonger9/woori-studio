@@ -355,10 +355,12 @@
       <b class="only-sun">오후 예배 <span class="hint" style="font-weight:400">— 낮 예배 슬라이드 끝에 이어서 나옵니다 (제목 → 찬양 두 곡)</span></b>
       <label class="row" style="gap:6px"><input type="checkbox" id="pm-on" checked> 오후 예배 슬라이드 넣기</label>
       <div class="grid2">
-        <label class="f">오후 예배 제목 <span class="row" style="gap:6px;flex-wrap:nowrap"><input type="text" id="pm-title" placeholder="예: 16주(2)-하이델베르크44문" style="flex:1"><button class="btn" id="pm-heid-load" type="button" title="하이델베르크 원고 폴더에서 가장 최근 원고 이름 넣기">📖 최신 원고</button></span>
-          <small class="hint" id="pm-heid-msg"></small>
-          <span class="row" style="gap:6px;margin-top:4px"><a class="btn" href="print.html" target="_blank" rel="noopener" data-printroom>🖨 워크북은 인쇄방에서</a></span>
-          <small class="hint">수요기도회 워크북도 인쇄방에서 함께 뽑습니다.</small></label>
+        <div class="f">
+          <label class="f">이번 주 원고 고르기 <select id="pm-heid-pick"><option value="">— 원고 목록을 읽는 중 —</option></select></label>
+          <div class="row"><button class="btn" id="pm-heid-load" type="button" title="원고 폴더를 다시 읽고 가장 최근 원고를 넣습니다">🔄 최신 원고</button><a class="btn" href="print.html" target="_blank" rel="noopener" data-printroom>🖨 워크북은 인쇄방에서</a></div>
+          <label class="f">오후 예배 제목 <small class="hint">(원고를 고르면 저절로 들어가고, 고쳐도 됩니다)</small> <input type="text" id="pm-title" placeholder="예: 16주(2)-하이델베르크44문"></label>
+          <small class="hint" id="pm-heid-msg" role="status"></small>
+          <small class="hint">수요기도회 워크북도 인쇄방에서 함께 뽑습니다.</small></div>
         <p class="hint" style="align-self:end">제목 아래에 "오후 예배 · 하이델베르크 요리문답 제<b id="pm-heid"></b>주일"이 함께 나옵니다 (아래 주보 칸의 숫자).</p>
       </div>
       <div class="row"><button class="btn" id="pm-load">찬양/악보ppt 폴더 목록 불러오기</button><span id="pm-msg" class="hint"></span></div>
@@ -381,6 +383,7 @@
     </details>
     <div style="display:grid;gap:10px;border-top:1px solid var(--line);padding-top:12px">
       <b>콘티 <span class="hint" style="font-weight:400">— 반주자·찬양팀용 악보 모음 PDF (찬양/콘티 폴더)</span></b>
+      <p class="hint">🖨 만든 콘티는 드라이브 <b>찬양/콘티</b> 폴더에 저장되고, <b>인쇄방</b>에서 뽑습니다. 찬양예배의 <b>경배와 찬양</b> 곡도 부르는 순서대로 모두 들어갑니다.</p>
       <p class="hint">이번 주일에 부르는 <b>모든 찬송가</b>(묵도기원·찬송·설교 전·기도송 631·봉헌·성찬·폐회)와 <b>찬양예배·오후 예배 복음송가</b> 악보를 예배 순서대로 모아
         <b>A4 가로 · 여백 1cm</b> PDF로 만듭니다. 긴 악보는 쪽 높이를 꽉 채우고, 짧은 악보는 한 칸에 위아래로 둡니다.<br>
         찬송가 악보는 자동(새찬송가 1~645장). 복음송가 악보만 <b>찬양/악보 폴더</b>에 곡 제목으로 넣어 두세요 (여러 장이면 제목_1, 제목_2).<br>
@@ -819,26 +822,59 @@ requireLogin($("gate"), async () => {
   });
 
   $("prayer").addEventListener("input", () => { $("prayer-note").textContent = ""; });
-  /* ----- 오후 예배: 하이델베르크 원고 폴더의 최신 원고 이름 ----- */
-  async function loadHeidelberg({ auto = false, prevTitle = "" } = {}) {
-    const msg = $("pm-heid-msg");
-    msg.textContent = "하이델베르크 원고 폴더를 찾는 중…";
+  /* ----- 오후 예배: 하이델베르크 원고 폴더에서 원고 고르기 ----- */
+  let heidFiles = [], pmDoc = null;   // pmDoc: 이 주일에 쓸 원고 { id, name } → 인쇄방 워크북도 이 원고로 맞춤
+  const HEID_FOLDER = "1ltbtygfGq3fY8v0JScKGsuF7XUnnV38y";
+  const parseHeid = (name) => { const m = String(name || "").match(/^\s*(\d+)\s*주\s*(?:\(\s*(\d+)\s*\))?/); return m ? { week: +m[1], part: +(m[2] || 0) } : null; };
+  /** 원고 목록 (새것부터). 두 가지 목록을 합쳐 예전 원고까지 */
+  async function readHeidFiles() {
+    const [a, b] = await Promise.allSettled([callGas("listHeidelberg"), callGas("listWorkbook", { folderId: HEID_FOLDER })]);
+    if (a.status === "rejected" && b.status === "rejected") throw a.reason;
+    const all = [...(a.value ? a.value.files || [] : []), ...(b.value ? b.value.files || [] : [])], seen = new Set();
+    heidFiles = all.map((f) => ({ id: f.id, name: f.name, ...parseHeid(f.name) })).filter((f) => f.week && !seen.has(f.id) && seen.add(f.id))
+      .sort((x, y) => y.week - x.week || y.part - x.part);
+  }
+  function renderHeidPick() {
+    const t = $("pm-title").value.trim(), cur = heidFiles.find((f) => pmDoc && f.id === pmDoc.id && f.name === t) || heidFiles.find((f) => f.name === t);
+    if (cur) pmDoc = { id: cur.id, name: cur.name };
+    $("pm-heid-pick").innerHTML = `<option value="">${heidFiles.length ? "— 원고를 고르세요 —" : "— 원고 목록을 읽는 중 —"}</option>`
+      + heidFiles.map((f, i) => `<option value="${esc(f.id)}" ${cur && cur.id === f.id ? "selected" : ""}>${i === 0 ? "★ 최신 · " : ""}${esc(f.name)}</option>`).join("");
+  }
+  function useHeid(f, note) {
+    pmDoc = { id: f.id, name: f.name };
+    $("pm-title").value = f.name;
+    if (f.week >= 1 && f.week <= 52) $("b-heid").value = f.week;
+    renderPm(); renderHeidPick();
+    $("pm-heid-msg").textContent = `✔ ${note}: ${f.name}. 인쇄방의 오후 예배 워크북도 [임시 저장]이나 [확정하기] 뒤에 이 원고로 맞춰집니다.`;
+  }
+  /** mode: list(목록만) · latest(최신 원고) · auto(지난 주일에 쓴 원고의 바로 다음 원고) */
+  async function loadHeidelberg(mode = "latest", prevTitle = "") {
+    const msg = $("pm-heid-msg"), day = $("date").value;
+    if (mode !== "list") msg.textContent = "하이델베르크 원고 폴더를 찾는 중…";
     try {
-      const r = await callGas("listHeidelberg");
-      const f = r.latest;
-      if (!f) { msg.textContent = "폴더에서 '16주(2)-…'처럼 생긴 원고를 찾지 못했습니다."; return; }
-      if (auto && prevTitle && prevTitle === f.name) { msg.textContent = `가장 최근 원고(${f.name})는 지난주에 썼습니다. 새 원고를 올린 뒤 [📖 최신 원고]를 누르세요.`; return; }
-      $("pm-title").value = f.name;
-      if (f.week >= 1 && f.week <= 52) $("b-heid").value = f.week;
-      renderPm();
-      msg.textContent = `✔ 최신 원고 이름을 넣었습니다: ${f.name} (고쳐도 됩니다)`;
+      await readHeidFiles();
+      if ($("date").value !== day) return;   // 읽는 사이에 날짜를 바꿨으면 그만둠
+      renderHeidPick();
+      if (!heidFiles.length) { msg.textContent = "폴더에서 '16주(2)-…'처럼 생긴 원고를 찾지 못했습니다."; $("pm-heid-pick").options[0].textContent = "— 원고 없음 —"; return; }
+      if (mode === "list") return;
+      if (mode === "latest") return useHeid(heidFiles[0], "최신 원고를 넣었습니다");
+      if ($("pm-title").value.trim()) return;   // 그 사이 직접 적으셨으면 그대로
+      const k = heidFiles.findIndex((f) => f.name === prevTitle);
+      if (k === 0) { msg.textContent = `가장 최근 원고(${prevTitle})는 지난주에 썼습니다. 새 원고를 올린 뒤 [🔄 최신 원고]를 누르거나 위에서 고르세요.`; return; }
+      if (k > 0) useHeid(heidFiles[k - 1], "지난주 다음 원고를 넣었습니다"); else useHeid(heidFiles[0], "최신 원고를 넣었습니다");
     } catch (e) {
-      msg.textContent = /알 수 없는 요청/.test(e.message)
-        ? "Apps Script를 새 버전으로 배포해야 이 기능이 켜집니다. (안내서 참고)"
-        : "원고 폴더를 읽지 못했습니다: " + e.message;
+      $("pm-heid-pick").innerHTML = '<option value="">— 목록을 읽지 못했습니다 —</option>';
+      msg.textContent = "원고 폴더를 읽지 못했습니다: " + e.message + " (제목은 직접 적으셔도 됩니다)";
     }
   }
-  $("pm-heid-load").onclick = () => busy($("pm-heid-load"), () => loadHeidelberg());
+  $("pm-heid-load").onclick = () => busy($("pm-heid-load"), async () => { await loadHeidelberg("latest"); dirty = true; });
+  $("pm-heid-pick").onchange = (e) => { const f = heidFiles.find((x) => x.id === e.target.value); if (f) { useHeid(f, "고른 원고를 넣었습니다"); dirty = true; } else renderHeidPick(); };
+  // 제목을 직접 고쳐 다른 주차가 되면, 그 제목의 원고로 맞추거나 연결을 풂
+  $("pm-title").addEventListener("input", () => {
+    const a = parseHeid($("pm-title").value), b = pmDoc && parseHeid(pmDoc.name);
+    if (!a || !b || a.week !== b.week || a.part !== b.part) pmDoc = null;
+    renderHeidPick();
+  });
 
   /* ----- 대표기도: 주보의 기도순서대로 다음 분 ----- */
   function nextPrayer(prevs) {
@@ -919,7 +955,8 @@ requireLogin($("gate"), async () => {
     if (w) $("prayer-note").textContent = "";
     if (src) toast("주일 칸의 내용을 복사해 왔습니다 (아직 저장 전).");
     $("pm-heid-msg").textContent = "";
-    if (!sp && !$("pm-title").value.trim()) loadHeidelberg({ auto: true, prevTitle: prevs[0]?.afternoon?.title || "" });
+    pmDoc = (w && w.afternoon && w.afternoon.doc) || null; renderHeidPick();
+    if (!sp) loadHeidelberg($("pm-title").value.trim() ? "list" : "auto", prevs[0]?.afternoon?.title || "");
   }
 
   /* ----- 2. 원고 ----- */
@@ -1986,7 +2023,7 @@ requireLogin($("gate"), async () => {
       sermonSlides: sermonSlides.map(({ isNew, ...x }) => x), sermonGone: [...ssGone].slice(-200), manuscript: manuscriptInfo, updatedAt: Date.now(),
       bulletinTheme: themeValue(), slideTheme: slideThemeChoice, bgm: bgmPicked, videos: videoList, issueNo: num("b-issue"), heidelberg: num("b-heid"),
       pinned: [...pinned], pinV: 2, contiDoc, ...(weekConfirmedAt ? { confirmedAt: weekConfirmedAt } : {}),
-      afternoon: { on: $("pm-on").checked, title: $("pm-title").value.trim(), songs: pmSongs.filter(Boolean).map(freshSong) },
+      afternoon: { on: $("pm-on").checked, title: $("pm-title").value.trim(), doc: pmDoc, songs: pmSongs.filter(Boolean).map(freshSong) },
       ...(isSpecial($("date").value) ? { special: readSpecial(), closing: { no: num("h-close") || 54, title: hymnTitle(num("h-close") || 54), upTo: +$("h-close-v").value || 0 }, isCommunion: false, isPraise: false, isElder: false, issueNo: null, heidelberg: null,
         afternoon: { on: false, title: "", songs: [] } } : {}),
     };

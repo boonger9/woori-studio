@@ -128,7 +128,7 @@ requireLogin($("gate"), async () => {
   try { const d = localStorage.getItem("woori-studio:print-dest"); if (d) prefs.dest = d; } catch (e) {}
   const qd = new URLSearchParams(location.search).get("date");
   $("date").value = qd || (manifest.bulletin && manifest.bulletin.date >= nextSunday() ? manifest.bulletin.date : nextSunday());
-  $("date").onchange = async () => { await loadWeek(); nameBulletin(); render(); };
+  $("date").onchange = async () => { await loadWeek(); rows.forEach((r) => { if (r.wb && r.wb.key === "pm") r.fileId = ""; }); nameBulletin(); render(); };
   await loadWeek();
   buildRows(); render();
   workbooks.forEach((w) => loadWorkbook(w));
@@ -184,6 +184,15 @@ function savePrefs() {
   }, 600);
 }
 
+/** 이 줄에서 쓸 원고: 직접 고른 것 → (오후 예배) 주간 준비에서 그 주일에 고른 원고 → 최신 */
+const weekDocId = (r) => { const d = r.wb && r.wb.key === "pm" && week && week.afternoon && week.afternoon.doc; if (d && d.id) return d.id;
+  const t = r.wb && r.wb.key === "pm" && week && week.afternoon && week.afternoon.title, l = t && wbFiles.pm;   // 예전에 저장한 주일은 제목으로 찾음
+  return (Array.isArray(l) && (l.find((f) => f.name === t) || {}).id) || ""; };
+const pickFile = (r) => {
+  const files = r.kind === "workbook" && wbFiles[r.wb.key]; if (!Array.isArray(files) || !files.length) return null;
+  const main = rows.find((x) => x.key === r.key && !x.extra) || r;
+  return files.find((f) => f.id === main.fileId) || files.find((f) => f.id === weekDocId(r)) || files[0];
+};
 /** 줄마다 상태 (준비됨 / 없음 / 경고) */
 function status(r) {
   const d = $("date").value;
@@ -204,7 +213,8 @@ function status(r) {
   if (!f) return { cls: "no", text: "원고 찾는 중…", sub: "" };
   if (f.error) return { cls: "err", text: "폴더를 읽지 못함", sub: f.error };
   if (!f.length) return { cls: "no", text: "원고 없음", sub: "폴더에 구글 문서·PDF가 없습니다" };
-  const cur = f.find((x) => x.id === r.fileId) || f[0];
+  const cur = pickFile(r);
+  if (cur.id === weekDocId(r)) return { cls: "ok", text: "이 주일에 고른 원고", sub: cur.name };
   const last = r.wb.last;
   if (last && last.id === cur.id && Date.now() - last.at > 3 * 86400e3 && cur.id === f[0].id) return { cls: "warn", text: "지난번에 인쇄한 원고와 같음", sub: `${cur.name} · 새 원고를 올렸는지 확인` };
   return { cls: "ok", text: cur.id === f[0].id ? "최신 원고" : "예전 원고", sub: cur.name };
@@ -223,10 +233,7 @@ const compact = (ps) => { const out = []; let a = ps[0], b = ps[0]; for (const p
 /* ----- 구글 문서 탭: "이 탭만 인쇄" (탭 이름으로 기억 → 새 원고에서도 같은 이름의 탭을 고름) ----- */
 const docTabs = {};   // fileId → { tabs:[{id,title,level}] } | { error } | "loading"
 const fileOf = (r) => {
-  const files = wbFiles[r.wb.key];
-  const main = rows.find((x) => x.key === r.key && !x.extra);
-  const id = (main && main.fileId) || (Array.isArray(files) && files[0] ? files[0].id : "");
-  return Array.isArray(files) ? files.find((f) => f.id === id) || null : null;
+  return pickFile(r);
 };
 async function loadTabs(r, f) {
   docTabs[f.id] = "loading";
@@ -266,7 +273,7 @@ function render() {
       <div class="top"><input type="checkbox" data-f="checked" ${r.checked ? "checked" : ""} aria-label="${esc(r.name)} 고르기">
         <span class="name">${esc(r.name)}${r.extra ? ' <small class="hint">(다른 쪽·부수)</small>' : ""}</span><span class="grow"></span><span class="st ${st.cls}">${esc(st.text)}</span></div>
       ${st.sub ? `<div class="sub">${esc(st.sub)}</div>` : ""}
-      ${files && files.length > 1 && !r.extra ? `<select data-f="fileId" aria-label="원고 고르기">${files.map((f, i) => `<option value="${f.id}" ${(r.fileId || files[0].id) === f.id ? "selected" : ""}>${i === 0 ? "★ 최신 · " : ""}${esc(f.name)} (만든 날 ${md(f.created)})</option>`).join("")}</select>` : ""}
+      ${files && files.length > 1 && !r.extra ? `<select data-f="fileId" aria-label="원고 고르기">${files.map((f, i) => `<option value="${f.id}" ${pickFile(r).id === f.id ? "selected" : ""}>${i === 0 ? "★ 최신 · " : ""}${esc(f.name)} (만든 날 ${md(f.created)})</option>`).join("")}</select>` : ""}
       ${r.kind === "conti" ? contiChips(r) : ""}
       ${tabChips(r)}
       <div class="ctl">
@@ -288,9 +295,7 @@ function updateBar() {
 const rowOf = (el) => rows.find((r) => r.id === el.closest(".it").dataset.id);
 const sourceOf = (r) => {
   if (r.kind === "workbook") {
-    const files = wbFiles[r.wb.key];
-    const main = rows.find((x) => x.key === r.key && !x.extra);
-    const fileId = (main && main.fileId) || (Array.isArray(files) && files[0] ? files[0].id : "");
+    const fileId = (pickFile(r) || {}).id || "";
     const tabs = tabIdsOf(r);
     return { kind: "workbook", folderId: r.wb.folderId, fileId, ...(tabs.length ? { tabs } : {}) };
   }
