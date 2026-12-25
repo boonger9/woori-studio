@@ -72,7 +72,7 @@ export function buildBulletinData(w, fixed) {
     R(false, "경배와찬양", "다같이");
     R(true, "신앙고백", "사도신경");
     R(false, "광고", "사회자");
-    R(false, "봉헌", hy(w.offertory));
+    R(false, "봉헌", hy(w.offertory) || (w.offertory && w.offertory.title) || "");
     R(false, "대표기도", w.prayer);
     R(false, "성경봉독", w.passage);
     R(false, "설교", w.sermonTitle);
@@ -87,7 +87,7 @@ export function buildBulletinData(w, fixed) {
     R(false, "대표기도", w.prayer);
     R(false, "성경", w.passage);
     R(false, "말씀", w.sermonTitle);
-    R(false, "봉헌", hy(w.offertory));
+    R(false, "봉헌", hy(w.offertory) || (w.offertory && w.offertory.title) || "");
     if (w.isCommunion) R(false, "성찬", `${COMMUNION_HYMN.no}장`, "1절만");
     R(false, "교회소식", "사회자");
     R(true, "폐회찬송", `${(w.closing && w.closing.no) || CLOSING_HYMN.no}장`, w.closing && +w.closing.upTo === 1 ? "1절만" : w.closing && +w.closing.upTo > 1 ? `1~${w.closing.upTo}절` : "");

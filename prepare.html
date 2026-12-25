@@ -317,7 +317,9 @@
     </div>
     <div class="grid2">
       <div class="f only-regular"><b>설교 전 찬송</b><div class="hymn"><input type="number" id="h-before" min="1" max="645"><span class="t" data-for="h-before"></span><span class="why" id="why-before"></span></div></div>
-      <div class="f"><b>봉헌송 (설교 후)</b><div class="hymn"><input type="number" id="h-offer" min="1" max="645"><span class="t" data-for="h-offer"></span><span class="why" id="why-offer"></span></div></div>
+      <div class="f"><b id="offer-label">봉헌송 (설교 후)</b><div class="hymn" id="offer-hymn"><input type="number" id="h-offer" min="1" max="645" aria-labelledby="offer-label"><span class="t" data-for="h-offer"></span><span class="why" id="why-offer"></span></div>
+        <div class="song-chosen" id="offer-song" hidden><span id="offer-song-t"></span><button class="btn" type="button" id="offer-clear">✕ 찬송가 번호로</button></div>
+        <div class="row"><button class="btn" type="button" id="offer-pick">🎶 복음송가에서 고르기</button></div></div>
       <div class="f only-special"><b>폐회 찬송 <small class="hint" style="font-weight:400">(특별예배만 고름 · 주일은 54장 고정)</small></b><div class="hymn"><input type="number" id="h-close" min="1" max="645" placeholder="54"><select id="h-close-v" aria-label="부를 절" style="width:auto"><option value="0">전체</option><option value="1">1절만</option><option value="2">1~2절</option><option value="3">1~3절</option><option value="4">1~4절</option></select><span class="t" data-for="h-close"></span></div></div>
       <div class="f only-regular"><b>성시교독</b><div class="hymn"><input type="number" id="resp" min="1" max="137"><span class="t" data-for="resp" data-kind="resp"></span><span class="why" id="why-resp"></span></div></div>
     </div>
@@ -344,9 +346,10 @@
     </div>
     <div id="gospel-box" hidden style="display:grid;gap:8px">
       <b>경배와 찬양 곡 고르기 (누른 순서대로 부릅니다)</b>
-      <div class="row"><button class="btn" id="load-gospel">찬양/악보ppt 폴더 목록 불러오기</button><span id="gospel-msg" class="hint"></span></div>
+      <div class="row"><button class="btn primary" type="button" id="gospel-pick">🔎 폴더별로 찾아 고르기</button><button class="btn" id="load-gospel">찬양/악보ppt 폴더 목록 불러오기</button><span id="gospel-msg" class="hint"></span></div>
       <div class="gospel-list" id="gospel-list"></div>
-      <label class="f">설교 후 찬양 (한 곡) <select id="gospel-after"><option value="">— 목록을 불러온 뒤 고르세요 —</option></select></label>
+      <div class="f"><label class="f">설교 후 찬양 (한 곡) <select id="gospel-after"><option value="">— 고르세요 —</option></select></label>
+        <div class="row"><button class="btn primary" type="button" id="after-pick">🔎 폴더별로 찾아 고르기</button><span class="hint">찬양 악보 · 많은물소리 · 찬미2000 · 화면용 PPT</span></div></div>
     </div>
     <div style="display:grid;gap:10px;border-top:1px solid var(--line);padding-top:12px">
       <b class="only-sun">오후 예배 <span class="hint" style="font-weight:400">— 낮 예배 슬라이드 끝에 이어서 나옵니다 (제목 → 찬양 두 곡)</span></b>
@@ -360,8 +363,10 @@
       </div>
       <div class="row"><button class="btn" id="pm-load">찬양/악보ppt 폴더 목록 불러오기</button><span id="pm-msg" class="hint"></span></div>
       <div class="grid2">
-        <label class="f">찬양 1 <select id="pm-s1"><option value="">— 목록을 불러온 뒤 고르세요 —</option></select></label>
-        <label class="f">찬양 2 <select id="pm-s2"><option value="">— 목록을 불러온 뒤 고르세요 —</option></select></label>
+        <div class="f"><label class="f">찬양 1 <select id="pm-s1"><option value="">— 목록을 불러온 뒤 고르세요 —</option></select></label>
+          <div class="row"><button class="btn" type="button" id="pm-pick1">🔎 폴더별로 찾아 고르기</button></div></div>
+        <div class="f"><label class="f">찬양 2 <select id="pm-s2"><option value="">— 목록을 불러온 뒤 고르세요 —</option></select></label>
+          <div class="row"><button class="btn" type="button" id="pm-pick2">🔎 폴더별로 찾아 고르기</button></div></div>
       </div>
     </div>
     <details class="lyr-box" id="lyr-box" style="border-top:1px solid var(--line);padding-top:12px">
@@ -472,6 +477,7 @@ import { loadCatalog, hymnTitle, responsiveTitle, fixNumberByTitle, maskNames, u
          koreanDate, buildWorshipItems, mediaNeeds } from "./js/worship.js";
 import { findSermonSlides, fillVerseText, passageSlides, passageBook, bookName } from "./js/sermon.js";
 import { matchScores, contiSections, buildContiPdf } from "./js/conti.js";
+import { openSongPicker, allSongs } from "./js/songpick.js";
 import { THEMES, FIXED_DEFAULT, defaultTheme, defaultIssueNo, defaultHeidelberg, buildBulletinData, specialDefaults } from "./js/bulletin-data.js";
 import { saveDeck, loadDeck, nextSunday, isSunday, dayLabel } from "./js/deck.js";
 import { keepAddedItems, reanchor } from "./js/itemkit.js";
@@ -485,7 +491,7 @@ import { addToLibrary, removeFromLibrary, getLibrary, ytInfo } from "./js/bgm.js
 
 const $ = (id) => document.getElementById(id);
 let weekConfirmedAt = null, dirty = false;
-let manuscriptInfo = null, maskMap = [], gospelSongs = [], gospelPicked = [], gospelAfter = null, sermonSlides = [], schoolDoc = null, pmSongs = [null, null], scoresCache = null, contiDoc = null;
+let manuscriptInfo = null, maskMap = [], gospelSongs = [], gospelPicked = [], gospelAfter = null, offerSong = null, sermonSlides = [], schoolDoc = null, pmSongs = [null, null], scoresCache = null, contiDoc = null;
 
 function toast(msg, isErr) {
   const t = document.createElement("div");
@@ -518,7 +524,7 @@ requireLogin($("gate"), async () => {
   });
 
   /* ----- 🩺 점검 ----- */
-  const EXPECTED_GAS = "2026-12-21a";   // apps-script/Code.gs의 GAS_VERSION과 같아야 함
+  const EXPECTED_GAS = "2026-12-25a";   // apps-script/Code.gs의 GAS_VERSION과 같아야 함
   const RULES_VERSION = 4;               // database.rules.json의 live/rulesVersion 값
   const GAS_RAW = "https://raw.githubusercontent.com/boonger9/woori-studio/main/apps-script/Code.gs";
   const GAS_EDIT = "https://script.google.com/home/projects/1px1c3DIOpP2Yj8Wjac0wMqL1jusvZsWDW7L2_JDlUZL1MYVpjNfxB1CK/edit";
@@ -762,10 +768,12 @@ requireLogin($("gate"), async () => {
   $("app").addEventListener("change", (e) => { if (e.target.id !== "date" && !e.target.closest("#settings, #health, #pv")) dirty = true; });
   window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
   $("date").addEventListener("click", () => { try { $("date").showPicker(); } catch (e) {} });   // 날짜 칸을 누르면 달력이 바로 열림
+  const offerLabel = () => ($("is-praise").checked ? "설교 전 찬양 (봉헌송)" : "봉헌송 (설교 후)");
   function applyPraise() {
     const on = $("is-praise").checked;
     $("gospel-box").hidden = !on;
     document.body.classList.toggle("praise", on);
+    $("offer-label").textContent = offerLabel();   // 찬양예배는 봉헌 순서가 설교 앞
   }
   $("is-praise").onchange = applyPraise;
   // 원로목사님 설교 주일: 원고 대신 제목·본문만, 어린이 설교 따로 준비
@@ -861,7 +869,7 @@ requireLogin($("gate"), async () => {
     if (w) {
       v("sermon-title", w.sermonTitle); v("passage", w.passage); v("sum-full", w.summaryFull); v("sum-short", w.summaryShort);
       v("med1", (w.meditation || [])[0]); v("med2", (w.meditation || [])[1]);
-      v("h-before", w.hymnBefore?.no); v("h-offer", w.offertory?.no); v("resp", w.responsive?.no);
+      v("h-before", w.hymnBefore?.no); v("h-offer", w.offertory?.no); offerSong = w.offertory && w.offertory.id ? w.offertory : null; showOffer(); v("resp", w.responsive?.no);
       v("h-close", sp ? ((w.closing && w.closing.no) || 54) : ""); $("h-close-v").value = String((w.closing && w.closing.upTo) || 0);
       pinned.clear(); (w.pinned || []).forEach((id) => pinned.add(id));
       if (!w.pinned && w.isElder && w.offertory) pinned.add("h-offer");   // 예전에 저장한 원로목사님 봉헌송은 목사님이 적은 것으로 봄
@@ -887,6 +895,7 @@ requireLogin($("gate"), async () => {
       toast("저장해 둔 이 주의 자료를 불러왔습니다.");
     } else {
       ["sermon-title", "passage", "sum-full", "sum-short", "med1", "med2", "h-before", "h-offer", "resp", "pre1", "pre2", "first", "prayer"].forEach((id) => v(id, ""));
+      offerSong = null; showOffer();
       v("h-close", sp ? 54 : ""); $("h-close-v").value = "0";
       pinned.clear(); Object.values(WHY).forEach((x) => { $(x).textContent = ""; });
       $("notices").value = prevs[0]?.notices || "";
@@ -1565,8 +1574,8 @@ requireLogin($("gate"), async () => {
       if (!verses.length) throw new Error("본문을 '고후 1:3~7'처럼 적어 주세요.");
       guide = guide || await fetch("data/ai-guide.txt").then((r) => r.text());
       maskMap = [];
-      const offer = $("h-offer").value.trim();
-      const fixedNote = offer ? `\n\n※ 설교 후 찬송(봉헌송)은 원로목사님이 이미 정하셨습니다: ${offer}장 ${hymnTitle(offer)}. 이 곡과 어울리게 설교 전 찬송과 성시교독만 추천하세요.` : "";
+      const offer = offerSong ? offerSong.title : $("h-offer").value.trim() ? `${$("h-offer").value.trim()}장 ${hymnTitle($("h-offer").value.trim())}` : "";
+      const fixedNote = offer ? `\n\n※ 설교 후 찬송(봉헌송)은 원로목사님이 이미 정하셨습니다: ${offer}. 이 곡과 어울리게 설교 전 찬송과 성시교독만 추천하세요.` : "";
       return { system: guide, user: buildPassageMessage(title, passage, verses.map((x) => `${x.v1} ${x.text}`).join("\n")) + fixedNote };
     }
     await ensureManuscript();
@@ -1596,6 +1605,7 @@ requireLogin($("gate"), async () => {
       const title = kind === "resp" ? responsiveTitle(fixed.no) : hymnTitle(fixed.no);
       // 목사님이 이미 적은 번호는 절대 덮어쓰지 않음 → AI 추천은 참고로만 보여 줌
       // 목사님이 손으로 적은 번호(✋ 표시)만 지킴. 예전 값·AI가 넣은 값은 새 추천으로 바꿈
+      if (id === "h-offer" && offerSong) return;   // 복음송가를 골라 두셨으면 그대로
       if (pinned.has(id) && $(id).value.trim()) {
         if (+$(id).value === +fixed.no) { $(why).textContent = (o.reason ? "추천 이유: " + o.reason : ""); return; }
         $(why).textContent = `✋ 목사님이 적은 번호를 그대로 둡니다 · (참고) AI 추천: ${fixed.no}${kind === "resp" ? "번" : "장"} ${title}`;
@@ -1604,7 +1614,9 @@ requireLogin($("gate"), async () => {
       $(id).value = fixed.no; pinned.delete(id);
       $(why).textContent = (o.reason ? "추천 이유: " + o.reason : "") + (fixed.note ? " · " + fixed.note : "");
     };
-    setH("h-before", "why-before", r.hymnBefore, "hymn"); setH("h-offer", "why-offer", r.hymnOffertory, "hymn"); setH("resp", "why-resp", r.responsive, "resp");
+    setH("h-before", "why-before", r.hymnBefore, "hymn"); 
+    // 찬양예배는 봉헌송이 설교 앞이므로 '설교 전 찬송' 추천을 넣음
+    setH("h-offer", "why-offer", $("is-praise").checked && r.hymnBefore && r.hymnBefore.no ? r.hymnBefore : r.hymnOffertory, "hymn"); setH("resp", "why-resp", r.responsive, "resp");
     if (!$("is-praise").checked) {   // 예배 전 찬양 2곡 · 첫 찬송 (찬양예배 주에는 없음)
       const pre = Array.isArray(r.prelude) ? r.prelude : [];
       setH("pre1", "why-pre1", pre[0], "hymn"); setH("pre2", "why-pre2", pre[1], "hymn");
@@ -1642,7 +1654,7 @@ requireLogin($("gate"), async () => {
   let lyricSongs = [], lyrEditing = null, driveSongs = [];
   const lyrAsSong = (x) => ({ id: "lyr-" + x.id, title: x.title, folder: "✍ 가사", lyrics: x.text });
   function setSongs(list) { if (list) driveSongs = list; gospelSongs = [...driveSongs, ...lyricSongs.map(lyrAsSong)]; renderGospel(); renderPm(); }
-  const pick = (s) => ({ id: s.id, title: s.title, ...(s.lyrics ? { lyrics: s.lyrics } : {}) });
+  const pick = (s) => ({ id: s.id, title: s.title, ...(s.lyrics ? { lyrics: s.lyrics } : {}), ...(s.score ? { score: true } : {}), ...(s.parts && s.parts.length ? { parts: s.parts } : {}) });
   /** 확정할 때 가사를 최신으로 (고친 가사가 이미 고른 곡에도 반영) */
   const freshSong = (g) => { if (!g || !String(g.id).startsWith("lyr-")) return g; const x = lyricSongs.find((y) => "lyr-" + y.id === g.id); return x ? pick(lyrAsSong(x)) : g; };
   async function loadLyrics() {
@@ -1768,7 +1780,7 @@ requireLogin($("gate"), async () => {
     // 칸마다 상태
     const STATUS = (w) => {
       const praise = w.isPraise;
-      const hymnMiss = praise ? [!w.gospel.length && "경배와 찬양", !w.gospelAfter && "설교 후 찬양", !w.offertory && "봉헌송"]
+      const hymnMiss = praise ? [!w.gospel.length && "경배와 찬양", !w.gospelAfter && "설교 후 찬양", !w.offertory && "설교 전 찬양(봉헌송)"]
         : [w.prelude.length < 2 && "예배 전 찬양", !w.first && "첫 찬송", !w.hymnBefore && "설교 전 찬송", !w.offertory && "봉헌송", !w.responsive && "성시교독"];
       const miss = hymnMiss.filter(Boolean);
       const ss = (w.sermonSlides || []).filter((x) => x.on !== false).length;
@@ -1839,14 +1851,55 @@ requireLogin($("gate"), async () => {
     catch (e) { $("gospel-msg").textContent = e.message; }
   });
 
+  /* ----- 폴더별로 찬양 찾아 고르기 (설교 전·후 찬양, 경배와 찬양, 오후 찬양) ----- */
+  let pptLoaded = false;
+  async function loadSongs(fresh) {
+    const notes = [];
+    const [ppt, sc] = await Promise.allSettled([
+      fresh || !pptLoaded ? callGas("listGospel") : null,
+      loadScores(fresh)]);
+    if (ppt.status === "fulfilled") { if (ppt.value) { pptLoaded = true; setSongs(ppt.value.songs); } }
+    else notes.push("⚠ 화면용 PPT 폴더를 읽지 못함: " + ppt.reason.message);
+    if (sc.status === "rejected") notes.push("⚠ 악보 폴더를 읽지 못함: " + sc.reason.message);
+    const scores = sc.status === "fulfilled" ? sc.value : [];
+    if (scores.length && !("folder" in scores[0])) notes.push("ℹ 악보 폴더 이름은 Apps Script를 새 버전으로 바꾸면 나뉘어 보입니다 (🩺 점검 안내)");
+    const songs = allSongs(driveSongs, lyricSongs.map(lyrAsSong), scores);
+    if (!songs.length && notes.length) throw new Error(notes.join(" / "));
+    return { songs, notes };
+  }
+  function showOffer() {
+    $("offer-hymn").hidden = !!offerSong; $("offer-song").hidden = !offerSong;
+    $("offer-song-t").textContent = offerSong ? `🎶 ${offerSong.title}` : "";
+    $("offer-pick").textContent = offerSong ? "🎶 다른 복음송가 고르기" : "🎶 복음송가에서 고르기";
+  }
+  $("offer-clear").onclick = () => { offerSong = null; dirty = true; showOffer(); $("h-offer").focus(); };
+  const one = (btn, title, get, set) => { $(btn).onclick = () => openSongPicker({ title, load: loadSongs,
+    selected: () => (get() ? [get().id] : []), onPick: (s) => { set(pick(s)); dirty = true; } }); };
+  // 봉헌송: 적어 둔 찬송가 번호는 지우지 않고 가려 둠 → [✕ 찬송가 번호로]를 누르면 되살아남
+  $("offer-pick").onclick = () => openSongPicker({ title: offerLabel() + " 고르기", load: loadSongs, selected: () => (offerSong ? [offerSong.id] : []),
+    onPick: (s) => { offerSong = pick(s); dirty = true; showOffer(); } });
+  one("after-pick", "설교 후 찬양 고르기", () => gospelAfter, (s) => { gospelAfter = s; renderGospel(); });
+  one("pm-pick1", "오후 예배 찬양 1 고르기", () => pmSongs[0], (s) => { pmSongs[0] = s; renderPm(); });
+  one("pm-pick2", "오후 예배 찬양 2 고르기", () => pmSongs[1], (s) => { pmSongs[1] = s; renderPm(); });
+  $("gospel-pick").onclick = () => openSongPicker({ title: "경배와 찬양 고르기 (누른 순서대로)", multi: true, load: loadSongs, selected: () => gospelPicked.map((g) => g.id),
+    onPick: (s) => { gospelPicked = gospelPicked.some((g) => g.id === s.id) ? gospelPicked.filter((g) => g.id !== s.id) : [...gospelPicked, pick(s)]; dirty = true; renderGospel(); } });
+
   /* ----- 콘티: 이번 주일 모든 찬송·찬양 악보를 모아 A4 가로 PDF로 ----- */
   async function loadScores(fresh) {
-    if (fresh || !scoresCache) scoresCache = (await callGas("listScores")).scores || [];
+    // 악보가 수천 장이라 읽는 데 오래 걸림 → 이 기기에 12시간 기억 ([🔄 새로 읽기]·콘티 만들기는 항상 새로)
+    const KEY = "woori-studio:scores";
+    if (!fresh && !scoresCache) {
+      try { const c = JSON.parse(localStorage.getItem(KEY) || "null"); if (c && Date.now() - c.at < 12 * 3600e3 && c.scores.length && "folder" in c.scores[0]) scoresCache = c.scores; } catch (e) {}
+    }
+    if (fresh || !scoresCache) {
+      scoresCache = (await callGas("listScores")).scores || [];
+      try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), scores: scoresCache })); } catch (e) {}
+    }
     return scoresCache;
   }
   function contiPlan(scores) {
     return contiSections(collect()).map((sec) => ({ ...sec, items: sec.items.map((it) =>
-      it.kind === "gospel" ? { ...it, scores: matchScores(it.title, scores) } : it) }));
+      it.kind === "gospel" ? { ...it, scores: it.scoreIds ? it.scoreIds.map((id) => ({ id, name: (scores.find((x) => x.id === id) || {}).name || it.title })) : matchScores(it.title, scores) } : it) }));
   }
   function renderConti(plan) {
     $("conti-list").innerHTML = plan.length ? plan.map((sec) => `<b>${esc(sec.section)}</b>` + sec.items.map((it) =>
@@ -1925,7 +1978,7 @@ requireLogin($("gate"), async () => {
       prelude: [num("pre1"), num("pre2")].filter(Boolean),
       first: num("first") ? { no: num("first"), firstVerseOnly: $("first-v1").checked } : null,
       hymnBefore: num("h-before") ? { no: num("h-before"), title: hymnTitle(num("h-before")) } : null,
-      offertory: num("h-offer") ? { no: num("h-offer"), title: hymnTitle(num("h-offer")) } : null,
+      offertory: offerSong ? freshSong(offerSong) : num("h-offer") ? { no: num("h-offer"), title: hymnTitle(num("h-offer")) } : null,
       responsive: num("resp") ? { no: num("resp"), title: responsiveTitle(num("resp")) } : null,
       prayer: $("prayer").value.trim(), notices: $("notices").value.trim(),
       gospel: $("is-praise").checked ? gospelPicked.map(freshSong) : [],
@@ -1950,7 +2003,7 @@ requireLogin($("gate"), async () => {
       if (!w.gospelAfter) p.push("설교 후 찬양");
       if (!w.passage) p.push("성경봉독 본문");
     }
-    if (!w.offertory) p.push("봉헌송");
+    if (!w.offertory) p.push(w.isPraise ? "설교 전 찬양(봉헌송)" : "봉헌송");
     if (!w.prayer) p.push("대표기도");
     if (!w.sermonTitle) p.push("설교 제목");
     if (w.special && !w.special.name) p.push("예배 이름");

@@ -1,0 +1,137 @@
+// 찬양 고르기 창: 드라이브 폴더별로 곡을 찾아 고름 (설교 전·후 찬양, 경배와 찬양, 오후 찬양에서 함께 씀)
+//  - 📽 찬양/악보ppt : 화면용으로 만든 PPT (글씨가 큼)
+//  - 🖼 찬양/악보/…  : 악보 그림 (찬양 악보 · 많은물소리 · 찬미2000 …). 화면에는 악보 한 쪽이 통째로 나옴
+//  - ✍ 가사로 만든 찬양
+const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const nfc = (s) => String(s || "").normalize("NFC");
+const flat = (s) => nfc(s).replace(/[^가-힣ㄱ-ㅎa-zA-Z0-9]/g, "").toLowerCase();
+const EXT = /\.(jpe?g|png|webp|gif)$/i;
+const CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ", ROW = "ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ";
+const PLAIN = { "ㄲ": "ㄱ", "ㄸ": "ㄷ", "ㅃ": "ㅂ", "ㅆ": "ㅅ", "ㅉ": "ㅈ" };
+export const PPT = "📽 화면용 PPT", LYR = "✍ 가사", SCORES = "🖼 악보 그림";
+
+/** 첫 글자의 초성 (된소리는 예사소리로), 한글이 아니면 "" */
+export function chosung(title) {
+  const c = flat(title).charCodeAt(0) - 0xac00;
+  if (!(c >= 0 && c < 11172)) return "";
+  const x = CHO[Math.floor(c / 588)];
+  return PLAIN[x] || x;
+}
+/** 드라이브에서 내려받을 때 붙은 '-20261126T110235Z-1-001'을 떼고, 같은 이름이 겹친 폴더는 하나로 */
+export function cleanFolder(path) {
+  const parts = nfc(path).split("/").map((p) => p.replace(/-\d{8}T\d{6}Z(-\d+)*$/, "").trim()).filter(Boolean);
+  return parts.filter((p, i) => p !== parts[i - 1]);
+}
+/** "주님의 선하심 (A)" → { title: "주님의 선하심", key: "A" } — 주보·화면에는 코드 없이 제목만 */
+export function splitKey(name) {
+  const m = name.match(/^(.*[가-힣\s).!?,])\(?\s*([A-G][#b♭♯]?m?)\s*\)?$/);
+  const title = m && m[1].replace(/[\s(]+$/, "");
+  return title ? { title, key: m[2] } : { title: name, key: "" };
+}
+
+/** 악보 그림 파일 목록 → 곡 목록. 같은 폴더의 '제목_1, 제목_2…'(1부터 이어질 때만)는 한 곡으로 묶음 */
+export function scoreSongs(scores) {
+  const groups = new Map(), out = [];
+  const make = (files, base) => {
+    const { title, key } = splitKey(base);
+    const dirs = cleanFolder(files[0].folder);
+    out.push({ id: files[0].id, title, key, group: dirs[0] ? "🖼 " + dirs[0] : SCORES, sub: dirs.slice(1).join(" / "),
+      score: true, parts: files.slice(1).map((f) => f.id) });
+  };
+  for (const f of scores || []) {
+    const base = nfc(f.name).replace(EXT, "").trim();
+    const m = base.match(/^(.+?)[_\-\s]+(\d{1,2})$/);
+    if (!m) { make([f], base); continue; }
+    const k = (f.folder || "") + "|" + m[1];
+    if (!groups.has(k)) groups.set(k, { base: m[1].trim(), list: [] });
+    groups.get(k).list.push({ f, n: +m[2], full: base });
+  }
+  groups.forEach(({ base, list }) => {
+    list.sort((a, b) => a.n - b.n);
+    if (list.length > 1 && list.every((x, i) => x.n === i + 1)) make(list.map((x) => x.f), base);
+    else list.forEach((x) => make([x.f], x.full));   // '시편 23'처럼 제목에 든 숫자는 그대로
+  });
+  return out;
+}
+
+/** 모든 곡을 한 목록으로 */
+export function allSongs(pptSongs, lyricSongs, scores) {
+  const ppt = (pptSongs || []).map((s) => ({ id: s.id, title: nfc(s.title), group: PPT, sub: cleanFolder(s.folder).join(" / ") }));
+  const lyr = (lyricSongs || []).map((s) => ({ id: s.id, title: nfc(s.title), group: LYR, sub: "", lyrics: s.lyrics }));
+  return [...ppt, ...lyr, ...scoreSongs(scores)].sort((a, b) => a.title.localeCompare(b.title, "ko"));
+}
+export function filterSongs(songs, { group = "", cho = "", q = "" } = {}) {
+  const k = flat(q);
+  return songs.filter((s) => (!group || s.group === group) && (!cho || chosung(s.title) === cho) && (!k || flat(s.title + s.key).includes(k)));
+}
+
+let last = { group: "", cho: "" };   // 창을 다시 열어도 보던 폴더 그대로
+
+/**
+ * 창 열기
+ *  title: 창 제목 · multi: 여러 곡(누른 순서대로) · selected(): 지금 고른 곡 ID 목록
+ *  load(fresh) → Promise<{ songs, notes: [알림 글] }>
+ *  onPick(song): 고를 때마다. multi가 아니면 고르자마자 창이 닫힘
+ */
+export function openSongPicker({ title, multi = false, selected = () => [], load, onPick }) {
+  document.querySelector(".sp-dlg")?.remove();
+  const back = document.activeElement;
+  const dlg = document.createElement("div");
+  dlg.className = "ak-dlg sp-dlg"; dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); dlg.setAttribute("aria-label", title);
+  dlg.innerHTML = `<div class="ak-box">
+    <div class="ak-head"><b>${esc(title)}</b><button type="button" class="btn" data-x>${multi ? "✔ 다 골랐습니다" : "✕ 닫기"}</button></div>
+    <div class="ak-row" style="flex-wrap:nowrap"><input type="search" data-q placeholder="곡 제목 찾기 (띄어쓰기는 상관없음)" aria-label="곡 제목 찾기" style="flex:1"><button type="button" class="btn" data-re title="드라이브에 새로 넣은 악보까지 다시 읽기">🔄 새로 읽기</button></div>
+    <div class="sp-chips" data-g aria-label="폴더"></div>
+    <div class="sp-chips sp-cho" data-c aria-label="첫 글자"></div>
+    <div class="ak-msg" data-msg role="status"></div>
+    <div class="ak-list sp-list" data-list></div>
+  </div>`;
+  document.body.appendChild(dlg);
+  const $ = (s) => dlg.querySelector(s);
+  let songs = [], notes = [], shown = 100;
+  const close = () => { dlg.remove(); document.removeEventListener("keydown", onKey, true); if (back && back.focus) back.focus(); };
+  const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+  document.addEventListener("keydown", onKey, true);
+  $("[data-x]").onclick = close;
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });
+  function draw() {
+    const names = [...new Set(songs.map((s) => s.group))].sort((a, b) => (b === PPT) - (a === PPT) || (a === LYR) - (b === LYR) || a.localeCompare(b, "ko"));
+    if (last.group && songs.length && !names.includes(last.group)) last.group = "";
+    const q = $("[data-q]").value;
+    const chip = (on, attr, v, t) => `<button type="button" class="sp-chip${on ? " on" : ""}" aria-pressed="${on}" ${attr}="${esc(v)}">${esc(t)}</button>`;
+    $("[data-g]").innerHTML = songs.length ? chip(!last.group, "data-grp", "", `전체 ${songs.length}`) + names.map((n) => chip(last.group === n, "data-grp", n, `${n} ${songs.filter((s) => s.group === n).length}`)).join("") : "";
+    $("[data-c]").innerHTML = songs.length ? chip(!last.cho, "data-cho", "", "모두") + [...ROW].map((c) => chip(last.cho === c, "data-cho", c, c)).join("") : "";
+    const hit = filterSongs(songs, { ...last, q }), sel = selected();
+    $("[data-msg]").textContent = songs.length ? `${hit.length}곡${notes.length ? " · " + notes.join(" · ") : ""}` : notes.join(" · ");
+    $("[data-list]").innerHTML = hit.slice(0, shown).map((s) => {
+      const k = sel.indexOf(s.id);
+      return `<div class="sp-row"><button type="button" class="ak-pick${k >= 0 ? " on" : ""}" data-id="${esc(s.id)}">${k >= 0 ? `<b>${multi ? k + 1 : "✔"}</b> ` : ""}${esc(s.title)}${s.key ? ` <b class="sp-key">${esc(s.key)}</b>` : ""}
+        <small>${esc([s.group, s.sub, s.parts && s.parts.length ? `${s.parts.length + 1}쪽` : ""].filter(Boolean).join(" · "))}</small></button>
+        ${s.lyrics ? "" : `<a class="btn" href="https://drive.google.com/file/d/${encodeURIComponent(s.id)}/view" target="_blank" rel="noopener" aria-label="${esc(s.title)} 악보 보기">👁 보기</a>`}</div>`;
+    }).join("") + (hit.length > shown ? `<button type="button" class="btn" data-more>더 보기 (${hit.length - shown}곡 남음)</button>` : "")
+      || (songs.length ? `<p class="hint">찾는 곡이 없습니다. ${last.group || last.cho ? "폴더를 '전체', 첫 글자를 '모두'로 바꿔 보세요." : "제목 일부만 적어 보세요."}</p>` : "");
+  }
+  async function read(fresh) {
+    const re = $("[data-re]"); re.disabled = true;
+    $("[data-msg]").classList.remove("bad");
+    if (!songs.length || fresh) $("[data-msg]").textContent = "드라이브 악보 폴더를 읽는 중입니다… (처음에는 1분쯤 걸릴 수 있습니다)";
+    try { const r = await load(fresh); songs = r.songs; notes = r.notes || []; if (dlg.isConnected) draw(); }
+    catch (e) { $("[data-msg]").textContent = "⚠ " + e.message; $("[data-msg]").classList.add("bad"); }
+    finally { re.disabled = false; }
+  }
+  const redraw = () => { shown = 100; draw(); $("[data-list]").scrollTop = 0; };
+  $("[data-q]").oninput = redraw;
+  $("[data-re]").onclick = () => read(true);
+  $("[data-g]").onclick = (e) => { const b = e.target.closest("[data-grp]"); if (b) { last.group = b.dataset.grp; redraw(); } };
+  $("[data-c]").onclick = (e) => { const b = e.target.closest("[data-cho]"); if (b) { last.cho = b.dataset.cho; redraw(); } };
+  $("[data-list]").onclick = (e) => {
+    if (e.target.closest("[data-more]")) { shown += 200; draw(); return; }
+    const b = e.target.closest("[data-id]"); if (!b) return;
+    onPick(songs.find((s) => s.id === b.dataset.id));
+    if (multi) draw(); else close();
+  };
+  last.cho = "";
+  if (innerWidth > 700) $("[data-q]").focus();
+  read(false);
+  return { close };
+}

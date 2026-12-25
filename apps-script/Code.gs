@@ -29,7 +29,7 @@ const CONFIG = {
 };
 
 /** 예배 스튜디오가 기대하는 Apps Script 버전 (주간 준비 ⚙ 점검에서 비교) — 코드를 바꿀 때마다 올림 */
-const GAS_VERSION = '2026-12-21a';
+const GAS_VERSION = '2026-12-25a';
 
 /** ⚙ 점검: 이 Apps Script가 할 수 있는 것과 폴더·키 상태 */
 function health_() {
@@ -790,11 +790,11 @@ function createSchoolDoc_({ date, title, passage, passageText, notes, kidSermon 
 }
 
 /* ---------- 콘티: 악보 이미지 모음 문서 ---------- */
-/** 찬양/악보 폴더의 악보 이미지 목록 (하위 폴더 포함) */
+/** 찬양/악보 폴더의 악보 이미지 목록 (하위 폴더 포함). folder = 하위 폴더 경로 (폴더별로 고를 때 씀) */
 function listScores_() {
   const out = [];
-  walk_(DriveApp.getFolderById(CONFIG.SCORE_FOLDER_ID), '', (f) => {
-    if (/^image\//.test(f.getMimeType())) out.push({ id: f.getId(), name: f.getName() });
+  walk_(DriveApp.getFolderById(CONFIG.SCORE_FOLDER_ID), '', (f, path) => {
+    if (/^image\//.test(f.getMimeType())) out.push({ id: f.getId(), name: f.getName(), folder: path });
   });
   out.sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }));
   return { ok: true, scores: out };

@@ -113,7 +113,7 @@ export function koreanDate(date) {
 /* ---------- 예배 순서 → 슬라이드 항목 ---------- */
 /**
  * w: { date, isCommunion, isPraise, sermonTitle, passage, preacher, prelude:[n,n], first:{no, firstVerseOnly},
- *      responsive:{no,title}, hymnBefore:{no,title}, offertory:{no,title}, prayer, gospel:[{id,title}] }
+ *      responsive:{no,title}, hymnBefore:{no,title}, offertory:{no,title} 또는 {id,title}(복음송가), prayer, gospel:[{id,title}] }
  */
 export function buildWorshipItems(w) {
   const day = w.isPraise ? buildPraiseItems(w) : buildSundayItems(w);
@@ -130,7 +130,7 @@ export function afternoonItems(w) {
   return [
     { section: "오후 예배", type: "title", title: a.title || "오후 예배",
       subtitle: `오후 예배 · 하이델베르크 요리문답 제${heid}주일` },
-    ...songs.map((g, i) => G("오후 예배", g, `찬양 ${i + 1}`)),
+    ...songs.flatMap((g, i) => songItems("오후 예배", g, `찬양 ${i + 1}`)),
     { section: "오후 예배 후", type: "logo" },
   ];
 }
@@ -153,6 +153,11 @@ const H = (section, no, extra = {}) => ({ section, type: "hymn", no: Number(no),
 export const G = (section, g, fallback = "") => g.lyrics
   ? { section, type: "lyrics", id: g.id, title: g.title || fallback, body: g.lyrics }
   : { section, type: "gospel", id: g.id, title: g.title || fallback };
+/** 한 곡 → 화면 항목들 (악보 그림이 여러 쪽(제목_1, 제목_2)인 곡은 쪽마다 하나씩) */
+const songItems = (section, g, fallback = "") => [G(section, g, fallback),
+  ...((g && g.parts) || []).map((id, i) => ({ section, type: "gospel", id, title: `${g.title || fallback} (${i + 2}쪽)` }))];
+/** 봉헌송: 찬송가(번호) 또는 복음송가(곡) */
+const offeringItems = (o) => (!o ? [] : o.id ? songItems("봉헌", o) : o.no ? [H("봉헌", o.no)] : []);
 const CREED = [
   { section: "신앙고백", type: "title", title: "신앙고백", subtitle: "사도신경" },
   { section: "신앙고백", type: "text", title: "사도신경", body: APOSTLES_CREED, lines: true, align: "center" },
@@ -173,7 +178,7 @@ function buildSundayItems(w) {
   items.push({ section: "대표기도", type: "title", title: "대표기도", subtitle: w.prayer || "" });
   items.push({ section: "말씀", type: "title", title: w.sermonTitle || "말씀", subtitle: [w.passage, w.preacher].filter(Boolean).join(" · ") });
   items.push(...sermonItems(w.sermonSlides, "말씀"));   // 설교 중 화면 (구절·그림, 원고 순서)
-  if (w.offertory && w.offertory.no) items.push(H("봉헌", w.offertory.no));
+  items.push(...offeringItems(w.offertory));
   if (w.isCommunion) {
     items.push({ section: "성찬", type: "title", title: "성찬식" });
     items.push(H("성찬", COMMUNION_HYMN.no, { note: COMMUNION_HYMN.note, firstVerseOnly: true }));
@@ -192,17 +197,17 @@ function buildSundayItems(w) {
 function buildPraiseItems(w) {
   const items = [{ section: "예배 전", type: "cover", title: "온 세대 찬양예배", subtitle: koreanDate(w.date) }];
   items.push(...videoAt(w, "start", "예배 전"));
-  (w.gospel || []).forEach((g) => items.push(G("경배와 찬양", g)));
+  (w.gospel || []).forEach((g) => items.push(...songItems("경배와 찬양", g)));
   items.push(...CREED);
   items.push(...videoAt(w, "before-notice", "광고"));
   items.push({ section: "광고", type: "title", title: "교회 소식" });
   items.push(...videoAt(w, "after-notice", "광고"));
-  if (w.offertory && w.offertory.no) items.push(H("봉헌", w.offertory.no));
+  items.push(...offeringItems(w.offertory));
   items.push({ section: "대표기도", type: "title", title: "대표기도", subtitle: w.prayer || "" });
   if (w.passage) items.push({ section: "성경봉독", type: "title", title: "성경봉독", subtitle: w.passage });
   items.push({ section: "설교", type: "title", title: w.sermonTitle || "말씀", subtitle: [w.passage, w.preacher].filter(Boolean).join(" · ") });
   items.push(...sermonItems(w.sermonSlides, "설교"));
-  if (w.gospelAfter && w.gospelAfter.id) items.push(G("설교 후 찬양", w.gospelAfter));
+  if (w.gospelAfter && w.gospelAfter.id) items.push(...songItems("설교 후 찬양", w.gospelAfter));
   items.push({ section: "축도", type: "title", title: "축도", subtitle: w.preacher || "" });
   items.push(...videoAt(w, "end", "예배 후"));
   items.push({ section: "예배 후", type: "logo" });

@@ -47,7 +47,9 @@ export function matchScores(songTitle, scores) {
 /* ---------- 이번 주 콘티에 들어갈 곡 (예배 순서대로) + 쪽 배치 자리 ---------- */
 // 각 곡에 자리(at: [쪽, 칸])를 붙임. 칸 0=왼쪽, 1=오른쪽. 같은 칸의 곡은 위아래로 쌓음.
 const hy = (label, o, at) => (o && o.no ? { label, kind: "hymn", no: +o.no, at } : null);
-const gs = (label, g, at) => (g && g.id ? { label, kind: "gospel", title: cleanTitle(g.title), id: g.id, at } : null);
+const gs = (label, g, at) => (g && g.id ? { label, kind: "gospel", title: cleanTitle(g.title), id: g.id, at,
+  ...(g.score ? { scoreIds: [g.id, ...(g.parts || [])] } : {}) } : null);   // 악보 폴더에서 직접 고른 곡은 그 악보를 그대로 씀
+const song = (label, o, at) => (o && o.id ? gs(label, o, at) : hy(label, o, at));   // 찬송가 또는 복음송가
 const pair = (i, base = 1) => [base + Math.floor(i / 2), i % 2];   // 두 곡씩 좌우 나란히
 
 /** [{ section, items: [{label, kind:'hymn', no, at} | {label, kind:'gospel', title, at}] }] */
@@ -58,7 +60,7 @@ export function contiSections(w) {
     // 찬양예배: 순서대로 두 곡씩 좌우
     const list = [];
     (w.gospel || []).forEach((g, i) => list.push(["gs", `경배와 찬양 ${i + 1}`, g]));
-    list.push(["hy", "봉헌", w.offertory]);
+    list.push([w.offertory && w.offertory.id ? "gs" : "hy", "봉헌", w.offertory]);
     list.push(["hy", "기도송", { no: PRAYER_SONG }]);
     list.push(["gs", "설교 후 찬양", w.gospelAfter]);
     list.filter(([k, , o]) => (k === "hy" ? o && o.no : o && o.id))
@@ -73,7 +75,7 @@ export function contiSections(w) {
     // 3쪽: 왼쪽 설교 전 찬송 / 오른쪽 설교 후(봉헌) 찬송
     day.push(hy("설교 전 찬송", w.hymnBefore, [p + 1, 0]));
     day.push(hy("기도송", { no: PRAYER_SONG }, [p, 0]));
-    day.push(hy("설교 후(봉헌)", w.offertory, [p + 1, 1]));
+    day.push(song("설교 후(봉헌)", w.offertory, [p + 1, 1]));
     if (w.isCommunion) day.push(hy("성찬", { no: COMMUNION_HYMN.no }, [p + 2, 0]));
     day.push(hy(w.closing && +w.closing.upTo === 1 ? "폐회송(1절)" : w.closing && +w.closing.upTo > 1 ? `폐회송(1~${w.closing.upTo}절)` : "폐회송", { no: (w.closing && w.closing.no) || CLOSING_HYMN.no }, [p, 0]));
   }
