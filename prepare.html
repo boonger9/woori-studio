@@ -401,9 +401,9 @@
       <div class="row"><button class="btn" id="pm-load">찬양/악보ppt 폴더 목록 불러오기</button><span id="pm-msg" class="hint"></span></div>
       <div class="grid2">
         <div class="f"><label class="f">찬양 1 <select id="pm-s1"><option value="">— 목록을 불러온 뒤 고르세요 —</option></select></label>
-          <div class="row"><button class="btn" type="button" id="pm-pick1">🔎 폴더별로 찾아 고르기</button></div></div>
+          <div class="row"><button class="btn" type="button" id="pm-pick1">🔎 폴더별로 찾아 고르기</button></div><div id="pm-scr1"></div></div>
         <div class="f"><label class="f">찬양 2 <select id="pm-s2"><option value="">— 목록을 불러온 뒤 고르세요 —</option></select></label>
-          <div class="row"><button class="btn" type="button" id="pm-pick2">🔎 폴더별로 찾아 고르기</button></div></div>
+          <div class="row"><button class="btn" type="button" id="pm-pick2">🔎 폴더별로 찾아 고르기</button></div><div id="pm-scr2"></div></div>
       </div>
     </div>
     <details class="lyr-box" id="lyr-box" style="border-top:1px solid var(--line);padding-top:12px">
@@ -511,7 +511,7 @@ import { parseManuscriptHead } from "./js/sermon.js";
 import { requireLogin, auth, db, doc, getDoc, setDoc, deleteDoc, collection, query, orderBy, limit, getDocs, where, rtdb, ref as rref, set as rset } from "./js/firebase.js";
 import { lyricPages } from "./js/deck.js";
 import { loadBackendConfig, saveBackendConfig, callGas, loadMemberNames } from "./js/backend.js";
-import { loadCatalog, hymnTitle, responsiveTitle, fixNumberByTitle, maskNames, unmask, parseAiJson, buildUserMessage,
+import { loadCatalog, hymnTitle, hymnList, responsiveTitle, fixNumberByTitle, maskNames, unmask, parseAiJson, buildUserMessage,
          parseManuscriptTitle, isFirstSunday, isFourthSunday, isFifthSunday, PASTOR, ELDER, buildPassageMessage,
          koreanDate, buildWorshipItems, mediaNeeds } from "./js/worship.js";
 import { findSermonSlides, fillVerseText, passageSlides, passageBook, bookName } from "./js/sermon.js";
@@ -993,6 +993,7 @@ requireLogin($("gate"), async () => {
     if (src) toast("주일 칸의 내용을 복사해 왔습니다 (아직 저장 전).");
     $("pm-heid-msg").textContent = "";
     pmDoc = (w && w.afternoon && w.afternoon.doc) || null; renderHeidPick();
+    if (d >= new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)) attachScreens().catch(() => {});
     if (!sp) loadHeidelberg($("pm-title").value.trim() ? "list" : "auto", prevs[0]?.afternoon?.title || "");
   }
 
@@ -1909,6 +1910,40 @@ requireLogin($("gate"), async () => {
   }
 
   /* ----- 4. 복음송가 ----- */
+  /* ----- 악보로 고른 곡의 예배 화면: 가사 PPT를 저절로 붙이고, 틀리면 바꿀 수 있게 ----- */
+  const withScreen = (g) => {
+    if (!g || !g.score || g.screen || g.screenOff || g.noAuto) return g;
+    const s = screenFor(splitKey(g.title).title, gospelSongs, hymnList()); return s ? { ...g, screen: s.hymn ? s : pick(s) } : g;
+  };
+  const getSlot = (k) => (k === "offer" ? offerSong : k === "after" ? gospelAfter : k[0] === "p" ? pmSongs[+k[1]] : gospelPicked[+k.slice(1)]);
+  const setSlot = (k, g) => { if (k === "offer") { offerSong = g; showOffer(); } else if (k === "after") { gospelAfter = g; renderGospel(); } else if (k[0] === "p") { pmSongs[+k[1]] = g; renderPm(); } else { gospelPicked = gospelPicked.map((x, i) => (i === +k.slice(1) ? g : x)); renderGospel(); } };
+  /** 곡 아래 작은 줄: 성도들이 보는 화면에 무엇이 나오는지 */
+  function scrLine(g, k) {
+    if (!g || !g.score) return "";
+    const s = g.screen;
+    return `<small class="hint" style="display:block;font-weight:400">${s ? `🖥 화면: 가사 PPT — ${esc(s.title)}` : `<b style="color:#b35c00">🖥 화면: 악보 그림 (가사가 작게 보임)</b>`}
+      <button type="button" class="gs-link" data-scrpick="${k}">${s ? "다른 PPT" : "가사 PPT 고르기"}</button>${s ? ` · <button type="button" class="gs-link" data-scroff="${k}">악보로</button>` : ""}</small>`;
+  }
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("[data-scrpick]"), b = e.target.closest("[data-scroff]"); if (!a && !b) return;
+    e.preventDefault();
+    const k = (a || b).dataset[a ? "scrpick" : "scroff"], g = getSlot(k); if (!g) return;
+    const { screen, screenOff, ...base } = g;
+    if (b) { setSlot(k, { ...base, noAuto: true }); dirty = true; return; }   // 일부러 악보를 고른 곡에는 저절로 붙이지 않음
+    openSongPicker({ title: `'${g.title}' 예배 화면에 띄울 가사 PPT`, screensOnly: true, load: loadSongs, selected: () => (screen && screen.id ? [screen] : []),
+      onPick: (s) => { setSlot(k, { ...base, screen: pick(s) }); dirty = true; } });
+  });
+  /** 가사 PPT가 아직 안 붙은 곡에 붙임 (예전에 담아 둔 곡도). 화면을 열 때와 확정하기 직전에 */
+  async function attachScreens() {
+    const need = (g) => g && g.score && !g.screen && !g.screenOff && !g.noAuto;
+    if (![offerSong, gospelAfter, ...gospelPicked, ...pmSongs].some(need)) return;
+    const day = $("date").value;
+    if (!pptLoaded) { const r = await callGas("listGospel"); pptLoaded = true; setSongs(r.songs); }
+    if ($("date").value !== day) return;
+    offerSong = withScreen(offerSong); gospelAfter = withScreen(gospelAfter); gospelPicked = gospelPicked.map(withScreen); pmSongs = pmSongs.map(withScreen);
+    showOffer(); renderGospel(); renderPm(); dashRefresh();
+  }
+
   /** 경배와 찬양: 담은 곡 카드 (순서 바꾸기·빼기) + 설교 후 찬양 한 곡 */
   function renderGospel() {
     const n = gospelPicked.length;
@@ -1916,13 +1951,12 @@ requireLogin($("gate"), async () => {
     $("gospel-pick").textContent = n ? "＋ 곡 더 담기" : "＋ 곡 담기";
     $("gospel-conti").disabled = !n;
     $("gospel-list").innerHTML = gospelPicked.map((g, i) => {
-      const alt = g.screen || g.screenOff, scr = !g.score ? "" : g.screen ? (g.screen.lyrics ? "예배 화면: 가사 화면" : "예배 화면: 가사 PPT") : "예배 화면: 악보 그림";
-      return `<div class="gs-card"><b class="gs-no">${i + 1}</b>
-        <span class="gs-t">${esc(g.title)}${g.key ? ` <b class="sp-key">${esc(g.key)}</b>` : ""}${scr ? `<small class="hint">${scr}${alt ? ` <button type="button" class="gs-link" data-scr="${i}">${g.screen ? "악보로 바꾸기" : "가사로 바꾸기"}</button>` : ""}</small>` : ""}</span>
+            return `<div class="gs-card"><b class="gs-no">${i + 1}</b>
+        <span class="gs-t">${esc(g.title)}${g.key ? ` <b class="sp-key">${esc(g.key)}</b>` : ""}${scrLine(g, "g" + i)}</span>
         <span class="gs-b"><button type="button" class="btn" data-mv="-1" data-i="${i}" aria-label="${esc(g.title)} 위로" ${i ? "" : "disabled"}>▲</button><button type="button" class="btn" data-mv="1" data-i="${i}" aria-label="${esc(g.title)} 아래로" ${i < n - 1 ? "" : "disabled"}>▼</button>
         ${g.lyrics ? "" : `<a class="btn" href="https://drive.google.com/file/d/${encodeURIComponent(g.id)}/view" target="_blank" rel="noopener" aria-label="${esc(g.title)} 보기">👁</a>`}<button type="button" class="btn" data-del="${i}" aria-label="${esc(g.title)} 빼기">✕</button></span></div>`;
     }).join("") || '<p class="hint gs-empty">아직 담은 곡이 없습니다. 아래 <b>[＋ 곡 담기]</b>를 누르세요.</p>';
-    $("after-song-t").textContent = gospelAfter ? `🎶 ${gospelAfter.title}` : "아직 고르지 않았습니다";
+    $("after-song-t").innerHTML = gospelAfter ? `🎶 ${esc(gospelAfter.title)}${scrLine(gospelAfter, "after")}` : "아직 고르지 않았습니다";
     $("after-clear").hidden = !gospelAfter;
   }
   $("gospel-list").onclick = (e) => {
@@ -1930,7 +1964,7 @@ requireLogin($("gate"), async () => {
     const l = [...gospelPicked];
     if (b.dataset.mv) { const i = +b.dataset.i, j = i + +b.dataset.mv; [l[i], l[j]] = [l[j], l[i]]; }
     else if (b.dataset.del) l.splice(+b.dataset.del, 1);
-    else if (b.dataset.scr) { const { screen, screenOff, ...g } = l[+b.dataset.scr]; l[+b.dataset.scr] = screen ? { ...g, screenOff: screen } : { ...g, screen: screenOff }; }
+    else return;
     gospelPicked = l; dirty = true; renderGospel();
   };
   $("after-clear").onclick = () => { gospelAfter = null; dirty = true; renderGospel(); };
@@ -1962,15 +1996,15 @@ requireLogin($("gate"), async () => {
   }
   function showOffer() {
     $("offer-hymn").hidden = !!offerSong; $("offer-song").hidden = !offerSong;
-    $("offer-song-t").textContent = offerSong ? `🎶 ${offerSong.title}` : "";
+    $("offer-song-t").innerHTML = offerSong ? `🎶 ${esc(offerSong.title)}${scrLine(offerSong, "offer")}` : "";
     $("offer-pick").textContent = offerSong ? "🎶 다른 복음송가 고르기" : "🎶 복음송가에서 고르기";
   }
   $("offer-clear").onclick = () => { offerSong = null; dirty = true; showOffer(); $("h-offer").focus(); };
   const one = (btn, title, get, set) => { $(btn).onclick = () => openSongPicker({ title, load: loadSongs,
-    selected: () => (get() ? [get()] : []), onPick: (s) => { set(pick(s)); dirty = true; } }); };
+    selected: () => (get() ? [get()] : []), onPick: (s) => { set(withScreen(pick(s))); dirty = true; } }); };
   // 봉헌송: 적어 둔 찬송가 번호는 지우지 않고 가려 둠 → [✕ 찬송가 번호로]를 누르면 되살아남
   $("offer-pick").onclick = () => openSongPicker({ title: offerLabel() + " 고르기", load: loadSongs, selected: () => (offerSong ? [offerSong] : []),
-    onPick: (s) => { offerSong = pick(s); dirty = true; showOffer(); } });
+    onPick: (s) => { offerSong = withScreen(pick(s)); dirty = true; showOffer(); } });
   one("after-pick", "설교 후 찬양 고르기", () => gospelAfter, (s) => { gospelAfter = s; renderGospel(); });
   one("pm-pick1", "오후 예배 찬양 1 고르기", () => pmSongs[0], (s) => { pmSongs[0] = s; renderPm(); });
   one("pm-pick2", "오후 예배 찬양 2 고르기", () => pmSongs[1], (s) => { pmSongs[1] = s; renderPm(); });
@@ -1979,7 +2013,7 @@ requireLogin($("gate"), async () => {
     onMove: (i, j) => { const l = [...gospelPicked]; [l[i], l[j]] = [l[j], l[i]]; gospelPicked = l; dirty = true; renderGospel(); },
     onPick: (s) => {
       if (gospelPicked.some((g) => g.id === s.id)) gospelPicked = gospelPicked.filter((g) => g.id !== s.id);
-      else { const scr = s.score && screenFor(s.title, gospelSongs); gospelPicked = [...gospelPicked, { ...pick(s), ...(scr ? { screen: pick(scr) } : {}) }]; }
+      else gospelPicked = [...gospelPicked, withScreen(pick(s))];
       dirty = true; renderGospel();
     } });
 
@@ -2070,6 +2104,7 @@ requireLogin($("gate"), async () => {
     $("pm-heid").textContent = $("b-heid").value || "?";
     ["pm-s1", "pm-s2"].forEach((id, k) => {
       const cur = pmSongs[k];
+      $("pm-scr" + (k + 1)).innerHTML = scrLine(cur, "p" + k);
       const opts = [...gospelSongs]; if (cur && !opts.find((x) => x.id === cur.id)) opts.push(cur);
       $(id).innerHTML = `<option value="">${gospelSongs.length ? "— 고르세요 —" : "— 목록을 불러온 뒤 고르세요 —"}</option>` +
         opts.map((x) => `<option value="${x.id}" ${cur && cur.id === x.id ? "selected" : ""}>${x.lyrics ? "✍ " : ""}${x.title.replace(/</g, "&lt;")}</option>`).join("");
@@ -2088,9 +2123,9 @@ requireLogin($("gate"), async () => {
   /* ----- 완성 상태: 확정한 뒤 무엇이 다 됐고 무엇을 만드는 중인지 (새로 열어도 다시 계산해서 보여 줌) ----- */
   let made = { done: false, busy: false }, madeM = null, madeT = 0;
   /** 확정할 때와 지금 내용이 같은지 견주는 글자 (주보·화면에 나오는 것만) */
-  const sigOf = (w) => { const id = (o) => (o ? o.id || o.no || "" : ""), pm = w.afternoon || {};
+  const sigOf = (w) => { const scr = (g) => (g && g.screen ? "+" + (g.screen.hymn || g.screen.id) : ""), id = (o) => (o ? o.id || o.no || "" : ""), pm = w.afternoon || {};
     const s = JSON.stringify([w.sermonTitle, w.passage, w.preacher, w.prayer, w.notices, w.summaryFull, w.isPraise, w.isCommunion, w.prelude, id(w.first), id(w.hymnBefore), id(w.offertory), id(w.responsive), id(w.gospelAfter),
-      (w.gospel || []).map((g) => id(g) + (g.screen ? "+" + g.screen.id : "")), (w.sermonSlides || []).filter((x) => x.on !== false).length, (w.videos || []).map((x) => x.yt + x.at), pm.on, pm.title, (pm.songs || []).map(id), w.issueNo, w.heidelberg, w.bulletinTheme, w.slideTheme,
+      (w.gospel || []).map((g) => id(g) + scr(g)), (w.sermonSlides || []).filter((x) => x.on !== false).length, (w.videos || []).map((x) => x.yt + x.at), pm.on, pm.title, (pm.songs || []).map((g) => id(g) + scr(g)), scr(w.offertory), scr(w.gospelAfter), w.issueNo, w.heidelberg, w.bulletinTheme, w.slideTheme,
       w.special ? [w.special.name, w.special.label, w.special.headline, w.special.verse, w.special.verseRef, w.closing && w.closing.no, w.closing && w.closing.upTo] : 0]);
     let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36) + "." + s.length; };
   const changedSince = (w) => (weekSig ? sigOf(w) !== weekSig : dirty);
@@ -2134,6 +2169,7 @@ requireLogin($("gate"), async () => {
     box.className = "made " + (made.done ? "ok" : busyN && !ch ? "busy" : "warn");
     const html = `<b>${head}</b>` + rows.map((r) => `<div class="made-r"><span class="ic">${{ ok: "✅", busy: "⏳", warn: "⚠️" }[r.s]}</span><span><b>${r.t}</b><small>${esc(r.d)}</small></span><span>${r.b || ""}</span></div>`).join("");
     if (box.dataset.h !== html) { box.dataset.h = html; box.innerHTML = html; }
+    const guideP = box.closest(".box").querySelector("p.hint"); if (guideP) guideP.hidden = !ch;   // 확정이 끝났으면 "누르세요" 설명은 감춤
     if ($("done-note").className === "notice ok") $("done-note").hidden = true;   // 같은 말을 두 번 하지 않게 (문제가 생긴 알림은 그대로 보임)
     if (bl && mine && bl.ok && $("b-done").hidden) showSavedBulletin(w.date);
     if (!$("confirm").disabled) $("confirm").textContent = ch ? "다시 확정하기" : made.done ? "✅ 확정 완료" : busyN ? "⏳ 만드는 중" : "확정하기";
@@ -2209,6 +2245,7 @@ requireLogin($("gate"), async () => {
   $("confirm-bulletin").onclick = () => busy($("confirm-bulletin"), () => runConfirm("bulletin"));
   /** mode: all(전부) · slides(예배 화면만, 주보 그대로) · bulletin(주보만, 예배 화면 그대로) */
   async function runConfirm(mode) {
+    if (mode !== "bulletin") await attachScreens().catch((e) => console.warn("화면용 PPT 찾기 실패", e));
     const w = collect();
     const p = problems(w);
     if (p.length) { toast("아직 비어 있거나 확인이 필요한 곳: " + p.join(", "), true); return; }

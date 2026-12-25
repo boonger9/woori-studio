@@ -57,6 +57,16 @@ def to_pdf(ppt_path, work):
     raise RuntimeError("PDF 변환 실패 — " + last)
 
 
+def on_white(im):
+    """바탕이 투명한 그림(PNG·GIF)은 흰 바탕에 얹음. 그냥 RGB로 바꾸면 투명한 곳이 검정이 되어 검은 음표가 안 보임"""
+    if im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info:
+        im = im.convert("RGBA")
+        bg = Image.new("RGBA", im.size, (255, 255, 255, 255))
+        bg.alpha_composite(im)
+        return bg.convert("RGB")
+    return im.convert("RGB")
+
+
 def ppt_to_webps(ppt_path, out_dir, prefix, info=None):
     """PPT·PPTX·PDF·그림 → 페이지별 webp. 만든 장수를 돌려줌.
     info(dict)를 주면 분석용으로 페이지 그림 경로(pngs)와 pdf 경로를 담아 줌."""
@@ -73,7 +83,7 @@ def ppt_to_webps(ppt_path, out_dir, prefix, info=None):
             frames[0].save(os.path.join(out_dir, f"{prefix}-1.webp"), "WEBP", save_all=True, append_images=frames[1:],
                            duration=durations, loop=0, quality=QUALITY, method=4)
             return 1
-        im = im.convert("RGB")
+        im = on_white(im)
         im.thumbnail((LONG_SIDE, LONG_SIDE))
         im.save(os.path.join(out_dir, f"{prefix}-1.webp"), "WEBP", quality=QUALITY)
         return 1

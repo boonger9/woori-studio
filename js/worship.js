@@ -11,6 +11,7 @@ export async function loadCatalog() {
   catalog = { hymns: h, responsive: r };
   return catalog;
 }
+export const hymnList = () => (catalog && catalog.hymns) || {};
 export const hymnTitle = (no) => (catalog && catalog.hymns[String(parseInt(no, 10))]) || "";
 export const responsiveTitle = (no) => (catalog && catalog.responsive[String(parseInt(no, 10))]) || "";
 
@@ -155,7 +156,7 @@ export const G = (section, g, fallback = "") => g.lyrics
   : { section, type: "gospel", id: g.id, title: g.title || fallback };
 /** 한 곡 → 화면 항목들 (악보 그림이 여러 쪽(제목_1, 제목_2)인 곡은 쪽마다 하나씩) */
 // screen: 악보로 고른 곡의 예배 화면용 PPT·가사 (있으면 화면에는 이것을, 콘티에는 악보를 씀)
-const songItems = (section, g, fallback = "") => g && g.screen ? [G(section, { ...g.screen, title: g.title || fallback })] : [G(section, g, fallback),
+const songItems = (section, g, fallback = "") => g && g.screen ? [g.screen.hymn ? H(section, g.screen.hymn) : G(section, { ...g.screen, title: g.title || fallback })] : [G(section, g, fallback),
   ...((g && g.parts) || []).map((id, i) => ({ section, type: "gospel", id, title: `${g.title || fallback} (${i + 2}쪽)` }))];
 /** 봉헌송: 찬송가(번호) 또는 복음송가(곡) */
 const offeringItems = (o) => (!o ? [] : o.id ? songItems("봉헌", o) : o.no ? [H("봉헌", o.no)] : []);

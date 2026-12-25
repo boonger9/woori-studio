@@ -205,13 +205,13 @@ async function datePicker() {
   const sun = upcomingSunday();
   const chips = document.getElementById("dpick");
   const sunBtn = document.getElementById("d-sun");
-  sunBtn.textContent = `${dayLabel(sun).replace(/^\d+년 /, "")} 주일 (기본)`;
+  sunBtn.textContent = `${dayLabel(sun).replace(/^\d+년 /, "")} · 이번 주일`;
   let cur = sun;
   const pick = (d) => {
     cur = d;
     chips.querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c.dataset.d === d));
     sunBtn.classList.toggle("on", d === sun);
-    document.getElementById("d-pick").value = d === sun ? "" : d;
+    document.getElementById("d-pick").value = d === sun || chips.querySelector(`#d-others [data-d="${d}"]`) ? "" : d;   // 단추로 고른 날은 날짜 칸을 비워 둠
     weekProgress(d);
   };
   sunBtn.dataset.d = sun; sunBtn.onclick = () => pick(sun);
@@ -226,13 +226,11 @@ async function datePicker() {
       sps.docs.forEach((x) => { const v = x.data(), t = (v.special && v.special.name) || "특별예배"; const o = list.find((y) => y.id === x.id); if (o) o.title = t; else list.push({ id: x.id, title: t }); });
     } catch (e) { console.warn("특별예배 목록", e); }
     list = list.sort((a, b) => a.id.localeCompare(b.id)).slice(0, 6);
-    document.getElementById("d-others").innerHTML = list.map((x) => `<button class="chip" type="button" data-d="${x.id}">${dayLabel(x.id).replace(/^\d+년 /, "")} ${String(x.title || "").replace(/</g, "&lt;")}</button>`).join(" ");
+    document.getElementById("d-others").innerHTML = list.map((x) => `<button class="chip" type="button" data-d="${x.id}">${x.id === todayKST() ? "🔔 오늘 · " : ""}${dayLabel(x.id).replace(/^\d+년 /, "")} ${String(x.title || "").replace(/</g, "&lt;")}</button>`).join(" ");
     document.getElementById("d-others").onclick = (e) => { const b = e.target.closest("[data-d]"); if (b) pick(b.dataset.d); };
   } catch (e) { console.warn("다른 날 예배 목록", e); }
   chips.hidden = false;
-  // 오늘이 주일이 아닌데 오늘 예배가 있으면 그것부터, 아니면 이번 주일
-  const t = todayKST();
-  pick(!isSunday(t) && document.querySelector(`#d-others [data-d="${t}"]`) ? t : sun);
+  pick(sun);   // 첫 화면은 언제나 이번 주일. 오늘 있는 특별예배는 '오늘' 표시가 붙은 단추로
 }
 
 

@@ -65,12 +65,25 @@ export function filterSongs(songs, { group = "", cho = "", q = "" } = {}) {
   return songs.filter((s) => (!group || s.group === group) && (!cho || chosung(s.title) === cho) && (!k || flat(s.title + s.key).includes(k)));
 }
 
-/** 악보 제목과 '똑같은' 제목의 화면용 PPT·가사 (띄어쓰기·괄호 속 다른 제목은 봐 줌). 비슷하기만 한 곡은 잘못 짝지을 수 있어 쓰지 않음 */
-export function screenFor(title, songs) {
+/**
+ * 악보로 고른 곡에 맞는 예배 화면: 화면용 PPT·가사 → 찬송가 PPT. 없으면 null (악보 그림이 나옴)
+ *  ① 제목이 똑같은 PPT·가사 (띄어쓰기·괄호 속 다른 제목은 봐 줌)
+ *  ② 찬송가 제목과 똑같으면 그 장
+ *  ③ 첫 소절을 이름으로 쓴 PPT ("주 품에" → "주 품에 품으소서 …"). 서로 다른 곡이 걸리면 고르지 않음
+ *  hymns: { 번호: 제목 }
+ */
+export function screenFor(title, songs, hymns = {}) {
   const names = (t) => { const s = nfc(t); return [flat(s), flat(s.replace(/\([^)]*\)/g, "")), ...[...s.matchAll(/\(([^)]+)\)/g)].map((m) => flat(m[1]))].filter((x) => x.length >= 2); };
-  const want = names(title);
-  const hit = (songs || []).filter((s) => names(s.title).some((x) => want.includes(x)));
-  return hit.find((s) => !s.lyrics) || hit[0] || null;
+  const want = names(title), list = songs || [];
+  const best = (hit) => hit.find((s) => !s.lyrics) || hit[0];
+  const same = list.filter((s) => names(s.title).some((x) => want.includes(x)));
+  if (same.length) return best(same);
+  const no = Object.keys(hymns).find((n) => want.includes(flat(hymns[n])));
+  if (no) return { hymn: +no, title: `찬송가 ${no}장` };
+  const w = want.find((x) => x.length >= 3); if (!w) return null;
+  const near = list.filter((s) => flat(s.title).startsWith(w));
+  const head = near.length && flat(near[0].title).slice(0, w.length + 3);
+  return near.length && near.every((s) => flat(s.title).startsWith(head)) ? best(near) : null;
 }
 
 let last = { group: "", cho: "" };   // 창을 다시 열어도 보던 폴더 그대로
@@ -80,10 +93,11 @@ let last = { group: "", cho: "" };   // 창을 다시 열어도 보던 폴더 �
  *  title: 창 제목 · multi: 여러 곡(누른 순서대로) · selected(): 지금 고른 곡 [{id,title}]
  *  scoresOnly: 악보 폴더만 보여 줌 (찾는 악보가 없을 때만 PPT·가사까지 넓혀 찾는 단추가 나옴)
  *  load(fresh) → Promise<{ songs, notes: [알림 글] }>
+ *  screensOnly: 화면용 PPT·가사만 보여 줌
  *  onMove(i, j): 담은 곡 순서 바꾸기 (i번째를 j번째 자리로)
  *  onPick(song): 고를 때마다. multi가 아니면 고르자마자 창이 닫힘
  */
-export function openSongPicker({ title, multi = false, scoresOnly = false, selected = () => [], load, onPick, onMove }) {
+export function openSongPicker({ title, multi = false, scoresOnly = false, screensOnly = false, selected = () => [], load, onPick, onMove }) {
   document.querySelector(".sp-dlg")?.remove();
   const back = document.activeElement;
   const dlg = document.createElement("div");
@@ -106,7 +120,7 @@ export function openSongPicker({ title, multi = false, scoresOnly = false, selec
   $("[data-x]").onclick = close;
   dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });
   function draw() {
-    songs = wide ? every : every.filter((s) => s.score);
+    songs = screensOnly ? every.filter((s) => !s.score) : wide ? every : every.filter((s) => s.score);
     const names = [...new Set(songs.map((s) => s.group))].sort((a, b) => (b === PPT) - (a === PPT) || (a === LYR) - (b === LYR) || a.localeCompare(b, "ko"));
     if (last.group && songs.length && !names.includes(last.group)) last.group = "";
     const q = $("[data-q]").value;
