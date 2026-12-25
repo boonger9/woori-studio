@@ -27,6 +27,8 @@
   .dpick .chip { font: inherit; font-size: 15px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; background: #f6f7f9; cursor: pointer; color: inherit; text-decoration: none; }
   .dpick .chip.on { background: #e8f0fe; border-color: #1a6fd6; color: #1a6fd6; font-weight: 700; }
   .dpick input[type=date] { font: inherit; font-size: 15px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  .wk-next { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; font-size: 18px; font-weight: 700; padding: 12px 14px; border-radius: 12px; background: #fff4d6; }
+  .wk-next.ok { background: #e7f6ee; } .wk-next.busy { background: #eef4ff; }
   .wk-acts { display: flex; gap: 8px; flex-wrap: wrap; }
 </style>
 </head>
@@ -51,6 +53,7 @@
   </div>
   <div class="wk" id="wk" hidden>
     <div class="wk-head"><b id="wk-title">이번 주 준비</b><span class="wk-bar"><i id="wk-fill"></i></span><span id="wk-n"></span></div>
+    <div id="wk-next" class="wk-next" role="status" hidden></div>
     <div class="wk-steps" id="wk-steps"></div>
   </div>
 
@@ -141,24 +144,36 @@ async function weekProgress(d = upcomingSunday()) {
   try { const s = await getDoc(doc(db, "weeks", d)); w = s.exists() ? s.data() : {}; } catch (e) {}
   try { m = await (await fetch("media/manifest.json", { cache: "no-store" })).json(); } catch (e) {}
   const hymnsOk = w.isPraise ? (w.gospel || []).length > 0 : (w.prelude || []).length >= 2 && !!w.first && !!w.hymnBefore;
+  const bl = bulletinFor(m, d) || {};
   const steps = [
-    ["원고", !!w.sermonTitle, "prepare.html"],
-    ["찬송", hymnsOk && !!w.offertory, "prepare.html"],
-    ["기도·소식", !!w.prayer, "prepare.html"],
-    ["오후 예배", !!(w.afternoon && (w.afternoon.title || w.afternoon.on === false)), "prepare.html"],
-    ["확정", !!w.confirmedAt, "prepare.html"],
-    ["주보 PDF", !!(bulletinFor(m, d) || {}).ok, "print.html?date=" + d],
-    ["콘티", !!w.contiDoc, w.contiDoc ? "print.html?date=" + d : `prepare.html?date=${d}&open=conti`],
+    ["원고", !!w.sermonTitle, "prepare.html?step=ms"],
+    ["찬송", hymnsOk && !!w.offertory && (!w.isPraise || !!w.gospelAfter), "prepare.html?step=hymn"],
+    ["기도·소식", !!w.prayer, "prepare.html?step=order"],
+    ["오후 예배", !!(w.afternoon && (w.afternoon.title || w.afternoon.on === false)), "prepare.html?step=pm"],
+    ["확정", !!w.confirmedAt, "prepare.html?step=done"],
+    ["주보 PDF", !!bl.ok && (!w.bulRev || +bl.rev >= w.bulRev), "print.html?date=" + d],
+    ["콘티", !!w.contiDoc, w.contiDoc ? "print.html?date=" + d : `prepare.html?date=${d}&step=done`],
   ];
   const n = steps.filter((x) => x[1]).length;
   if (my !== wkReq) return;
   document.getElementById("wk-title").textContent = `${koreanDate(d)} 준비`;
   document.getElementById("wk-n").textContent = `${n} / ${steps.length}`;
   document.getElementById("wk-fill").style.width = Math.round(n / steps.length * 100) + "%";
-  document.getElementById("wk-steps").innerHTML = steps.map(([t, ok, href]) => `<a class="${ok ? "ok" : ""}" href="${href}${d !== upcomingSunday() && href === "prepare.html" ? "?date=" + d : ""}">${ok ? "✅" : "⬜"} ${t}${!ok && w.confirmedAt && t === "주보 PDF" ? " (만드는 중 · 5~8분)" : !ok && w.confirmedAt && t === "콘티" ? " (눌러서 만들기)" : ""}</a>`).join("")
+  document.getElementById("wk-steps").innerHTML = steps.map(([t, ok, href]) => `<a class="${ok ? "ok" : ""}" href="${href}${href.startsWith("prepare.html?step") ? "&date=" + d : ""}">${ok ? "✅" : "⬜"} ${t}${!ok && w.confirmedAt && t === "주보 PDF" ? " (만드는 중 · 5~8분)" : !ok && w.confirmedAt && t === "콘티" ? " (눌러서 만들기)" : ""}</a>`).join("")
     + `<a href="service.html?date=${d}">＋ 화면 더 넣기</a>`;
+  // 한 줄로: 지금 무엇을 하면 되는지 / 다 됐는지
+  const nx = document.getElementById("wk-next"), todo = steps.find((x) => !x[1]), late = Date.now() - (w.confirmedAt || 0) > 15 * 60e3;
+  const go = (href, t) => `<a class="btn primary" href="${href}${href.includes("date=") ? "" : "&date=" + d}">${t}</a>`;
+  const waiting = w.confirmedAt && todo && todo[0] === "주보 PDF" && !late;
+  nx.hidden = false; nx.className = "wk-next" + (!todo ? " ok" : waiting ? " busy" : "");
+  nx.innerHTML = !todo ? `<span>🎉 모두 완성! 예배 준비가 끝났습니다</span>${go("print.html?date=" + d, "🖨 인쇄하러 가기")}`
+    : waiting && w.contiDoc ? `<span>⏳ 주보 PDF를 만드는 중입니다. 다 되면 여기가 저절로 바뀝니다</span>`
+    : w.confirmedAt ? `<span>⚠ 아직 안 된 것: ${steps.filter((x) => !x[1]).map((x) => x[0]).join(", ")}</span>${go("prepare.html?step=done", "완성 상태 보기 →")}`
+    : `<span>👉 지금 할 일: ${todo[0]}</span>${go(todo[2], "이어서 하기 →")}`;
+  clearTimeout(wkTimer); if (w.confirmedAt && todo) wkTimer = setTimeout(() => { if (my === wkReq) weekProgress(d); }, 20e3);
   document.getElementById("wk").hidden = false;
 }
+let wkTimer = 0;
 
 /** 주일이 아닌 날(수요기도회·성탄절·송구영신 등): 그날 예배 순서가 있는지 + 바로 가기 */
 async function otherDay(d, my) {
@@ -170,6 +185,7 @@ async function otherDay(d, my) {
   const n = deck ? (deck.items || []).length : 0;
   const name = (sp && sp.special && sp.special.name) || (deck && deck.title) || "예배";
   const bul = bulletinFor(m, d);
+  document.getElementById("wk-next").hidden = true;
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   document.getElementById("wk-title").textContent = `${dayLabel(d)} ${name} 준비`;
   document.getElementById("wk-n").textContent = sp ? (sp.confirmedAt ? "특별예배 확정됨" : "특별예배 작성 중") : deck ? `순서 ${n}개` : "아직 없음";

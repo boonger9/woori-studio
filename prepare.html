@@ -28,7 +28,6 @@
   .dash-nav button.dn.on { background: #e8f0fe; color: #0b4fa8; font-weight: 700; }
   .dash-nav .dn-st { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
   .dash-nav .dn-st.todo { color: #b35c00; } .dash-nav .dn-st.ok { color: #1f7a4a; }
-  .dash-nav .dn-all { margin-top: 6px; font-size: 13px; }
   .step-panel { display: grid; gap: 16px; min-width: 0; }
   body.dash-one .step-panel:not(.on) { display: none; }
   .step-next { display: flex; justify-content: space-between; gap: 8px; }
@@ -43,12 +42,33 @@
     .dash-nav { position: sticky; top: 12px; }
   }
   @media (max-width: 999px) {
-    .dash-nav { position: sticky; top: 0; z-index: 4; grid-auto-flow: column; grid-auto-columns: max-content; overflow-x: auto; padding: 8px; border-radius: 0 0 12px 12px; }
-    .dash-nav .dn-head, .dash-nav .dn-all { display: none; }
-    .dash-nav button.dn { grid-template-columns: auto auto auto; padding: 8px 10px; font-size: 15px; }
-    .step-panel { scroll-margin-top: 64px; }
-    .dash-nav .dn-st { display: inline-block; max-width: 1.3em; overflow: hidden; white-space: nowrap; text-overflow: clip; }
+    /* 옆으로 밀지 않아도 8단계가 한눈에: 네 칸씩 두 줄 */
+    .dash-nav { position: sticky; top: 0; z-index: 4; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 8px; border-radius: 0 0 12px 12px; box-shadow: 0 4px 14px rgba(0,0,0,.08); }
+    .dash-nav .dn-head { grid-column: 1 / -1; padding: 0 2px 4px; }
+    .dash-nav button.dn { display: flex; justify-content: center; align-items: center; gap: 4px; padding: 8px 4px; font-size: 14px; text-align: center; border: 1px solid var(--line); min-width: 0; }
+    .dash-nav button.dn > span:nth-child(1) { display: none; }
+    .dash-nav button.dn > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dash-nav button.dn.on { border-color: #1a6fd6; box-shadow: inset 0 0 0 1px #1a6fd6; }
+    .dash-nav .dn-st { flex: none; max-width: 1.25em; overflow: hidden; white-space: nowrap; text-overflow: clip; font-size: 12px; }
+    .dash-nav .dn-st.opt { display: none; }
+    .step-panel, .step-panel .box { scroll-margin-top: 150px; }
   }
+  @media (max-width: 600px) { .dash-nav button.dn { font-size: 12px; padding: 5px 2px; line-height: 1.25; } .dash-nav button.dn > span:nth-child(2) { white-space: normal; word-break: keep-all; } .dash-nav .dn-title { display: none; } }
+  .dn-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; flex: none; }
+  .dn-seg button { font: inherit; font-size: 13px; border: 0; background: #fff; padding: 6px 11px; cursor: pointer; color: inherit; white-space: nowrap; }
+  .dn-seg button.on { background: #1a6fd6; color: #fff; font-weight: 700; }
+  @media (min-width: 1000px) { .dash-nav .dn-head { flex-wrap: wrap; } .dn-seg { width: 100%; } .dn-seg button { flex: 1; } }
+  .step-top { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; padding: 12px 16px; border-radius: 12px; background: #fff4d6; }
+  .step-top b { font-size: 19px; } .step-top.ok { background: #e7f6ee; } .step-top.opt { background: #eef1f5; }
+  body:not(.dash-one) .step-next, .step-next [data-next] { display: none; }   /* 다음 단추는 맨 아래 파란 단추 하나로 */
+  #bar-next { display: none; }
+  body.dash-one:not(.at-done) #confirm, body.dash-one:not(.at-done) .cf-part { display: none; }
+  body.dash-one:not(.at-done) #bar-next { display: inline-flex; justify-content: center; }
+  .made { display: grid; gap: 8px; border: 2px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .made > b { font-size: 20px; line-height: 1.4; } .made.busy { border-color: #f0c36a; background: #fffaf0; } .made.ok { border-color: #1f9d55; background: #f0faf4; } .made.warn { border-color: #e08a00; background: #fff7ea; }
+  .made-r { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .made-r .ic { font-size: 20px; } .made-r small { display: block; color: var(--muted); } .made-r .btn { padding: 7px 12px; font-size: 14px; }
+  #media-progress, #media-msg { display: none; }
   .box h2 { margin: 0; font-size: 19px; display: flex; gap: 10px; align-items: center; }
   .box h2 .n { background: var(--navy); color: #fff; border-radius: 50%; width: 28px; height: 28px; display: inline-grid; place-items: center; font-size: 15px; flex: none; }
   .hint { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 0; }
@@ -83,7 +103,8 @@
   .lyr-list div { display: flex; gap: 8px; align-items: center; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; }
   .lyr-list span { flex: 1; }
   .gospel-list label { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
-  #conti-bar { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 900; width: min(720px, calc(100% - 20px)); box-sizing: border-box; padding: 12px 16px; border-radius: 12px; line-height: 1.6; box-shadow: 0 6px 24px rgba(0,0,0,.2); background: #fff7e0; border: 1px solid #f0c36a; }
+  #conti-bar { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 900; width: min(720px, calc(100% - 20px)); box-sizing: border-box; padding: 12px 16px; border-radius: 12px; line-height: 1.6; box-shadow: 0 6px 24px rgba(0,0,0,.2); background: #fff7e0; border: 1px solid #f0c36a; }
+  @media (max-width: 600px) { #conti-bar { bottom: 150px; } }
   #conti-bar.ok { background: #e7f6ee; border-color: #9fd8b5; } #conti-bar.bad { background: #fdeaea; border-color: #eba9a9; }
   #conti-bar .btn { padding: 5px 10px; font-size: 14px; }
   .gs-cards { display: grid; gap: 6px; }
@@ -477,6 +498,7 @@
 
 <div class="sticky" id="bar" hidden>
   <button class="btn" id="save-draft">임시 저장</button>
+  <button class="btn primary big" id="bar-next" type="button"></button>
   <button class="btn primary big" id="confirm">확정하기</button>
   <span class="cf-part"><button class="btn" id="confirm-slides" title="주보는 건드리지 않고 예배 화면(슬라이드)만 다시 저장합니다">🖥 화면만 다시</button><button class="btn" id="confirm-bulletin" title="예배 화면은 그대로 두고 주보 PDF만 다시 만듭니다">📄 주보만 다시</button></span>
 </div>
@@ -507,7 +529,7 @@ import { VIDEO_SPOTS } from "./js/worship.js";
 import { addToLibrary, removeFromLibrary, getLibrary, ytInfo } from "./js/bgm.js";
 
 const $ = (id) => document.getElementById(id);
-let weekConfirmedAt = null, dirty = false;
+let weekConfirmedAt = null, weekSig = "", weekRev = 0, dirty = false;
 let manuscriptInfo = null, maskMap = [], gospelSongs = [], gospelPicked = [], gospelAfter = null, offerSong = null, sermonSlides = [], schoolDoc = null, pmSongs = [null, null], scoresCache = null, contiDoc = null;
 
 function toast(msg, isErr) {
@@ -913,7 +935,8 @@ requireLogin($("gate"), async () => {
     const withTitle = (n) => prevs.map((p) => String(p.prayer || "").trim()).find((p) => p.replace(/\s/g, "").startsWith(n)) || n;
     $("prayer-list").innerHTML = [...new Set([...prevs.map((p) => p.prayer).filter(Boolean), ...order.map(withTitle)])].map((p) => `<option value="${String(p).replace(/"/g, "&quot;")}">`).join("");
     const w = src ? { ...src, confirmedAt: null } : snap && snap.exists() ? snap.data() : null;
-    weekConfirmedAt = (w && w.confirmedAt) || null;
+    weekConfirmedAt = (w && w.confirmedAt) || null; weekSig = (w && !src && w.okSig) || ""; weekRev = (w && !src && w.bulRev) || 0;
+    $("done-box").hidden = !weekConfirmedAt; $("done-note").textContent = ""; $("done-note").hidden = true; pullMade();
     if (sp) { fillSpecial(w && w.special, d); if (!src) offerImport(d, !!w); }   // 임시 저장해도 "확정했음" 기록이 남도록 기억
     const v = (id, val) => { $(id).value = val ?? ""; };
     if (w) {
@@ -1769,22 +1792,22 @@ requireLogin($("gate"), async () => {
       { key: "media", icon: "📺", label: "영상·음악·색", parts: [newBox("영상 · 배경음악 · 화면 색", [vidB, bgmB, thB], "필요한 주에만 고르면 됩니다.")] },
       { key: "pm", icon: "🌇", label: "오후 예배", parts: [newBox("오후 예배", [pmB, heidL])] },
       { key: "bul", icon: "📄", label: "주보·콘티", parts: [newBox("주보 · 콘티", [bulB, contiB])] },
-      { key: "done", icon: "✅", label: "확정", parts: [newBox("확정하기", [(() => { const d = document.createElement("div"); d.className = "dash-check"; d.id = "dash-check"; return d; })()],
+      { key: "done", icon: "✅", label: "확정", parts: [newBox("확정하기", [(() => { const d = document.createElement("div"); d.className = "dash-check"; d.id = "dash-check"; return d; })(), (() => { const d = document.createElement("div"); d.id = "made"; d.className = "made"; d.hidden = true; d.setAttribute("aria-live", "polite"); return d; })()],
         "아래 목록이 모두 ✅면 화면 아래 <b>[확정하기]</b>를 누르세요. 고친 것만 다시 만들려면 [🖥 화면만 다시]·[📄 주보만 다시]."), $("done-box")] },
     ];
     // 화면 짜기
     const wrap = document.createElement("div"); wrap.className = "dash-wrap";
     const nav = document.createElement("nav"); nav.className = "dash-nav"; nav.setAttribute("aria-label", "이번 주 할 일");
-    nav.innerHTML = `<div class="dn-head"><b>이번 주 할 일</b><span class="dn-bar"><i id="dn-fill"></i></span><span id="dn-n" class="hint"></span></div>`
-      + STEPS.map((st) => `<button class="dn" type="button" data-step="${st.key}"><span>${st.icon}</span><span>${st.label}</span><span class="dn-st" id="dn-${st.key}"></span></button>`).join("")
-      + `<button class="btn dn-all" type="button" id="dn-all"></button>`;
+    nav.innerHTML = `<div class="dn-head"><b class="dn-title">이번 주 할 일</b><span class="dn-seg" role="group" aria-label="보는 방법"><button type="button" data-mode="one">한 단계씩</button><button type="button" data-mode="all">전체 보기</button></span><span class="dn-bar"><i id="dn-fill"></i></span><span id="dn-n" class="hint"></span></div>`
+      + STEPS.map((st, i) => `<button class="dn" type="button" data-step="${st.key}"><span>${st.icon}</span><span>${i + 1}. ${st.label}</span><span class="dn-st" id="dn-${st.key}"></span></button>`).join("");
     const main = document.createElement("div"); main.style.display = "grid"; main.style.gap = "16px"; main.style.minWidth = "0";
     STEPS.forEach((st, i) => {
       const pnl = document.createElement("section"); pnl.className = "step-panel"; pnl.dataset.step = st.key;
+      const tp = document.createElement("div"); tp.className = "step-top"; tp.id = "tp-" + st.key; pnl.appendChild(tp);
       st.parts.filter(Boolean).forEach((n) => pnl.appendChild(n));
       const nx = document.createElement("div"); nx.className = "step-next";
       nx.innerHTML = (i ? `<button class="btn" type="button" data-go="${STEPS[i - 1].key}">← ${STEPS[i - 1].label}</button>` : "<span></span>")
-        + (i < STEPS.length - 1 ? `<button class="btn" type="button" data-go="${STEPS[i + 1].key}">다음: ${STEPS[i + 1].label} →</button>` : "");
+        + (i < STEPS.length - 1 ? `<button class="btn" type="button" data-next data-go="${STEPS[i + 1].key}">다음: ${STEPS[i + 1].label} →</button>` : "");
       pnl.appendChild(nx);
       main.appendChild(pnl);
     });
@@ -1799,26 +1822,30 @@ requireLogin($("gate"), async () => {
       d.innerHTML = "<summary>설명 보기</summary>"; p.before(d); d.appendChild(p);
     });
     // 한 칸씩 / 모두 펼치기
-    const KEY = "woori-studio:dash";
+    const KEY = "woori-studio:dash2";   // 예전에 '모두 펼치기'로 남아 있던 기기도 한 단계씩부터 시작
     let mode = "one", cur = "ms";
     try { const v = JSON.parse(localStorage.getItem(KEY) || "{}"); mode = v.mode || "one"; cur = v.cur || "ms"; } catch (e) {}
+    const nextOf = (key) => { let i = STEPS.findIndex((x) => x.key === key) + 1; if (STEPS[i] && STEPS[i].key === "pm" && document.body.classList.contains("special")) i++; return STEPS[i] || null; };
+    $("bar-next").onclick = () => { const n = nextOf(cur); if (n) show(n.key, true); };
     const show = (key, scroll) => {
       cur = key;
       main.querySelectorAll(".step-panel").forEach((x) => x.classList.toggle("on", x.dataset.step === key));
       nav.querySelectorAll("button.dn").forEach((b) => b.classList.toggle("on", b.dataset.step === key));
       try { localStorage.setItem(KEY, JSON.stringify({ mode, cur })); } catch (e) {}
+      document.body.classList.toggle("at-done", key === "done");
+      const nxt = nextOf(key); $("bar-next").textContent = nxt ? `다음: ${nxt.label} →` : "";
       const pnl = main.querySelector(`.step-panel[data-step="${key}"]`);
       if (scroll && pnl) pnl.scrollIntoView({ behavior: "smooth", block: "start" });
     };
     const setMode = (m) => {
       mode = m; document.body.classList.toggle("dash-one", m === "one");
-      $("dn-all").textContent = m === "one" ? "모두 펼쳐 보기" : "한 칸씩 보기";
+      nav.querySelectorAll("[data-mode]").forEach((b) => { b.classList.toggle("on", b.dataset.mode === m); b.setAttribute("aria-pressed", b.dataset.mode === m); });
       show(cur, false);
     };
     document.body.classList.add("dash");
     nav.addEventListener("click", (e) => {
       const b = e.target.closest("button.dn"); if (b) { show(b.dataset.step, mode === "all" || innerWidth < 1000); return; }
-      if (e.target.id === "dn-all") setMode(mode === "one" ? "all" : "one");
+      const md = e.target.closest("[data-mode]"); if (md) { setMode(md.dataset.mode); show(cur, true); }
     });
     main.addEventListener("click", (e) => { const g = e.target.closest("button[data-go]"); if (g) { show(g.dataset.go, true); } });
     // 다른 코드가 어떤 칸으로 스크롤하면(확정 결과 등) 그 칸을 먼저 보여 줌
@@ -1828,6 +1855,7 @@ requireLogin($("gate"), async () => {
       if (pnl && mode === "one" && pnl.dataset.step !== cur) show(pnl.dataset.step, false);
       return orig.apply(this, a);
     };
+    const stepQ = new URLSearchParams(location.search).get("step"); if (STEPS.some((x) => x.key === stepQ)) cur = stepQ;
     setMode(mode);
     // 칸마다 상태
     const STATUS = (w) => {
@@ -1846,11 +1874,12 @@ requireLogin($("gate"), async () => {
         media: ["opt", [w.videos.length && `영상 ${w.videos.length}`, w.bgm.length && `음악 ${w.bgm.length}`].filter(Boolean).join(" · ") || "선택"],
         pm: !pm.on ? ["opt", "안 함"] : pm.title && pm.songs.length ? ["ok", pm.title] : ["todo", !pm.title ? "제목" : "찬양"],
         bul: w.special ? ["ok", `${w.special.label} 주보`] : w.issueNo ? ["ok", `${w.issueNo}호`] : ["todo", "호수"],
-        done: weekConfirmedAt ? [dirty ? "todo" : "ok", dirty ? "고친 뒤 다시 확정" : "확정 " + t(weekConfirmedAt)] : ["todo", "아직"],
+        done: !weekConfirmedAt ? ["todo", "아직"] : changedSince(w) ? ["todo", "고친 뒤 다시 확정"] : made.done ? ["ok", "모두 완성"] : made.busy ? ["todo", "만드는 중"] : ["todo", "확인할 것 있음"],
       };
     };
     dashRefresh = () => {
       let w; try { w = collect(); } catch (e) { return; }
+      renderMade(w);
       const st = STATUS(w);
       const req = STEPS.filter((x) => st[x.key][0] !== "opt" && !(w.special && x.key === "pm"));
       const okN = req.filter((x) => st[x.key][0] === "ok").length;
@@ -1859,10 +1888,15 @@ requireLogin($("gate"), async () => {
         const el = $("dn-" + x.key); if (!el) return;
         el.className = "dn-st " + c; el.textContent = (c === "ok" ? "✅ " : c === "todo" ? "⬜ " : "") + text;
         el.closest("button").title = `${x.label}: ${text}`;
+        const tp = $("tp-" + x.key), miss = st[x.key][2];
+        tp.className = "step-top " + c;
+        const html = `<b>${STEPS.indexOf(x) + 1}단계 · ${x.label}</b><span>${x.key === "done" ? (c === "ok" ? "🎉 모두 완성되었습니다" : esc(text)) : c === "ok" ? "✅ 다 했습니다 — 다음으로 가세요" : c === "opt" ? "➖ 필요할 때만 하면 됩니다 — 그냥 넘어가도 됩니다" : "⬜ 남은 것: <b style='font-size:inherit'>" + esc(miss ? miss.join(", ") : text) + "</b>"}</span>`;
+        if (tp.dataset.h !== html) { tp.dataset.h = html; tp.innerHTML = html; }
       });
       $("dn-n").textContent = `${okN}/${req.length}`;
       $("dn-fill").style.width = Math.round(okN / Math.max(1, req.length) * 100) + "%";
       const probs = problems(w);
+      $("dash-check").hidden = !!weekConfirmedAt && !changedSince(w) && !probs.length;   // 확정이 끝나면 할 일 목록 대신 완성 상태만
       $("dash-check").innerHTML = STEPS.filter((x) => x.key !== "done" && !(w.special && x.key === "pm")).map((x) => {
         const [c, text, list] = st[x.key];
         return `<div class="${c === "todo" ? "todo" : c === "ok" ? "ok" : ""}">${c === "ok" ? "✅" : c === "todo" ? "⬜" : "➖"} <b>${x.label}</b> — ${esc(list ? list.join(", ") : text)}</div>`;
@@ -1991,7 +2025,8 @@ requireLogin($("gate"), async () => {
       contiBar(`✅ 악보(콘티) ${r.pages}쪽 완성! 이제 다른 화면으로 가셔도 됩니다. <a href="${esc(r.url)}" target="_blank" rel="noopener">열어 보기</a> <button type="button" class="btn" data-hide>닫기</button>`, "ok");
       return r;
     }, (e) => { contiBar(`⚠ 악보(콘티)를 만들지 못했습니다: ${esc(e.message)} <button type="button" class="btn" data-again>다시 만들기</button> <button type="button" class="btn" data-hide>닫기</button>`, "bad"); throw e; })
-      .finally(() => { contiJob = null; });
+      .finally(() => { contiJob = null; dashRefresh(); });
+    dashRefresh();
     return contiJob;
   }
   window.addEventListener("beforeunload", (e) => { if (contiJob) { e.preventDefault(); e.returnValue = ""; } });
@@ -2015,7 +2050,7 @@ requireLogin($("gate"), async () => {
     });
     $("conti-msg").textContent = `PDF ${r.pages}쪽을 콘티 폴더에 올리는 중…`;
     const up = await callGas("uploadConti", { date: $("date").value, base64: r.base64 });
-    contiDoc = { url: up.url, name: up.name, missing: r.missing, at: Date.now(), pages: r.pages, pageMap: r.pageMap || [] };
+    contiDoc = { url: up.url, name: up.name, missing: r.missing, at: Date.now(), sig: contiSig(plan), pages: r.pages, pageMap: r.pageMap || [] };
     showContiDoc();
     return { ...r, ...up };
   }
@@ -2050,6 +2085,61 @@ requireLogin($("gate"), async () => {
     catch (e) { $("pm-msg").textContent = e.message; }
   });
 
+  /* ----- 완성 상태: 확정한 뒤 무엇이 다 됐고 무엇을 만드는 중인지 (새로 열어도 다시 계산해서 보여 줌) ----- */
+  let made = { done: false, busy: false }, madeM = null, madeT = 0;
+  /** 확정할 때와 지금 내용이 같은지 견주는 글자 (주보·화면에 나오는 것만) */
+  const sigOf = (w) => { const id = (o) => (o ? o.id || o.no || "" : ""), pm = w.afternoon || {};
+    const s = JSON.stringify([w.sermonTitle, w.passage, w.preacher, w.prayer, w.notices, w.summaryFull, w.isPraise, w.isCommunion, w.prelude, id(w.first), id(w.hymnBefore), id(w.offertory), id(w.responsive), id(w.gospelAfter),
+      (w.gospel || []).map((g) => id(g) + (g.screen ? "+" + g.screen.id : "")), (w.sermonSlides || []).filter((x) => x.on !== false).length, (w.videos || []).map((x) => x.yt + x.at), pm.on, pm.title, (pm.songs || []).map(id), w.issueNo, w.heidelberg, w.bulletinTheme, w.slideTheme,
+      w.special ? [w.special.name, w.special.label, w.special.headline, w.special.verse, w.special.verseRef, w.closing && w.closing.no, w.closing && w.closing.upTo] : 0]);
+    let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36) + "." + s.length; };
+  const changedSince = (w) => (weekSig ? sigOf(w) !== weekSig : dirty);
+  const contiSig = (secs) => JSON.stringify(secs.map((s) => s.items.map((it) => `${it.label}:${it.no || it.id}`)));
+  async function pullMade() { madeT = Date.now(); try { madeM = await loadManifest(); } catch (e) {} try { dashRefresh(); } catch (e) {} }
+  setInterval(() => { if (!document.hidden && weekConfirmedAt && !made.done && Date.now() - madeT > 14e3) pullMade(); }, 5000);
+  function renderMade(w) {
+    const box = $("made"); if (!box) return;
+    box.hidden = !weekConfirmedAt;
+    if (!weekConfirmedAt) { made = { done: false, busy: false }; return; }
+    const m = madeM || {}, min = Math.floor((Date.now() - weekConfirmedAt) / 60e3), late = min >= 15, ago = min < 1 ? "방금 시작" : `${min}분 지남`;
+    const time = (ms) => new Date(ms).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" });
+    const rows = [];
+    // ① 예배 화면
+    const need = mediaNeeds(buildWorshipItems(w)), have = (l, o) => l.filter((x) => (o || {})[x.id || x]).length;
+    const total = need.hymns.length + need.responsive.length + need.gospel.length + need.art.length;
+    const ok = have(need.hymns, m.hymns) + have(need.responsive, m.responsive) + have(need.gospel, m.gospel) + have(need.art, m.gospel);
+    const nv = need.hymns.filter((n) => (m.noVerse || []).includes(+n));
+    rows.push(ok === total && (m.dates || []).includes(w.date)
+      ? { s: "ok", t: "예배 화면", d: `악보·그림 ${total}개 준비됨` + (nv.length ? ` · ${nv.map((n) => n + "장").join(", ")}은 절 대신 쪽 번호로 나옵니다` : ""), b: `<a class="btn" href="presenter.html" target="_blank" rel="noopener">발표자 화면</a>` }
+      : late ? { s: "warn", t: "예배 화면", d: `${total}개 중 ${ok}개만 준비됨. 너무 오래 걸립니다 — 다시 만들어 보세요`, b: `<button type="button" class="btn" data-re="confirm-slides">다시 만들기</button>` }
+      : { s: "busy", t: "예배 화면", d: `만드는 중 ${ok}/${total} · ${ago} (보통 5~8분)` });
+    // ② 주보 PDF
+    const bl = bulletinFor(m, w.date), mine = bl && (!weekRev || +bl.rev >= weekRev);
+    rows.push(mine && bl.ok ? { s: "ok", t: "주보 PDF", d: "완성. 열어서 확인한 뒤 아래 [② 홈페이지에 올리기]를 누르세요", b: `<a class="btn" href="${esc(bl.url)}" target="_blank" rel="noopener">열어 보기</a>` }
+      : mine && bl.error || late ? { s: "warn", t: "주보 PDF", d: mine && bl.error ? "만들지 못했습니다: " + bl.error : "너무 오래 걸립니다 — 다시 만들어 보세요", b: `<button type="button" class="btn" data-re="confirm-bulletin">다시 만들기</button>` }
+      : { s: "busy", t: "주보 PDF", d: `만드는 중 · ${ago} (보통 5~8분)` });
+    // ③ 악보(콘티)
+    const secs = contiSections(w);
+    if (secs.length) {
+      const c = contiDoc, same = c && (c.sig ? c.sig === contiSig(secs) : c.at + 60e3 >= weekConfirmedAt), re = (t) => `<button type="button" class="btn" data-re="conti-make">${t}</button>`;
+      rows.push(contiJob ? { s: "busy", t: "악보(콘티)", d: "만드는 중 — 이 화면을 닫지 마세요 (1~2분)" }
+        : !c ? { s: "warn", t: "악보(콘티)", d: "아직 만들지 않았습니다", b: re("만들기") }
+        : !same ? { s: "warn", t: "악보(콘티)", d: "만든 뒤에 곡이나 순서가 바뀌었습니다", b: re("다시 만들기") }
+        : { s: "ok", t: "악보(콘티)", d: `${c.pages || ""}쪽 완성 (${time(c.at)})` + (c.missing && c.missing.length ? ` · ⚠ 악보 없는 곡: ${c.missing.join(", ")}` : ""), b: `<a class="btn" href="${esc(c.url)}" target="_blank" rel="noopener">열어 보기</a>` });
+    }
+    const n = rows.filter((r) => r.s === "ok").length, busyN = rows.some((r) => r.s === "busy"), ch = changedSince(w);
+    made = { done: n === rows.length && !ch, busy: busyN && !ch };
+    const head = ch ? "✏ 확정한 뒤에 고친 내용이 있습니다. 맨 아래 [확정하기]를 다시 눌러 주세요"
+      : made.done ? "🎉 모두 완성! 이번 예배 준비가 끝났습니다" : busyN ? `⏳ 만드는 중입니다 (${n}/${rows.length} 완성) — 저절로 바뀌니 기다리시면 됩니다` : `⚠ ${n}/${rows.length} 완성 — 노란 줄의 단추를 눌러 주세요`;
+    box.className = "made " + (made.done ? "ok" : busyN && !ch ? "busy" : "warn");
+    const html = `<b>${head}</b>` + rows.map((r) => `<div class="made-r"><span class="ic">${{ ok: "✅", busy: "⏳", warn: "⚠️" }[r.s]}</span><span><b>${r.t}</b><small>${esc(r.d)}</small></span><span>${r.b || ""}</span></div>`).join("");
+    if (box.dataset.h !== html) { box.dataset.h = html; box.innerHTML = html; }
+    if ($("done-note").className === "notice ok") $("done-note").hidden = true;   // 같은 말을 두 번 하지 않게 (문제가 생긴 알림은 그대로 보임)
+    if (bl && mine && bl.ok && $("b-done").hidden) showSavedBulletin(w.date);
+    document.title = (made.done ? "✅ 완성 · " : made.busy ? `⏳ ${n}/${rows.length} · ` : "") + "주간 준비";
+  }
+  document.addEventListener("click", (e) => { const b = e.target.closest("#made [data-re]"); if (b) $(b.dataset.re).click(); });
+
   /* ----- 저장·확정 ----- */
   function collect() {
     const num = (id) => (parseInt($(id).value, 10) || null);
@@ -2070,7 +2160,7 @@ requireLogin($("gate"), async () => {
       gospelAfter: $("is-praise").checked ? freshSong(gospelAfter) : null,
       sermonSlides: sermonSlides.map(({ isNew, ...x }) => x), sermonGone: [...ssGone].slice(-200), manuscript: manuscriptInfo, updatedAt: Date.now(),
       bulletinTheme: themeValue(), slideTheme: slideThemeChoice, bgm: bgmPicked, videos: videoList, issueNo: num("b-issue"), heidelberg: num("b-heid"),
-      pinned: [...pinned], pinV: 2, contiDoc, ...(weekConfirmedAt ? { confirmedAt: weekConfirmedAt } : {}),
+      pinned: [...pinned], pinV: 2, contiDoc, ...(weekConfirmedAt ? { confirmedAt: weekConfirmedAt, okSig: weekSig, bulRev: weekRev } : {}),
       afternoon: { on: $("pm-on").checked, title: $("pm-title").value.trim(), doc: pmDoc, songs: pmSongs.filter(Boolean).map(freshSong) },
       ...(isSpecial($("date").value) ? { special: readSpecial(), closing: { no: num("h-close") || 54, title: hymnTitle(num("h-close") || 54), upTo: +$("h-close-v").value || 0 }, isCommunion: false, isPraise: false, isElder: false, issueNo: null, heidelberg: null,
         afternoon: { on: false, title: "", songs: [] } } : {}),
@@ -2137,8 +2227,10 @@ requireLogin($("gate"), async () => {
     if (mode === "all" && w.isElder && !w.kidReady && !confirm("이번 주는 원로목사님 설교 주일입니다.\n어린이 설교를 아직 '준비 완료'로 표시하지 않았습니다.\n\n그래도 확정할까요? (확정은 되고, 어린이 설교 알림은 계속 남습니다)")) return;
     try {
       // 1) 주간 자료 저장 (3단계 주보에서 사용)
-      weekConfirmedAt = Date.now();
-      await setDoc(wkDoc(w.date), { ...w, confirmedAt: weekConfirmedAt });
+      weekConfirmedAt = Date.now(); weekSig = sigOf(w); if (mode !== "slides") weekRev = rev;
+      $("done-note").hidden = false;
+      await setDoc(wkDoc(w.date), { ...w, confirmedAt: weekConfirmedAt, okSig: weekSig, bulRev: weekRev });
+      madeT = Date.now(); setTimeout(dashRefresh, 50); if ($("made")) setTimeout(() => $("made").scrollIntoView({ behavior: "smooth", block: "center" }), 120);
       dirty = false;
       let items = buildWorshipItems(w), keptAdded = 0;
       // 발표자 화면·순서 편집에서 '＋ 화면 넣기'로 넣은 화면은 다시 확정해도 그 자리에 남김
@@ -2160,7 +2252,7 @@ requireLogin($("gate"), async () => {
         $("b-done").hidden = false; $("b-open").hidden = true; $("b-publish").hidden = true;
         $("b-msg").textContent = "주보 PDF를 만드는 중입니다… (3~5분)";
         $("b-publish").onclick = publishHandler(w.date, w.isPraise, w.special);
-        $("done-box").scrollIntoView({ behavior: "smooth" });
+        
         watchMedia(w.date, { hymns: [], responsive: [], gospel: [], art: [] }, bulletinRev);
         return;
       }
@@ -2195,10 +2287,10 @@ requireLogin($("gate"), async () => {
       if (keptAdded) $("done-note").textContent += ` 발표자 화면에서 넣은 화면 ${keptAdded}개는 그 자리에 그대로 두었습니다.`;
       // 콘티: 찬양예배·오후 예배 찬양이 있으면 함께 만듦 (실패해도 확정은 그대로)
       if (contiSections(w).length) makeConti().then(async (r) => {
-        await setDoc(wkDoc(w.date), { ...collect(), confirmedAt: Date.now() });
+        await setDoc(wkDoc(w.date), collect());
         toast(r.missing && r.missing.length ? `콘티도 만들었습니다. 악보 없는 곡: ${r.missing.join(", ")}` : "콘티도 만들었습니다.", !!(r.missing && r.missing.length));
       }).catch((e) => { $("conti-msg").textContent = "콘티 실패: " + e.message; });
-      $("done-box").scrollIntoView({ behavior: "smooth" });
+      
       if (onlySlides) { watchMedia(w.date, need, -1); return; }
       $("b-done").hidden = false; $("b-open").hidden = true; $("b-publish").hidden = true;
       $("b-remote").href = "print.html?date=" + w.date;
@@ -2206,7 +2298,7 @@ requireLogin($("gate"), async () => {
       $("b-publish").onclick = publishHandler(w.date, w.isPraise, w.special);
       watchMedia(w.date, need, bulletinRev);
     } catch (e) {
-      $("done-box").hidden = false; $("done-note").className = "notice err"; $("done-note").textContent = "확정 중 문제가 생겼습니다: " + e.message;
+      $("done-box").hidden = false; $("done-note").hidden = false; $("done-note").className = "notice err"; $("done-note").textContent = "확정 중 문제가 생겼습니다: " + e.message;
     }
   }
 
