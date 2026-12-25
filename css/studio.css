@@ -676,3 +676,4 @@ body.strip-dragging, body.strip-dragging * { cursor: grabbing !important; }
 #offer-pick { margin-top: 6px; }
 .song-chosen { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
 .song-chosen span { flex: 1; min-width: 0; }
+.sp-bag:not(:empty) { align-items: center; background: #eaf2ff; border-radius: 12px; padding: 8px 10px; max-height: 128px; overflow: auto; }

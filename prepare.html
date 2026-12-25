@@ -83,6 +83,14 @@
   .lyr-list div { display: flex; gap: 8px; align-items: center; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; }
   .lyr-list span { flex: 1; }
   .gospel-list label { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+  .gs-cards { display: grid; gap: 6px; }
+  .gs-card { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+  .gs-no { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--blue); color: #fff; }
+  .gs-t { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; } .gs-t small { display: block; font-weight: 400; }
+  .gs-b { display: flex; gap: 4px; flex: none; } .gs-b .btn { padding: 8px 11px; min-width: 40px; text-decoration: none; justify-content: center; }
+  .gs-link { font: inherit; border: 0; background: none; color: var(--blue); text-decoration: underline; cursor: pointer; padding: 2px 4px; }
+  .gs-empty { padding: 14px; border: 1px dashed var(--line); border-radius: 12px; margin: 0; }
+  @media (max-width: 600px) { .gs-card { flex-wrap: wrap; } .gs-t { flex-basis: calc(100% - 50px); } .gs-b { margin-left: auto; } }
   .order { font-size: 13px; color: var(--blue); font-weight: 700; min-width: 22px; }
   body.praise .only-regular { display: none; }
   body:not(.special) .only-special { display: none !important; }
@@ -345,11 +353,14 @@
       <span class="hint" id="vid-msg"></span>
     </div>
     <div id="gospel-box" hidden style="display:grid;gap:8px">
-      <b>경배와 찬양 곡 고르기 (누른 순서대로 부릅니다)</b>
-      <div class="row"><button class="btn primary" type="button" id="gospel-pick">🔎 폴더별로 찾아 고르기</button><button class="btn" id="load-gospel">찬양/악보ppt 폴더 목록 불러오기</button><span id="gospel-msg" class="hint"></span></div>
-      <div class="gospel-list" id="gospel-list"></div>
-      <div class="f"><label class="f">설교 후 찬양 (한 곡) <select id="gospel-after"><option value="">— 고르세요 —</option></select></label>
-        <div class="row"><button class="btn primary" type="button" id="after-pick">🔎 폴더별로 찾아 고르기</button><span class="hint">찬양 악보 · 많은물소리 · 찬미2000 · 화면용 PPT</span></div></div>
+      <b style="font-size:17px">🎼 경배와 찬양 악보 <span class="tag" id="gospel-count"></span></b>
+      <p class="hint" style="margin:0">부를 곡을 <b>몇 곡이든</b> 담으세요. 위에서부터 차례로 부르고, ▲▼로 순서를 바꿉니다.</p>
+      <div class="gs-cards" id="gospel-list"></div>
+      <div class="row"><button class="btn primary big" type="button" id="gospel-pick">＋ 곡 담기</button><button class="btn" type="button" id="gospel-conti">🎼 고른 곡으로 악보(콘티) 만들기</button></div>
+      <span class="hint" id="gospel-msg" role="status"></span>
+      <div class="f" style="border-top:1px solid var(--line);padding-top:12px"><b>설교 후 찬양 (한 곡)</b>
+        <div class="song-chosen" id="after-song"><span id="after-song-t"></span><button class="btn" type="button" id="after-clear">✕ 빼기</button></div>
+        <div class="row" style="margin-top:6px"><button class="btn primary" type="button" id="after-pick">🔎 폴더별로 찾아 고르기</button><span class="hint">찬양 악보 · 많은물소리 · 찬미2000 · 화면용 PPT</span></div></div>
     </div>
     <div style="display:grid;gap:10px;border-top:1px solid var(--line);padding-top:12px">
       <b class="only-sun">오후 예배 <span class="hint" style="font-weight:400">— 낮 예배 슬라이드 끝에 이어서 나옵니다 (제목 → 찬양 두 곡)</span></b>
@@ -378,7 +389,7 @@
         <label class="f">가사 <textarea id="lyr-text" rows="10" placeholder="한 화면에 나올 줄끼리 쓰고, 화면을 나눌 곳은 빈 줄을 한 줄 넣으세요.&#10;(한 화면은 4줄까지, 넘으면 저절로 나뉩니다)&#10;&#10;어둠 속 헤매이던 내 영혼&#10;갈 길 몰라 방황할 때에&#10;&#10;주의 십자가 영광의 빛이&#10;나를 향해 비추어 주셨네"></textarea></label>
         <div class="row"><button class="btn primary" id="lyr-save">저장</button><button class="btn" id="lyr-new">새로 쓰기</button><span class="hint" id="lyr-msg"></span></div>
         <div class="lyr-list" id="lyr-list"></div>
-        <p class="hint" style="margin:0">저장한 곡은 위 <b>오후 예배 찬양</b>, <b>경배와 찬양</b>, <b>설교 후 찬양</b> 목록에 <b>✍</b> 표시로 함께 나옵니다 (목록을 불러오지 않아도 보임).</p>
+        <p class="hint" style="margin:0">저장한 곡은 <b>오후 예배 찬양</b>, <b>설교 전·후 찬양</b>을 고를 때 <b>✍ 가사</b>에 나옵니다. <b>경배와 찬양</b>은 제목이 같은 악보를 담으면 예배 화면에 이 가사가 저절로 나옵니다.</p>
       </div>
     </details>
     <div style="display:grid;gap:10px;border-top:1px solid var(--line);padding-top:12px">
@@ -480,7 +491,7 @@ import { loadCatalog, hymnTitle, responsiveTitle, fixNumberByTitle, maskNames, u
          koreanDate, buildWorshipItems, mediaNeeds } from "./js/worship.js";
 import { findSermonSlides, fillVerseText, passageSlides, passageBook, bookName } from "./js/sermon.js";
 import { matchScores, contiSections, buildContiPdf } from "./js/conti.js";
-import { openSongPicker, allSongs } from "./js/songpick.js";
+import { openSongPicker, allSongs, screenFor } from "./js/songpick.js";
 import { THEMES, FIXED_DEFAULT, defaultTheme, defaultIssueNo, defaultHeidelberg, buildBulletinData, specialDefaults } from "./js/bulletin-data.js";
 import { saveDeck, loadDeck, nextSunday, isSunday, dayLabel } from "./js/deck.js";
 import { keepAddedItems, reanchor } from "./js/itemkit.js";
@@ -1691,9 +1702,9 @@ requireLogin($("gate"), async () => {
   let lyricSongs = [], lyrEditing = null, driveSongs = [];
   const lyrAsSong = (x) => ({ id: "lyr-" + x.id, title: x.title, folder: "✍ 가사", lyrics: x.text });
   function setSongs(list) { if (list) driveSongs = list; gospelSongs = [...driveSongs, ...lyricSongs.map(lyrAsSong)]; renderGospel(); renderPm(); }
-  const pick = (s) => ({ id: s.id, title: s.title, ...(s.lyrics ? { lyrics: s.lyrics } : {}), ...(s.score ? { score: true } : {}), ...(s.parts && s.parts.length ? { parts: s.parts } : {}) });
+  const pick = (s) => ({ id: s.id, title: s.title, ...(s.lyrics ? { lyrics: s.lyrics } : {}), ...(s.score ? { score: true } : {}), ...(s.key ? { key: s.key } : {}), ...(s.parts && s.parts.length ? { parts: s.parts } : {}) });
   /** 확정할 때 가사를 최신으로 (고친 가사가 이미 고른 곡에도 반영) */
-  const freshSong = (g) => { if (!g || !String(g.id).startsWith("lyr-")) return g; const x = lyricSongs.find((y) => "lyr-" + y.id === g.id); return x ? pick(lyrAsSong(x)) : g; };
+  const freshSong = (g) => { if (g && g.screen) return { ...g, screen: freshSong(g.screen) }; if (!g || !String(g.id).startsWith("lyr-")) return g; const x = lyricSongs.find((y) => "lyr-" + y.id === g.id); return x ? pick(lyrAsSong(x)) : g; };
   async function loadLyrics() {
     try { const snap = await getDocs(collection(db, "lyricSongs")); lyricSongs = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => a.title.localeCompare(b.title, "ko")); }
     catch (e) { lyricSongs = []; }
@@ -1860,32 +1871,39 @@ requireLogin($("gate"), async () => {
   }
 
   /* ----- 4. 복음송가 ----- */
+  /** 경배와 찬양: 담은 곡 카드 (순서 바꾸기·빼기) + 설교 후 찬양 한 곡 */
   function renderGospel() {
-    const all = [...gospelSongs];
-    gospelPicked.forEach((g) => { if (!all.find((s) => s.id === g.id)) all.push(g); });
-    $("gospel-list").innerHTML = all.map((s) => {
-      const k = gospelPicked.findIndex((g) => g.id === s.id);
-      return `<label><input type="checkbox" data-id="${s.id}" ${k >= 0 ? "checked" : ""}><span class="order">${k >= 0 ? k + 1 : ""}</span>
-        <span>${s.title.replace(/</g, "&lt;")}${s.folder ? ` <small class="hint">${s.folder}</small>` : ""}</span></label>`;
-    }).join("") || '<p class="hint">아직 목록이 없습니다.</p>';
-    const opts = [...all]; if (gospelAfter && !opts.find((x) => x.id === gospelAfter.id)) opts.push(gospelAfter);
-    $("gospel-after").innerHTML = '<option value="">— 고르세요 —</option>' +
-      opts.map((x) => `<option value="${x.id}" ${gospelAfter && gospelAfter.id === x.id ? "selected" : ""}>${x.lyrics ? "✍ " : ""}${x.title.replace(/</g, "&lt;")}</option>`).join("");
+    const n = gospelPicked.length;
+    $("gospel-count").textContent = `${n}곡`;
+    $("gospel-pick").textContent = n ? "＋ 곡 더 담기" : "＋ 곡 담기";
+    $("gospel-conti").disabled = !n;
+    $("gospel-list").innerHTML = gospelPicked.map((g, i) => {
+      const alt = g.screen || g.screenOff, scr = !g.score ? "" : g.screen ? (g.screen.lyrics ? "예배 화면: 가사 화면" : "예배 화면: 가사 PPT") : "예배 화면: 악보 그림";
+      return `<div class="gs-card"><b class="gs-no">${i + 1}</b>
+        <span class="gs-t">${esc(g.title)}${g.key ? ` <b class="sp-key">${esc(g.key)}</b>` : ""}${scr ? `<small class="hint">${scr}${alt ? ` <button type="button" class="gs-link" data-scr="${i}">${g.screen ? "악보로 바꾸기" : "가사로 바꾸기"}</button>` : ""}</small>` : ""}</span>
+        <span class="gs-b"><button type="button" class="btn" data-mv="-1" data-i="${i}" aria-label="${esc(g.title)} 위로" ${i ? "" : "disabled"}>▲</button><button type="button" class="btn" data-mv="1" data-i="${i}" aria-label="${esc(g.title)} 아래로" ${i < n - 1 ? "" : "disabled"}>▼</button>
+        ${g.lyrics ? "" : `<a class="btn" href="https://drive.google.com/file/d/${encodeURIComponent(g.id)}/view" target="_blank" rel="noopener" aria-label="${esc(g.title)} 보기">👁</a>`}<button type="button" class="btn" data-del="${i}" aria-label="${esc(g.title)} 빼기">✕</button></span></div>`;
+    }).join("") || '<p class="hint gs-empty">아직 담은 곡이 없습니다. 아래 <b>[＋ 곡 담기]</b>를 누르세요.</p>';
+    $("after-song-t").textContent = gospelAfter ? `🎶 ${gospelAfter.title}` : "아직 고르지 않았습니다";
+    $("after-clear").hidden = !gospelAfter;
   }
-  $("gospel-after").onchange = (e) => {
-    const id = e.target.value;
-    const s = gospelSongs.find((x) => x.id === id) || gospelPicked.find((x) => x.id === id) || (gospelAfter && gospelAfter.id === id ? gospelAfter : null);
-    gospelAfter = id && s ? pick(s) : null;
+  $("gospel-list").onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const l = [...gospelPicked];
+    if (b.dataset.mv) { const i = +b.dataset.i, j = i + +b.dataset.mv; [l[i], l[j]] = [l[j], l[i]]; }
+    else if (b.dataset.del) l.splice(+b.dataset.del, 1);
+    else if (b.dataset.scr) { const { screen, screenOff, ...g } = l[+b.dataset.scr]; l[+b.dataset.scr] = screen ? { ...g, screenOff: screen } : { ...g, screen: screenOff }; }
+    gospelPicked = l; dirty = true; renderGospel();
   };
-  $("gospel-list").onchange = (e) => {
-    const id = e.target.dataset.id; if (!id) return;
-    const s = gospelSongs.find((x) => x.id === id) || gospelPicked.find((x) => x.id === id);
-    gospelPicked = e.target.checked ? [...gospelPicked, pick(s)] : gospelPicked.filter((g) => g.id !== id);
-    renderGospel();
-  };
-  $("load-gospel").onclick = () => busy($("load-gospel"), async () => {
-    try { const r = await callGas("listGospel"); setSongs(r.songs); $("gospel-msg").textContent = `${r.songs.length}곡`; }
-    catch (e) { $("gospel-msg").textContent = e.message; }
+  $("after-clear").onclick = () => { gospelAfter = null; dirty = true; renderGospel(); };
+  $("gospel-conti").onclick = () => busy($("gospel-conti"), async () => {
+    $("gospel-msg").textContent = "악보를 모으는 중입니다… (1분쯤 걸릴 수 있습니다)";
+    try {
+      const r = await makeConti();
+      await setDoc(wkDoc($("date").value), { ...collect(), savedAt: Date.now() }); dirty = false;
+      $("gospel-msg").innerHTML = `✅ 악보 ${r.pages}쪽을 만들었습니다: <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.name)} 열기</a> · <a href="print.html?date=${esc($("date").value)}" target="_blank" rel="noopener">🖨 인쇄방</a>`
+        + (r.missing.length ? ` <span style="color:var(--danger)">· 악보 없는 곡: ${esc(r.missing.join(", "))}</span>` : "");
+    } catch (e) { $("gospel-msg").textContent = "⚠ 악보를 만들지 못했습니다: " + e.message; }
   });
 
   /* ----- 폴더별로 찬양 찾아 고르기 (설교 전·후 찬양, 경배와 찬양, 오후 찬양) ----- */
@@ -1911,15 +1929,20 @@ requireLogin($("gate"), async () => {
   }
   $("offer-clear").onclick = () => { offerSong = null; dirty = true; showOffer(); $("h-offer").focus(); };
   const one = (btn, title, get, set) => { $(btn).onclick = () => openSongPicker({ title, load: loadSongs,
-    selected: () => (get() ? [get().id] : []), onPick: (s) => { set(pick(s)); dirty = true; } }); };
+    selected: () => (get() ? [get()] : []), onPick: (s) => { set(pick(s)); dirty = true; } }); };
   // 봉헌송: 적어 둔 찬송가 번호는 지우지 않고 가려 둠 → [✕ 찬송가 번호로]를 누르면 되살아남
-  $("offer-pick").onclick = () => openSongPicker({ title: offerLabel() + " 고르기", load: loadSongs, selected: () => (offerSong ? [offerSong.id] : []),
+  $("offer-pick").onclick = () => openSongPicker({ title: offerLabel() + " 고르기", load: loadSongs, selected: () => (offerSong ? [offerSong] : []),
     onPick: (s) => { offerSong = pick(s); dirty = true; showOffer(); } });
   one("after-pick", "설교 후 찬양 고르기", () => gospelAfter, (s) => { gospelAfter = s; renderGospel(); });
   one("pm-pick1", "오후 예배 찬양 1 고르기", () => pmSongs[0], (s) => { pmSongs[0] = s; renderPm(); });
   one("pm-pick2", "오후 예배 찬양 2 고르기", () => pmSongs[1], (s) => { pmSongs[1] = s; renderPm(); });
-  $("gospel-pick").onclick = () => openSongPicker({ title: "경배와 찬양 고르기 (누른 순서대로)", multi: true, load: loadSongs, selected: () => gospelPicked.map((g) => g.id),
-    onPick: (s) => { gospelPicked = gospelPicked.some((g) => g.id === s.id) ? gospelPicked.filter((g) => g.id !== s.id) : [...gospelPicked, pick(s)]; dirty = true; renderGospel(); } });
+  // 경배와 찬양: 악보만 보여 줌. 예배 화면은 제목이 같은 화면용 PPT·가사가 있으면 저절로 그것을 씀 (없으면 악보 그림)
+  $("gospel-pick").onclick = () => openSongPicker({ title: "경배와 찬양 악보 담기", multi: true, scoresOnly: true, load: loadSongs, selected: () => gospelPicked,
+    onPick: (s) => {
+      if (gospelPicked.some((g) => g.id === s.id)) gospelPicked = gospelPicked.filter((g) => g.id !== s.id);
+      else { const scr = s.score && screenFor(s.title, gospelSongs); gospelPicked = [...gospelPicked, { ...pick(s), ...(scr ? { screen: pick(scr) } : {}) }]; }
+      dirty = true; renderGospel();
+    } });
 
   /* ----- 콘티: 이번 주일 모든 찬송·찬양 악보를 모아 A4 가로 PDF로 ----- */
   async function loadScores(fresh) {
