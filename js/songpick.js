@@ -80,9 +80,10 @@ let last = { group: "", cho: "" };   // 창을 다시 열어도 보던 폴더 �
  *  title: 창 제목 · multi: 여러 곡(누른 순서대로) · selected(): 지금 고른 곡 [{id,title}]
  *  scoresOnly: 악보 폴더만 보여 줌 (찾는 악보가 없을 때만 PPT·가사까지 넓혀 찾는 단추가 나옴)
  *  load(fresh) → Promise<{ songs, notes: [알림 글] }>
+ *  onMove(i, j): 담은 곡 순서 바꾸기 (i번째를 j번째 자리로)
  *  onPick(song): 고를 때마다. multi가 아니면 고르자마자 창이 닫힘
  */
-export function openSongPicker({ title, multi = false, scoresOnly = false, selected = () => [], load, onPick }) {
+export function openSongPicker({ title, multi = false, scoresOnly = false, selected = () => [], load, onPick, onMove }) {
   document.querySelector(".sp-dlg")?.remove();
   const back = document.activeElement;
   const dlg = document.createElement("div");
@@ -113,7 +114,10 @@ export function openSongPicker({ title, multi = false, scoresOnly = false, selec
     $("[data-g]").innerHTML = songs.length ? chip(!last.group, "data-grp", "", `전체 ${songs.length}`) + names.map((n) => chip(last.group === n, "data-grp", n, `${n} ${songs.filter((s) => s.group === n).length}`)).join("") : "";
     $("[data-c]").innerHTML = songs.length ? chip(!last.cho, "data-cho", "", "모두") + [...ROW].map((c) => chip(last.cho === c, "data-cho", c, c)).join("") : "";
     const hit = filterSongs(songs, { ...last, q }), sel = selected().map((x) => x.id);
-    $("[data-bag]").innerHTML = multi && sel.length ? `<b>담은 곡 ${sel.length}</b>` + selected().map((s, i) => `<button type="button" class="sp-chip on" data-out="${esc(s.id)}" aria-label="${esc(s.title)} 빼기">${i + 1}. ${esc(s.title)} ✕</button>`).join("") : "";
+    const bag = $("[data-bag]"), top = bag.scrollTop;
+    bag.innerHTML = multi && sel.length ? `<b>담은 곡 ${sel.length}</b><small>◀ ▶ 순서 바꾸기 · ✕ 빼기</small>` + selected().map((s, i) => `<span class="sp-pill">
+      ${onMove ? `<button type="button" data-step="-1" data-at="${i}" aria-label="${esc(s.title)} 앞으로" ${i ? "" : "disabled"}>◀</button>` : ""}<b>${i + 1}. ${esc(s.title)}</b>${onMove ? `<button type="button" data-step="1" data-at="${i}" aria-label="${esc(s.title)} 뒤로" ${i < sel.length - 1 ? "" : "disabled"}>▶</button>` : ""}<button type="button" data-out="${esc(s.id)}" aria-label="${esc(s.title)} 빼기">✕</button></span>`).join("") : "";
+    bag.scrollTop = top;
     $("[data-msg]").textContent = songs.length ? `${hit.length}곡${notes.length ? " · " + notes.join(" · ") : ""}` : notes.join(" · ");
     $("[data-list]").innerHTML = hit.slice(0, shown).map((s) => {
       const k = sel.indexOf(s.id);
@@ -145,7 +149,14 @@ export function openSongPicker({ title, multi = false, scoresOnly = false, selec
     // 이어서 다음 곡을 바로 찾을 수 있게 찾기 칸을 비움
     if ($("[data-q]").value) { $("[data-q]").value = ""; redraw(); if (innerWidth > 700) $("[data-q]").focus(); } else draw();
   };
-  $("[data-bag]").onclick = (e) => { const b = e.target.closest("[data-out]"); if (!b) return; const s = every.find((x) => x.id === b.dataset.out) || selected().find((x) => x.id === b.dataset.out); if (s) { onPick(s); draw(); } };
+  $("[data-bag]").onclick = (e) => {
+    const m = e.target.closest("[data-step]");
+    if (m) {   // 옮긴 뒤에도 같은 곡의 단추에 머물러 연달아 누를 수 있게
+      const i = +m.dataset.at, j = i + +m.dataset.step; onMove(i, j); draw();
+      const again = $(`[data-step="${m.dataset.step}"][data-at="${j}"]`); if (again && !again.disabled) again.focus();
+      return;
+    }
+    const b = e.target.closest("[data-out]"); if (!b) return; const s = every.find((x) => x.id === b.dataset.out) || selected().find((x) => x.id === b.dataset.out); if (s) { onPick(s); draw(); } };
   last.cho = "";
   if (innerWidth > 700) $("[data-q]").focus();
   read(false);

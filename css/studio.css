@@ -676,4 +676,10 @@ body.strip-dragging, body.strip-dragging * { cursor: grabbing !important; }
 #offer-pick { margin-top: 6px; }
 .song-chosen { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
 .song-chosen span { flex: 1; min-width: 0; }
-.sp-bag:not(:empty) { align-items: center; background: #eaf2ff; border-radius: 12px; padding: 8px 10px; max-height: 128px; overflow: auto; }
+.sp-bag:not(:empty) { align-items: center; background: #eaf2ff; border-radius: 12px; padding: 8px 10px; max-height: min(26dvh, 190px); overflow: auto; }
+.sp-bag small { color: #5b6475; flex: 1 1 60%; }
+.sp-pill { display: inline-flex; align-items: center; background: #1f6feb; color: #fff; border-radius: 10px; overflow: hidden; font-size: 14px; max-width: 100%; }
+.sp-pill > b { padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-pill button { font: inherit; border: 0; background: rgba(255,255,255,.16); color: #fff; min-width: 36px; height: 36px; cursor: pointer; flex: none; }
+.sp-pill button:last-child { border-left: 1px solid rgba(255,255,255,.35); }
+.sp-pill button:disabled { opacity: .35; cursor: default; }
