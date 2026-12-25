@@ -1,8 +1,8 @@
 {
   "note": "주간 준비 화면이 자동으로 고친 파일입니다. 여기 있는 곡만 그림으로 바꿔 웹사이트에 올립니다.",
   "dates": [
-    "2026-12-20",
-    "2026-12-25"
+    "2026-12-25",
+    "2026-12-27"
   ],
   "hymns": [
     91,
@@ -30,6 +30,38 @@
     {
       "id": "1ksVXJ-gOIOwOj6Uj_-CIUfU9kEN0pEYn",
       "title": "나의힘이되신여호와여"
+    },
+    {
+      "id": "1q8K2lGS4BVKKMfLt8-ogNn_X8Seg7NLQ",
+      "title": "우리를 죄에서 구하시려"
+    },
+    {
+      "id": "1pNb1oCTVsOyKU-ZQzV9j_IRWpXa0STNP",
+      "title": "죄에서 자유를 얻게 함은"
+    },
+    {
+      "id": "1F6Z316DtcvbFBS38qJIKPA877Aa9UGr8",
+      "title": "주 품에"
+    },
+    {
+      "id": "1h3uvIIi4Fxi76LCgobnUjEDEhSxMrbUB",
+      "title": "주가 일하시네"
+    },
+    {
+      "id": "1Uneco0EluTI275PHB2b48bMH1NA-Ke_-",
+      "title": "내가누려왔던_C"
+    },
+    {
+      "id": "15WGatpcXT9Yn722Bu8EgPl-FSYqCYQl-",
+      "title": "원하고 바라고 기도합니다"
+    },
+    {
+      "id": "1lKlcbzHDMZouM0yU8iVvGeF8fOVJUmPm",
+      "title": "난 예수가 좋다오"
+    },
+    {
+      "id": "1Q4hV6xPw_eFd5nWn54XURoGUiozxbcY3",
+      "title": "날마다숨쉬는순간마다"
     }
   ],
   "art": [
@@ -64,9 +96,29 @@
     {
       "id": "1YsqDNZvBw4TvaeMrL1DLmHThfFqSdsgv",
       "title": "원고 그림 2"
+    },
+    {
+      "id": "1WeJa2fb0m0GV9IPvLPpjPFsPez2rsXtJ",
+      "title": "원고 그림 1"
+    },
+    {
+      "id": "1he97Ozze6dR3THKxyGJ0fVV1Doj-UupZ",
+      "title": "원고 그림 2"
+    },
+    {
+      "id": "1J5I903nxVVoL55Q8g_TU7bCDxrogQPU_",
+      "title": "원고 그림 3"
+    },
+    {
+      "id": "1k9pmkwUv2KmWKqR-zmVVjp218oVswMAn",
+      "title": "원고 그림 4"
+    },
+    {
+      "id": "1pJZYFaNzpqvLR6iwoPvXgTXm2IX5cjzR",
+      "title": "원고 그림 5"
     }
   ],
   "bgm": [],
-  "bulletin": "2026-12-20",
-  "bulletinRev": 1797772679015
+  "bulletin": "2026-12-27",
+  "bulletinRev": 1798206251131
 }
