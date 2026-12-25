@@ -1,62 +1,35 @@
 {
   "note": "주간 준비 화면이 자동으로 고친 파일입니다. 여기 있는 곡만 그림으로 바꿔 웹사이트에 올립니다.",
   "dates": [
-    "2026-12-25",
     "2026-12-27"
   ],
   "hymns": [
-    91,
-    88,
-    37,
-    524,
-    341,
-    54,
-    115,
-    123,
-    125,
-    112,
-    109,
-    116
+    260
   ],
-  "responsive": [
-    115,
-    116
-  ],
+  "responsive": [],
   "gospel": [
     {
-      "id": "1RMXSszPFbgOOOY-OACMRxr5q8RV7JYi7",
-      "title": "나의 가장 낮은 마음 주님께서 기뻐하시고 (낮은 자의 하나님)"
-    },
-    {
-      "id": "1ksVXJ-gOIOwOj6Uj_-CIUfU9kEN0pEYn",
-      "title": "나의힘이되신여호와여"
-    },
-    {
-      "id": "1q8K2lGS4BVKKMfLt8-ogNn_X8Seg7NLQ",
-      "title": "우리를 죄에서 구하시려"
-    },
-    {
-      "id": "1pNb1oCTVsOyKU-ZQzV9j_IRWpXa0STNP",
+      "id": "1zh_ktEMiaaWvzXuyrDo1uhpVdrI7Yu_A",
       "title": "죄에서 자유를 얻게 함은"
     },
     {
-      "id": "1F6Z316DtcvbFBS38qJIKPA877Aa9UGr8",
+      "id": "1zoSKOBlfGkGnMnVU68R3KTSlFj10hwgM",
       "title": "주 품에"
     },
     {
-      "id": "1h3uvIIi4Fxi76LCgobnUjEDEhSxMrbUB",
+      "id": "1WOS0cwDso-1RLpjiW6aGEjYtbmPos9Jm",
       "title": "주가 일하시네"
     },
     {
-      "id": "1Uneco0EluTI275PHB2b48bMH1NA-Ke_-",
-      "title": "내가누려왔던_C"
+      "id": "1Rdvp3OVuK_hzm6hDb36BF7UnLdAvpJWC",
+      "title": "내가누려왔던"
     },
     {
-      "id": "15WGatpcXT9Yn722Bu8EgPl-FSYqCYQl-",
+      "id": "1PsGamEluRa8_Yi00kLxYbKVb4T6jvMIO",
       "title": "원하고 바라고 기도합니다"
     },
     {
-      "id": "1lKlcbzHDMZouM0yU8iVvGeF8fOVJUmPm",
+      "id": "1TPLiTSLwU4MIwH_quTPXuMhQepMONWRM",
       "title": "난 예수가 좋다오"
     },
     {
@@ -65,38 +38,6 @@
     }
   ],
   "art": [
-    {
-      "id": "1uS6cOc1t4L0JQUIVnJdKZVAYk46Li9mt",
-      "title": "교독문115"
-    },
-    {
-      "id": "1VnxgxpDrW_m446wbnYvIYRSQNf3t0SUo",
-      "title": "원고 그림 1"
-    },
-    {
-      "id": "1KaCkfQpSFIXet1NSp4eHkPIHnpdU7_iq",
-      "title": "원고 그림 2"
-    },
-    {
-      "id": "1euHUCnghgSaDVn1gocLCODIuYSBREocA",
-      "title": "원고 그림 3"
-    },
-    {
-      "id": "16zmk5UqX28CTy7blK8JlBglpu2euHefB",
-      "title": "원고 그림 4"
-    },
-    {
-      "id": "1bBhRucJj2FSNtSUYcGstNauaZp5CPUSEt8bAmlil6qc",
-      "title": "디트리히 본회퍼"
-    },
-    {
-      "id": "1UV1lTui3c7h3dHOANeYi1DY5gAmr9L8z",
-      "title": "원고 그림 1"
-    },
-    {
-      "id": "1YsqDNZvBw4TvaeMrL1DLmHThfFqSdsgv",
-      "title": "원고 그림 2"
-    },
     {
       "id": "1WeJa2fb0m0GV9IPvLPpjPFsPez2rsXtJ",
       "title": "원고 그림 1"
