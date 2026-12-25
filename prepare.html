@@ -1920,7 +1920,8 @@ requireLogin($("gate"), async () => {
   const setSlot = (k, g) => { if (k === "offer") { offerSong = g; showOffer(); } else if (k === "after") { gospelAfter = g; renderGospel(); } else if (k[0] === "p") { pmSongs[+k[1]] = g; renderPm(); } else { gospelPicked = gospelPicked.map((x, i) => (i === +k.slice(1) ? g : x)); renderGospel(); } };
   /** 곡 아래 작은 줄: 성도들이 보는 화면에 무엇이 나오는지 */
   function scrLine(g, k) {
-    if (!g || !g.score) return "";
+    if (!g) return "";
+    if (!g.score) return `<small class="hint" style="display:block;font-weight:400">🖥 화면: ${g.lyrics ? "직접 쓰신 가사" : `가사 PPT — ${esc(g.title)}`} ✅</small>`;   // PPT를 바로 고른 곡도 표시 (빈칸이면 없는 것처럼 보임)
     const s = g.screen;
     return `<small class="hint" style="display:block;font-weight:400">${s ? `🖥 화면: 가사 PPT — ${esc(s.title)}` : `<b style="color:#b35c00">🖥 화면: 악보 그림 — ${g.noAuto ? "직접 악보로 바꾸셨습니다" : "맞는 가사 PPT를 찾지 못했습니다"}</b>`}
       <button type="button" class="gs-link" data-scrpick="${k}">${s ? "다른 PPT 고르기" : "가사 PPT 직접 고르기"}</button>${g.noAuto && !s ? ` · <button type="button" class="gs-link" data-scrback="${k}">가사 PPT로 되돌리기</button>` : ""}${s ? ` · <button type="button" class="gs-link" data-scroff="${k}">악보 그림으로 바꾸기</button>` : ""}</small>`;
