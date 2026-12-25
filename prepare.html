@@ -2100,7 +2100,7 @@ requireLogin($("gate"), async () => {
   function renderMade(w) {
     const box = $("made"); if (!box) return;
     box.hidden = !weekConfirmedAt;
-    if (!weekConfirmedAt) { made = { done: false, busy: false }; return; }
+    if (!weekConfirmedAt) { made = { done: false, busy: false }; if (!$("confirm").disabled) $("confirm").textContent = "확정하기"; return; }
     const m = madeM || {}, min = Math.floor((Date.now() - weekConfirmedAt) / 60e3), late = min >= 15, ago = min < 1 ? "방금 시작" : `${min}분 지남`;
     const time = (ms) => new Date(ms).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" });
     const rows = [];
@@ -2129,13 +2129,14 @@ requireLogin($("gate"), async () => {
     }
     const n = rows.filter((r) => r.s === "ok").length, busyN = rows.some((r) => r.s === "busy"), ch = changedSince(w);
     made = { done: n === rows.length && !ch, busy: busyN && !ch };
-    const head = ch ? "✏ 확정한 뒤에 고친 내용이 있습니다. 맨 아래 [확정하기]를 다시 눌러 주세요"
+    const head = ch ? "✏ 확정한 뒤에 고친 내용이 있습니다. 맨 아래 [다시 확정하기]를 눌러 주세요"
       : made.done ? "🎉 모두 완성! 이번 예배 준비가 끝났습니다" : busyN ? `⏳ 만드는 중입니다 (${n}/${rows.length} 완성) — 저절로 바뀌니 기다리시면 됩니다` : `⚠ ${n}/${rows.length} 완성 — 노란 줄의 단추를 눌러 주세요`;
     box.className = "made " + (made.done ? "ok" : busyN && !ch ? "busy" : "warn");
     const html = `<b>${head}</b>` + rows.map((r) => `<div class="made-r"><span class="ic">${{ ok: "✅", busy: "⏳", warn: "⚠️" }[r.s]}</span><span><b>${r.t}</b><small>${esc(r.d)}</small></span><span>${r.b || ""}</span></div>`).join("");
     if (box.dataset.h !== html) { box.dataset.h = html; box.innerHTML = html; }
     if ($("done-note").className === "notice ok") $("done-note").hidden = true;   // 같은 말을 두 번 하지 않게 (문제가 생긴 알림은 그대로 보임)
     if (bl && mine && bl.ok && $("b-done").hidden) showSavedBulletin(w.date);
+    if (!$("confirm").disabled) $("confirm").textContent = ch ? "다시 확정하기" : made.done ? "✅ 확정 완료" : busyN ? "⏳ 만드는 중" : "확정하기";
     document.title = (made.done ? "✅ 완성 · " : made.busy ? `⏳ ${n}/${rows.length} · ` : "") + "주간 준비";
   }
   document.addEventListener("click", (e) => { const b = e.target.closest("#made [data-re]"); if (b) $(b.dataset.re).click(); });
@@ -2198,7 +2199,12 @@ requireLogin($("gate"), async () => {
     try { const w = collect(); await setDoc(wkDoc(w.date), { ...w, savedAt: Date.now() }); dirty = false; toast("임시 저장했습니다."); } catch (e) { toast("저장 실패: " + e.message, true); }
   });
 
-  $("confirm").onclick = () => busy($("confirm"), () => runConfirm("all"));
+  $("confirm").onclick = () => {
+    // 이미 확정했고 고친 것이 없으면: 또 누르면 처음부터 다시 만들게 되므로 먼저 물어봄
+    let same = false; try { same = !!weekConfirmedAt && !changedSince(collect()); } catch (e) {}
+    if (same && (made.busy || made.done) && !confirm((made.done ? "이미 모두 완성되었고, 그 뒤로 고친 내용이 없습니다." : "이미 확정했고 지금 만드는 중입니다. 기다리시면 저절로 끝납니다.") + "\n\n그래도 처음부터 다시 만들까요? (5~8분 더 걸립니다)\n보통은 [취소]를 누르시면 됩니다.")) return;
+    busy($("confirm"), () => runConfirm("all")).finally(() => dashRefresh());
+  };
   $("confirm-slides").onclick = () => busy($("confirm-slides"), () => runConfirm("slides"));
   $("confirm-bulletin").onclick = () => busy($("confirm-bulletin"), () => runConfirm("bulletin"));
   /** mode: all(전부) · slides(예배 화면만, 주보 그대로) · bulletin(주보만, 예배 화면 그대로) */
@@ -2286,7 +2292,9 @@ requireLogin($("gate"), async () => {
         : `확정했습니다. 슬라이드 ${items.length}개 항목을 저장했고, 찬송·찬양 PPT 화면과 주보 PDF를 만들고 있습니다 (보통 4~6분).`;
       if (keptAdded) $("done-note").textContent += ` 발표자 화면에서 넣은 화면 ${keptAdded}개는 그 자리에 그대로 두었습니다.`;
       // 콘티: 찬양예배·오후 예배 찬양이 있으면 함께 만듦 (실패해도 확정은 그대로)
-      if (contiSections(w).length) makeConti().then(async (r) => {
+      //  이미 같은 곡·같은 순서로 만들어 둔 악보가 있으면 다시 만들지 않음 (악보 없던 곡이 있었으면 다시 찾아봄)
+      const secs0 = contiSections(w), sameConti = contiDoc && contiDoc.sig === contiSig(secs0) && !(contiDoc.missing || []).length;
+      if (secs0.length && !sameConti) makeConti().then(async (r) => {
         await setDoc(wkDoc(w.date), collect());
         toast(r.missing && r.missing.length ? `콘티도 만들었습니다. 악보 없는 곡: ${r.missing.join(", ")}` : "콘티도 만들었습니다.", !!(r.missing && r.missing.length));
       }).catch((e) => { $("conti-msg").textContent = "콘티 실패: " + e.message; });
