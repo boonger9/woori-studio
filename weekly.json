@@ -1,7 +1,7 @@
 {
   "note": "주간 준비 화면이 자동으로 고친 파일입니다. 여기 있는 곡만 그림으로 바꿔 웹사이트에 올립니다.",
   "dates": [
-    "2026-12-27"
+    "2026-12-31"
   ],
   "hymns": [
     260
@@ -57,6 +57,10 @@
     {
       "id": "1pJZYFaNzpqvLR6iwoPvXgTXm2IX5cjzR",
       "title": "원고 그림 5"
+    },
+    {
+      "id": "1s7SqNCzhoSIMZnbzy-yPP0_-aw1UUbPh",
+      "title": "은혜의편지_송구영신예배"
     }
   ],
   "bgm": [],
