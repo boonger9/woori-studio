@@ -1,98 +1,37 @@
 {
   "note": "주간 준비 화면이 자동으로 고친 파일입니다. 여기 있는 곡만 그림으로 바꿔 웹사이트에 올립니다.",
   "dates": [
-    "2026-12-31"
+    "2027-01-03"
   ],
   "hymns": [
-    260,
-    310
+    301,
+    302,
+    38,
+    310,
+    382,
+    227,
+    54
   ],
-  "responsive": [],
+  "responsive": [
+    15
+  ],
   "gospel": [
     {
-      "id": "1zh_ktEMiaaWvzXuyrDo1uhpVdrI7Yu_A",
-      "title": "죄에서 자유를 얻게 함은"
+      "id": "16FAMOba2HeMWQKKe_P3Cx2-FyTKjpvJS",
+      "title": "가서제자삼으라"
     },
     {
-      "id": "1zoSKOBlfGkGnMnVU68R3KTSlFj10hwgM",
-      "title": "주 품에"
-    },
-    {
-      "id": "1WOS0cwDso-1RLpjiW6aGEjYtbmPos9Jm",
-      "title": "주가 일하시네"
-    },
-    {
-      "id": "1Rdvp3OVuK_hzm6hDb36BF7UnLdAvpJWC",
-      "title": "내가누려왔던"
-    },
-    {
-      "id": "1PsGamEluRa8_Yi00kLxYbKVb4T6jvMIO",
-      "title": "원하고 바라고 기도합니다"
-    },
-    {
-      "id": "1TPLiTSLwU4MIwH_quTPXuMhQepMONWRM",
-      "title": "난 예수가 좋다오"
-    },
-    {
-      "id": "1Q4hV6xPw_eFd5nWn54XURoGUiozxbcY3",
-      "title": "날마다숨쉬는순간마다"
+      "id": "18qSUc7BJPQurP80PSmy6Wk5j6tbWUXu8",
+      "title": "나 가진 재물 없으나 나 남이 가진 지식 없으나"
     }
   ],
   "art": [
     {
-      "id": "1WeJa2fb0m0GV9IPvLPpjPFsPez2rsXtJ",
+      "id": "19u8Iy0VGpTmV6inT3-z4v5hhSwDWR-QP",
       "title": "원고 그림 1"
-    },
-    {
-      "id": "1he97Ozze6dR3THKxyGJ0fVV1Doj-UupZ",
-      "title": "원고 그림 2"
-    },
-    {
-      "id": "1J5I903nxVVoL55Q8g_TU7bCDxrogQPU_",
-      "title": "원고 그림 3"
-    },
-    {
-      "id": "1k9pmkwUv2KmWKqR-zmVVjp218oVswMAn",
-      "title": "원고 그림 4"
-    },
-    {
-      "id": "1pJZYFaNzpqvLR6iwoPvXgTXm2IX5cjzR",
-      "title": "원고 그림 5"
-    },
-    {
-      "id": "1s7SqNCzhoSIMZnbzy-yPP0_-aw1UUbPh",
-      "title": "은혜의편지_송구영신예배"
-    },
-    {
-      "id": "1IbqUxivInVHUU0uPQs9aiQfZ6-i8aL8n",
-      "title": "은혜의편지_송구영신예배"
-    },
-    {
-      "id": "19s4dmZyQBJjHCa2O9sK6pb4JSHt91gMb",
-      "title": "은혜의편지_송구영신예배_고침"
-    },
-    {
-      "id": "1zVUp1HGnA3RZPFb0C7CyenColszVG8O3",
-      "title": "은혜의편지_송구영신예배_고침"
-    },
-    {
-      "id": "1l5YU05bipy256lvYVA4ZJNT1Bx21uUWc",
-      "title": "은혜의편지_송구영신예배_고침"
-    },
-    {
-      "id": "1FIIG5sQLNqrTABYhOaQYFrwauwGJP-qZ",
-      "title": "2026_송구영신예배_악보포함_최종69장"
-    },
-    {
-      "id": "1n9625m5NoYeyjyatZXu5Z9nJzEjQK8t_",
-      "title": "송구영신_1부_영상전"
-    },
-    {
-      "id": "17gkWwm1mpgLbmq2gC5OpO6_QcH4t5m8E",
-      "title": "송구영신_2부_영상후"
     }
   ],
   "bgm": [],
-  "bulletin": "2026-12-27",
-  "bulletinRev": 1798208825104
+  "bulletin": "2027-01-03",
+  "bulletinRev": 1798778385375
 }
