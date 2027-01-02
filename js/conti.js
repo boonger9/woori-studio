@@ -6,6 +6,7 @@
 //  - 브라우저에서 바로 PDF를 만들어 찬양/콘티 폴더에 올림 (10~20초)
 
 import { CLOSING_HYMN, COMMUNION_HYMN } from "./fixed.js";
+import { splitKey } from "./songpick.js";
 
 const EXT = /\.(pptx?|pdf|jpe?g|png|webp|gif)$/i;
 export const cleanTitle = (s) => String(s || "").replace(EXT, "").replace(/_Wide.*$/i, "").replace(/\s*\(\d+\)\s*$/, "").trim();
@@ -14,18 +15,20 @@ export const PRAYER_SONG = 631;   // 기도송 (반주자용, 대표기도 뒤)
 export const hymnScoreUrl = (no) => `https://raw.githubusercontent.com/boonger9/church-hymns/main/hymn_${String(no).padStart(3, "0")}.jpg`;
 
 /* ---------- 복음송가 제목 ↔ 악보 이미지 짝짓기 ---------- */
+// 폴더나 코드(조)가 다르면 다른 벌로 봄 → 같은 곡이 두 번 인쇄되지 않게
 function groupScores(scores) {
   const g = new Map();
   for (const s of scores || []) {
-    const t = String(s.name || "").replace(EXT, "");
-    const m = t.match(/^(.*?)[_\-\s]+(\d{1,2})$/);
-    const base = key(m ? m[1] : t), page = m ? +m[2] : 0;
+    const raw = String(s.name || "").normalize("NFC").replace(EXT, "").trim(), a = splitKey(raw);
+    const t = a.key ? a.title : raw, m = t.match(/^(.*?)[_\-\s]+(\d{1,2})$/);
+    const b = splitKey(m ? m[1] : t), base = key(b.key ? b.title : m ? m[1] : t), code = a.key || b.key || "";
     if (!base) continue;
-    if (!g.has(base)) g.set(base, []);
-    g.get(base).push({ ...s, page });
+    const k = [s.folder || "", base, code].join("|");
+    if (!g.has(k)) g.set(k, { base, code, list: [] });
+    g.get(k).list.push({ ...s, page: m ? +m[2] : 0 });
   }
-  g.forEach((list) => list.sort((a, b) => a.page - b.page));
-  return g;
+  g.forEach((x) => x.list.sort((p, q) => p.page - q.page));
+  return [...g.values()].sort((x, y) => !!x.code - !!y.code);   // 똑같이 맞으면 코드 표시 없는 악보 먼저 (지금까지와 같게)
 }
 /** 곡 제목 → 맞는 악보 이미지 목록 [{id, name}] (없으면 []) */
 export function matchScores(songTitle, scores) {
@@ -33,7 +36,7 @@ export function matchScores(songTitle, scores) {
   const parens = [...String(songTitle).matchAll(/\(([^)]+)\)/g)].map((m) => key(m[1])).filter(Boolean);
   const main = key(String(songTitle).replace(/\([^)]*\)/g, ""));
   let best = null, bestScore = 0;
-  groupScores(scores).forEach((list, base) => {
+  groupScores(scores).forEach(({ list, base }) => {
     let sc = 0;
     if (base === full || base === main || parens.includes(base)) sc = 4;
     else if (base.length >= 3 && (main.startsWith(base) || base.startsWith(main))) sc = 3;
